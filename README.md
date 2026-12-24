@@ -245,18 +245,50 @@ Máy chủ (`node scripts/perf.ts`): với 12 nhà đầu tư và 109 quán, tí
 
 ### Kết quả cân bằng
 
-Mô phỏng 144 ván toàn máy, mỗi ván đủ bốn tính cách cùng độ khó, đổi chỗ ngồi đủ 24 cách. Không ván nào bị treo.
+Mô phỏng 1.186 ván toàn máy, đủ bốn tính cách, đổi chỗ ngồi giữa các ván. Không ván nào lỗi hay treo.
 
-| Tính cách thắng | Tất cả | 1 giờ | 3 giờ | 10 giờ | Dễ | Vừa | Khó |
-|---|---|---|---|---|---|---|---|
-| Thích gom đất | 39% | 35% | 31% | 50% | 35% | 44% | 38% |
-| Chăm chút nhà hàng | 19% | 17% | 19% | 23% | 21% | 23% | 15% |
-| Săn nhân viên giỏi | 22% | 25% | 31% | 10% | 19% | 17% | 31% |
-| Hay thâu tóm | 19% | 23% | 19% | 17% | 25% | 17% | 17% |
+| Tính cách thắng | 1 giờ, Khó | 3 giờ, Khó | 10 giờ, Khó | Dễ | Vừa | Khó |
+|---|---|---|---|---|---|---|
+| Số ván | 750 | 240 | 20 | 48 | 48 | 48 |
+| Số đối thủ chính | 2 đến 6 | 2, 4, 6 | 4 | 4 | 4 | 4 |
+| Thích gom đất | 24% | 23% | 35% | 25% | 40% | 23% |
+| Chăm chút nhà hàng | 23% | 24% | 20% | 25% | 8% | 23% |
+| Săn nhân viên giỏi | 27% | 30% | 10% | 23% | 21% | 17% |
+| Hay thâu tóm | 26% | 22% | 35% | 27% | 31% | 38% |
 
-99% số ván chưa ngã ngũ trước nửa thời gian. "Ngã ngũ" ở đây nghĩa là ván đã kết thúc, hoặc người dẫn đầu lúc nửa ván có tài sản gấp đôi người thứ hai rồi thắng thật. Người dẫn đầu lúc nửa ván thua chung cuộc ở 35% số ván.
+Ba cột cuối là ván 1 giờ và 3 giờ trộn đều. Cột 20 và 48 ván chỉ cho biết chiều hướng: mỗi con số có thể lệch chừng 12 đến 20 điểm phần trăm do may rủi.
 
-Hai điều nên biết: ván 1 giờ gần như không có thâu tóm giữa các máy (trung bình 0 vụ, so với 27 vụ ở ván 10 giờ), và "gom đất" có lợi thế ở ván rất dài. Bảng đầy đủ ở [docs/ket-qua-mo-phong.txt](docs/ket-qua-mo-phong.txt).
+| | 1 giờ (750 ván) | 3 giờ (240 ván) | 10 giờ (20 ván) |
+|---|---|---|---|
+| Chưa ngã ngũ trước nửa thời gian | 100% | 88% | 80% |
+| Người dẫn đầu lúc nửa ván thua chung cuộc | 24% | 23% | 10% |
+| Người chót lúc nửa ván thắng ngược | 4% | 3% | 0% |
+| Người chót lúc nửa ván thoát khỏi hạng chót | 26% | 20% | 0% |
+| Thắng mà không mua lại quán nhỏ nào | 100% | 97% | 15% |
+| Số vụ thâu tóm mỗi ván | 0 | 17,7 | 141,7 |
+| Số người phá sản | 0 | 0 | 0 |
+| Bậc nhân viên cao nhất từng thấy | S | S | SS |
+
+"Ngã ngũ" nghĩa là ván đã kết thúc, hoặc người dẫn đầu lúc nửa ván có tài sản gấp đôi người thứ hai rồi thắng thật.
+
+**Vị trí khởi đầu.** Cột "gấp" là vị trí thắng nhiều nhất so với mức trung bình.
+
+| Đối thủ chính | 1 giờ (150 ván mỗi dòng) | 3 giờ (80 ván mỗi dòng) |
+|---|---|---|
+| 2 | gấp 1,05 | gấp 1,18 |
+| 3 | gấp 1,28 | chưa đo |
+| 4 | gấp 1,17 | gấp 1,30 |
+| 5 | gấp 1,20 | chưa đo |
+| 6 | gấp 1,24 | **gấp 1,65** |
+
+**Những điểm còn lệch**, để ngỏ vì sửa thì phải đổi luật lớn:
+
+- Ván 3 giờ có 6 đối thủ: vị trí (4, 14) thắng 22 trên 80 ván, vượt mức mong muốn 1,5 lần. Ván 1 giờ không thấy lệch như vậy.
+- Ván 10 giờ: người chót lúc nửa ván không gượng dậy được, và gần như phải mua lại quán nhỏ mới thắng.
+- Ván 2 đối thủ dài 10 giờ (32 ván, máy Khó): người dẫn đầu lúc nửa ván luôn thắng, 20 ván kết thúc sớm vì đủ đất. Tính theo mỗi lần góp mặt, "Hay thâu tóm" thắng 64%, "Thích gom đất" 58%, "Săn nhân viên giỏi" 50%, "Chăm chút nhà hàng" 29%.
+- Chưa ván nào có người phá sản hay có nhân viên bậc SSS.
+
+Bảng đầy đủ ở [docs/ket-qua-mo-phong.txt](docs/ket-qua-mo-phong.txt).
 
 ## Bản quyền
 

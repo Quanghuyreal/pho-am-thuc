@@ -1,36 +1,516 @@
-Đã chạy 144 ván trong 66.8 giây, lỗi/treo: 0
+Kết quả mô phỏng ngày 24-12-2026, 1.186 ván toàn máy, chạy bằng luật của commit f678a85 (các commit sau đó không đổi luật chơi).
 
-Tất cả (144 ván): Thích gom đất 39% | Chăm chút nhà hàng 19% | Săn nhân viên giỏi 22% | Hay thâu tóm 19%
-  chưa ngã ngũ trước nửa ván: 99%; người dẫn đầu nửa ván thua: 35%; tỉ số nhất/nhì nửa ván TB: 1.17
-  kết thúc: {"time":140,"land":4}; phá sản: 0/576; thâu tóm TB: 9.1; đấu giá TB: 4.8; lâu nhất 15.0 giây
-  tài sản cuối TB 485261, lô TB 15.1, danh tiếng TB 4.07
+==================== npm run simulate -- 750 kho h=1 n=2,3,4,5,6 m=6 ====================
+Đã chạy 750 ván trong 409.0 giây, lỗi/treo: 0
 
-Ván 1 giờ (48 ván): Thích gom đất 35% | Chăm chút nhà hàng 17% | Săn nhân viên giỏi 25% | Hay thâu tóm 23%
-  chưa ngã ngũ trước nửa ván: 100%; người dẫn đầu nửa ván thua: 33%; tỉ số nhất/nhì nửa ván TB: 1.06
-  kết thúc: {"time":48}; phá sản: 0/192; thâu tóm TB: 0.0; đấu giá TB: 0.3; lâu nhất 0.4 giây
-  tài sản cuối TB 28097, lô TB 5.1, danh tiếng TB 3.87
+Tất cả (750 ván): Thích gom đất 24% | Chăm chút nhà hàng 23% | Săn nhân viên giỏi 27% | Hay thâu tóm 26%
+  chưa ngã ngũ trước nửa ván: 100%; người dẫn đầu nửa ván thua: 24%; tỉ số nhất/nhì nửa ván TB: 1.17
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 25% | Chăm chút nhà hàng 23% | Săn nhân viên giỏi 26% | Hay thâu tóm 26%; theo hướng: Châu Á 26% | Châu Âu 25% | Châu Mỹ 26% | Trung Đông và châu Phi 24%
+  người chót nửa ván: thắng 4%, thoát đáy 26%; mua lại quán TB 0.0, thắng mà không mua lại quán nào 100%; nhà đầu tư nhỏ rời phố TB 0.0
+  mở hết tính năng ở 15% ván; cấp nhà đầu tư TB 28.0; ngày tính lâu nhất 1.70 giây
+  kết thúc: {"time":750}; phá sản: 0/3000; thâu tóm TB: 0.0; đấu giá TB: 24.5; lâu nhất 13.4 giây
+  tài sản cuối TB 32597, quán TB 5.2, lô TB 11.8, danh tiếng TB 4.00
+  hướng thắng: Châu Á 26% | Châu Âu 25% | Châu Mỹ 25% | Trung Đông và châu Phi 24%
+  hoàn vốn theo khu: Ngoại ô 3.2 ngày (93% số quán, thắng 99%) | Khu sinh viên và công nhân 3.3 ngày (6% số quán, thắng 1%) | Khu phố 4.1 ngày (1% số quán, thắng 0%) | Khu hành chính 14.6 ngày (0% số quán, thắng 0%) | Trung tâm 16.9 ngày (0% số quán, thắng 0%) | Khu nhà giàu 20.6 ngày (0% số quán, thắng 0%)
+  chuyến ăn 1/2/3 quán: 86% / 13% / 1%; chi tiêu lượt sau 16%; tổng chi tiêu TB 350406; lãi từ quán phụ 26%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 1.0 / 1.3 / 3.5 / 5.2; nhiều nhất cả phố: 43
+  cấp 5: 100% (ngày 2); công nhận: 90% (ngày 16); 1 sao: 69% (ngày 18); sao quán tốt nhất TB 1.0 (người thắng 1.8, cao nhất 3)
+  nhân viên TB 38, bậc S trở lên 3.6, bậc cao nhất TB 2.9 (cao nhất S), xu đã đầu tư vào người 402, món đã học 20
 
-Ván 3 giờ (48 ván): Thích gom đất 31% | Chăm chút nhà hàng 19% | Săn nhân viên giỏi 31% | Hay thâu tóm 19%
-  chưa ngã ngũ trước nửa ván: 100%; người dẫn đầu nửa ván thua: 52%; tỉ số nhất/nhì nửa ván TB: 1.14
-  kết thúc: {"time":48}; phá sản: 0/192; thâu tóm TB: 0.6; đấu giá TB: 3.6; lâu nhất 3.1 giây
-  tài sản cuối TB 185649, lô TB 15.4, danh tiếng TB 3.82
+Ván 1 giờ (750 ván): Thích gom đất 24% | Chăm chút nhà hàng 23% | Săn nhân viên giỏi 27% | Hay thâu tóm 26%
+  chưa ngã ngũ trước nửa ván: 100%; người dẫn đầu nửa ván thua: 24%; tỉ số nhất/nhì nửa ván TB: 1.17
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 25% | Chăm chút nhà hàng 23% | Săn nhân viên giỏi 26% | Hay thâu tóm 26%; theo hướng: Châu Á 26% | Châu Âu 25% | Châu Mỹ 26% | Trung Đông và châu Phi 24%
+  người chót nửa ván: thắng 4%, thoát đáy 26%; mua lại quán TB 0.0, thắng mà không mua lại quán nào 100%; nhà đầu tư nhỏ rời phố TB 0.0
+  mở hết tính năng ở 15% ván; cấp nhà đầu tư TB 28.0; ngày tính lâu nhất 1.70 giây
+  kết thúc: {"time":750}; phá sản: 0/3000; thâu tóm TB: 0.0; đấu giá TB: 24.5; lâu nhất 13.4 giây
+  tài sản cuối TB 32597, quán TB 5.2, lô TB 11.8, danh tiếng TB 4.00
+  hướng thắng: Châu Á 26% | Châu Âu 25% | Châu Mỹ 25% | Trung Đông và châu Phi 24%
+  hoàn vốn theo khu: Ngoại ô 3.2 ngày (93% số quán, thắng 99%) | Khu sinh viên và công nhân 3.3 ngày (6% số quán, thắng 1%) | Khu phố 4.1 ngày (1% số quán, thắng 0%) | Khu hành chính 14.6 ngày (0% số quán, thắng 0%) | Trung tâm 16.9 ngày (0% số quán, thắng 0%) | Khu nhà giàu 20.6 ngày (0% số quán, thắng 0%)
+  chuyến ăn 1/2/3 quán: 86% / 13% / 1%; chi tiêu lượt sau 16%; tổng chi tiêu TB 350406; lãi từ quán phụ 26%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 1.0 / 1.3 / 3.5 / 5.2; nhiều nhất cả phố: 43
+  cấp 5: 100% (ngày 2); công nhận: 90% (ngày 16); 1 sao: 69% (ngày 18); sao quán tốt nhất TB 1.0 (người thắng 1.8, cao nhất 3)
+  nhân viên TB 38, bậc S trở lên 3.6, bậc cao nhất TB 2.9 (cao nhất S), xu đã đầu tư vào người 402, món đã học 20
 
-Ván 10 giờ (48 ván): Thích gom đất 50% | Chăm chút nhà hàng 23% | Săn nhân viên giỏi 10% | Hay thâu tóm 17%
-  chưa ngã ngũ trước nửa ván: 96%; người dẫn đầu nửa ván thua: 21%; tỉ số nhất/nhì nửa ván TB: 1.30
-  kết thúc: {"time":44,"land":4}; phá sản: 0/192; thâu tóm TB: 26.8; đấu giá TB: 10.5; lâu nhất 15.0 giây
-  tài sản cuối TB 1242035, lô TB 24.8, danh tiếng TB 4.52
+2 đối thủ, có nhà đầu tư nhỏ (150 ván): Thích gom đất 24% | Chăm chút nhà hàng 23% | Săn nhân viên giỏi 25% | Hay thâu tóm 27%
+  chưa ngã ngũ trước nửa ván: 99%; người dẫn đầu nửa ván thua: 13%; tỉ số nhất/nhì nửa ván TB: 1.21
+  thắng theo vị trí khởi đầu: (5,1) 47% / (10,1) 53% (cao nhất gấp 1.05 lần)
+  thắng theo chỗ ngồi: 47% / 53% (trung bình 50%, cao nhất gấp 1.05 lần)
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 48% | Chăm chút nhà hàng 51% | Săn nhân viên giỏi 46% | Hay thâu tóm 55%; theo hướng: Châu Á 40% | Châu Âu 50% | Châu Mỹ 59% | Trung Đông và châu Phi 49%
+  người chót nửa ván: thắng 13%, thoát đáy 0%; mua lại quán TB 0.0, thắng mà không mua lại quán nào 100%; nhà đầu tư nhỏ rời phố TB 0.0
+  mở hết tính năng ở 15% ván; cấp nhà đầu tư TB 28.6; ngày tính lâu nhất 0.88 giây
+  kết thúc: {"time":150}; phá sản: 0/300; thâu tóm TB: 0.0; đấu giá TB: 20.2; lâu nhất 7.4 giây
+  tài sản cuối TB 38403, quán TB 5.1, lô TB 12.9, danh tiếng TB 4.07
+  hướng thắng: Châu Á 17% | Châu Âu 25% | Châu Mỹ 31% | Trung Đông và châu Phi 26%
+  hoàn vốn theo khu: Ngoại ô 2.8 ngày (87% số quán, thắng 99%) | Khu sinh viên và công nhân 2.5 ngày (12% số quán, thắng 1%) | Khu phố 3.9 ngày (1% số quán, thắng 0%) | Khu hành chính 10.6 ngày (0% số quán, thắng 0%) | Trung tâm 10.4 ngày (0% số quán, thắng 0%) | Khu nhà giàu 16.0 ngày (0% số quán, thắng 0%)
+  chuyến ăn 1/2/3 quán: 86% / 13% / 1%; chi tiêu lượt sau 17%; tổng chi tiêu TB 265377; lãi từ quán phụ 37%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 1.0 / 1.3 / 3.7 / 5.1; nhiều nhất cả phố: 15
+  cấp 5: 100% (ngày 2); công nhận: 93% (ngày 16); 1 sao: 78% (ngày 18); sao quán tốt nhất TB 1.3 (người thắng 1.7, cao nhất 3)
+  nhân viên TB 43, bậc S trở lên 4.8, bậc cao nhất TB 3.0 (cao nhất S), xu đã đầu tư vào người 415, món đã học 21
 
-Mức Dễ (48 ván): Thích gom đất 35% | Chăm chút nhà hàng 21% | Săn nhân viên giỏi 19% | Hay thâu tóm 25%
-  chưa ngã ngũ trước nửa ván: 100%; người dẫn đầu nửa ván thua: 31%; tỉ số nhất/nhì nửa ván TB: 1.09
-  kết thúc: {"time":48}; phá sản: 0/192; thâu tóm TB: 13.0; đấu giá TB: 5.9; lâu nhất 11.3 giây
-  tài sản cuối TB 375352, lô TB 12.1, danh tiếng TB 3.79
+3 đối thủ, có nhà đầu tư nhỏ (150 ván): Thích gom đất 28% | Chăm chút nhà hàng 20% | Săn nhân viên giỏi 21% | Hay thâu tóm 31%
+  chưa ngã ngũ trước nửa ván: 100%; người dẫn đầu nửa ván thua: 23%; tỉ số nhất/nhì nửa ván TB: 1.20
+  thắng theo vị trí khởi đầu: (5,1) 21% / (14,3) 43% / (5,14) 36% (cao nhất gấp 1.28 lần)
+  thắng theo chỗ ngồi: 35% / 32% / 33% (trung bình 33%, cao nhất gấp 1.06 lần)
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 37% | Chăm chút nhà hàng 31% | Săn nhân viên giỏi 26% | Hay thâu tóm 40%; theo hướng: Châu Á 33% | Châu Âu 34% | Châu Mỹ 32% | Trung Đông và châu Phi 34%
+  người chót nửa ván: thắng 5%, thoát đáy 19%; mua lại quán TB 0.0, thắng mà không mua lại quán nào 100%; nhà đầu tư nhỏ rời phố TB 0.0
+  mở hết tính năng ở 15% ván; cấp nhà đầu tư TB 28.3; ngày tính lâu nhất 0.95 giây
+  kết thúc: {"time":150}; phá sản: 0/450; thâu tóm TB: 0.0; đấu giá TB: 20.1; lâu nhất 9.9 giây
+  tài sản cuối TB 35871, quán TB 5.4, lô TB 12.6, danh tiếng TB 4.05
+  hướng thắng: Châu Á 27% | Châu Âu 23% | Châu Mỹ 23% | Trung Đông và châu Phi 27%
+  hoàn vốn theo khu: Ngoại ô 3.0 ngày (92% số quán, thắng 99%) | Khu sinh viên và công nhân 3.1 ngày (7% số quán, thắng 1%) | Khu phố 4.1 ngày (1% số quán, thắng 0%) | Khu hành chính 10.9 ngày (0% số quán, thắng 0%) | Trung tâm 15.3 ngày (0% số quán, thắng 0%) | Khu nhà giàu - ngày (0% số quán, thắng 0%)
+  chuyến ăn 1/2/3 quán: 83% / 15% / 2%; chi tiêu lượt sau 19%; tổng chi tiêu TB 317651; lãi từ quán phụ 30%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 1.0 / 1.3 / 3.5 / 5.4; nhiều nhất cả phố: 24
+  cấp 5: 100% (ngày 2); công nhận: 93% (ngày 15); 1 sao: 77% (ngày 18); sao quán tốt nhất TB 1.2 (người thắng 1.9, cao nhất 3)
+  nhân viên TB 41, bậc S trở lên 4.0, bậc cao nhất TB 3.0 (cao nhất S), xu đã đầu tư vào người 399, món đã học 20
 
-Mức Vừa (48 ván): Thích gom đất 44% | Chăm chút nhà hàng 23% | Săn nhân viên giỏi 17% | Hay thâu tóm 17%
-  chưa ngã ngũ trước nửa ván: 96%; người dẫn đầu nửa ván thua: 35%; tỉ số nhất/nhì nửa ván TB: 1.25
-  kết thúc: {"time":45,"land":3}; phá sản: 0/192; thâu tóm TB: 8.7; đấu giá TB: 4.5; lâu nhất 15.0 giây
-  tài sản cuối TB 514060, lô TB 16.2, danh tiếng TB 4.20
+4 đối thủ, có nhà đầu tư nhỏ (150 ván): Thích gom đất 29% | Chăm chút nhà hàng 21% | Săn nhân viên giỏi 24% | Hay thâu tóm 26%
+  chưa ngã ngũ trước nửa ván: 100%; người dẫn đầu nửa ván thua: 24%; tỉ số nhất/nhì nửa ván TB: 1.16
+  thắng theo vị trí khởi đầu: (5,1) 21% / (10,14) 24% / (10,1) 25% / (5,14) 29% (cao nhất gấp 1.17 lần)
+  thắng theo chỗ ngồi: 29% / 21% / 17% / 33% (trung bình 25%, cao nhất gấp 1.31 lần)
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 29% | Chăm chút nhà hàng 21% | Săn nhân viên giỏi 24% | Hay thâu tóm 26%; theo hướng: Châu Á 32% | Châu Âu 23% | Châu Mỹ 21% | Trung Đông và châu Phi 25%
+  người chót nửa ván: thắng 1%, thoát đáy 31%; mua lại quán TB 0.0, thắng mà không mua lại quán nào 100%; nhà đầu tư nhỏ rời phố TB 0.0
+  mở hết tính năng ở 15% ván; cấp nhà đầu tư TB 27.9; ngày tính lâu nhất 1.30 giây
+  kết thúc: {"time":150}; phá sản: 0/600; thâu tóm TB: 0.0; đấu giá TB: 25.4; lâu nhất 10.1 giây
+  tài sản cuối TB 32502, quán TB 4.9, lô TB 11.9, danh tiếng TB 4.02
+  hướng thắng: Châu Á 32% | Châu Âu 23% | Châu Mỹ 21% | Trung Đông và châu Phi 25%
+  hoàn vốn theo khu: Ngoại ô 3.0 ngày (92% số quán, thắng 99%) | Khu sinh viên và công nhân 3.1 ngày (7% số quán, thắng 1%) | Khu phố 4.0 ngày (1% số quán, thắng 0%) | Khu hành chính 14.4 ngày (0% số quán, thắng 0%) | Trung tâm 13.7 ngày (0% số quán, thắng 0%) | Khu nhà giàu 25.9 ngày (0% số quán, thắng 0%)
+  chuyến ăn 1/2/3 quán: 85% / 14% / 1%; chi tiêu lượt sau 17%; tổng chi tiêu TB 370793; lãi từ quán phụ 28%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 1.0 / 1.2 / 3.4 / 4.9; nhiều nhất cả phố: 27
+  cấp 5: 100% (ngày 2); công nhận: 92% (ngày 17); 1 sao: 69% (ngày 18); sao quán tốt nhất TB 1.0 (người thắng 1.7, cao nhất 3)
+  nhân viên TB 38, bậc S trở lên 3.6, bậc cao nhất TB 2.9 (cao nhất S), xu đã đầu tư vào người 387, món đã học 19
 
-Mức Khó (48 ván): Thích gom đất 38% | Chăm chút nhà hàng 15% | Săn nhân viên giỏi 31% | Hay thâu tóm 17%
-  chưa ngã ngũ trước nửa ván: 100%; người dẫn đầu nửa ván thua: 40%; tỉ số nhất/nhì nửa ván TB: 1.17
-  kết thúc: {"time":47,"land":1}; phá sản: 0/192; thâu tóm TB: 5.6; đấu giá TB: 4.0; lâu nhất 14.5 giây
-  tài sản cuối TB 566370, lô TB 17.0, danh tiếng TB 4.21
+5 đối thủ, có nhà đầu tư nhỏ (150 ván): Thích gom đất 23% | Chăm chút nhà hàng 24% | Săn nhân viên giỏi 31% | Hay thâu tóm 22%
+  chưa ngã ngũ trước nửa ván: 100%; người dẫn đầu nửa ván thua: 29%; tỉ số nhất/nhì nửa ván TB: 1.14
+  thắng theo vị trí khởi đầu: (4,1) 17% / (11,1) 23% / (4,14) 24% / (11,14) 21% / (1,5) 15% (cao nhất gấp 1.20 lần)
+  thắng theo chỗ ngồi: 25% / 19% / 21% / 21% / 15% (trung bình 20%, cao nhất gấp 1.23 lần)
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 19% | Chăm chút nhà hàng 19% | Săn nhân viên giỏi 25% | Hay thâu tóm 17%; theo hướng: Châu Á 21% | Châu Âu 20% | Châu Mỹ 20% | Trung Đông và châu Phi 19%
+  người chót nửa ván: thắng 1%, thoát đáy 32%; mua lại quán TB 0.0, thắng mà không mua lại quán nào 100%; nhà đầu tư nhỏ rời phố TB 0.0
+  mở hết tính năng ở 16% ván; cấp nhà đầu tư TB 27.7; ngày tính lâu nhất 1.70 giây
+  kết thúc: {"time":150}; phá sản: 0/750; thâu tóm TB: 0.0; đấu giá TB: 25.7; lâu nhất 12.5 giây
+  tài sản cuối TB 31318, quán TB 5.2, lô TB 11.5, danh tiếng TB 3.98
+  hướng thắng: Châu Á 27% | Châu Âu 27% | Châu Mỹ 23% | Trung Đông và châu Phi 24%
+  hoàn vốn theo khu: Ngoại ô 3.3 ngày (94% số quán, thắng 98%) | Khu sinh viên và công nhân 3.9 ngày (5% số quán, thắng 2%) | Khu phố 4.1 ngày (1% số quán, thắng 0%) | Khu hành chính 17.1 ngày (0% số quán, thắng 0%) | Trung tâm 19.7 ngày (0% số quán, thắng 0%) | Khu nhà giàu 23.3 ngày (0% số quán, thắng 0%)
+  chuyến ăn 1/2/3 quán: 87% / 12% / 1%; chi tiêu lượt sau 15%; tổng chi tiêu TB 392977; lãi từ quán phụ 22%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 1.0 / 1.2 / 3.3 / 5.2; nhiều nhất cả phố: 34
+  cấp 5: 100% (ngày 3); công nhận: 89% (ngày 16); 1 sao: 67% (ngày 18); sao quán tốt nhất TB 1.0 (người thắng 1.9, cao nhất 3)
+  nhân viên TB 36, bậc S trở lên 3.4, bậc cao nhất TB 2.9 (cao nhất S), xu đã đầu tư vào người 404, món đã học 20
+
+6 đối thủ, có nhà đầu tư nhỏ (150 ván): Thích gom đất 19% | Chăm chút nhà hàng 25% | Săn nhân viên giỏi 35% | Hay thâu tóm 22%
+  chưa ngã ngũ trước nửa ván: 100%; người dẫn đầu nửa ván thua: 31%; tỉ số nhất/nhì nửa ván TB: 1.15
+  thắng theo vị trí khởi đầu: (4,1) 11% / (11,1) 19% / (4,14) 19% / (11,14) 13% / (1,5) 21% / (14,10) 18% (cao nhất gấp 1.24 lần)
+  thắng theo chỗ ngồi: 15% / 19% / 16% / 17% / 19% / 15% (trung bình 17%, cao nhất gấp 1.16 lần)
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 13% | Chăm chút nhà hàng 16% | Săn nhân viên giỏi 23% | Hay thâu tóm 15%; theo hướng: Châu Á 18% | Châu Âu 17% | Châu Mỹ 20% | Trung Đông và châu Phi 13%
+  người chót nửa ván: thắng 1%, thoát đáy 48%; mua lại quán TB 0.0, thắng mà không mua lại quán nào 100%; nhà đầu tư nhỏ rời phố TB 0.0
+  mở hết tính năng ở 16% ván; cấp nhà đầu tư TB 27.7; ngày tính lâu nhất 1.65 giây
+  kết thúc: {"time":150}; phá sản: 0/900; thâu tóm TB: 0.0; đấu giá TB: 31.3; lâu nhất 13.4 giây
+  tài sản cuối TB 30154, quán TB 5.3, lô TB 11.1, danh tiếng TB 3.96
+  hướng thắng: Châu Á 27% | Châu Âu 25% | Châu Mỹ 29% | Trung Đông và châu Phi 19%
+  hoàn vốn theo khu: Ngoại ô 3.5 ngày (97% số quán, thắng 99%) | Khu sinh viên và công nhân 8.7 ngày (3% số quán, thắng 1%) | Khu phố 5.8 ngày (0% số quán, thắng 0%) | Khu hành chính 20.1 ngày (0% số quán, thắng 0%) | Trung tâm 30.8 ngày (0% số quán, thắng 0%) | Khu nhà giàu 17.5 ngày (0% số quán, thắng 0%)
+  chuyến ăn 1/2/3 quán: 89% / 10% / 1%; chi tiêu lượt sau 13%; tổng chi tiêu TB 405231; lãi từ quán phụ 14%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 1.0 / 1.3 / 3.4 / 5.3; nhiều nhất cả phố: 43
+  cấp 5: 100% (ngày 3); công nhận: 85% (ngày 16); 1 sao: 62% (ngày 18); sao quán tốt nhất TB 0.9 (người thắng 1.9, cao nhất 3)
+  nhân viên TB 35, bậc S trở lên 3.2, bậc cao nhất TB 2.9 (cao nhất S), xu đã đầu tư vào người 407, món đã học 21
+
+Mức Khó (750 ván): Thích gom đất 24% | Chăm chút nhà hàng 23% | Săn nhân viên giỏi 27% | Hay thâu tóm 26%
+  chưa ngã ngũ trước nửa ván: 100%; người dẫn đầu nửa ván thua: 24%; tỉ số nhất/nhì nửa ván TB: 1.17
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 25% | Chăm chút nhà hàng 23% | Săn nhân viên giỏi 26% | Hay thâu tóm 26%; theo hướng: Châu Á 26% | Châu Âu 25% | Châu Mỹ 26% | Trung Đông và châu Phi 24%
+  người chót nửa ván: thắng 4%, thoát đáy 26%; mua lại quán TB 0.0, thắng mà không mua lại quán nào 100%; nhà đầu tư nhỏ rời phố TB 0.0
+  mở hết tính năng ở 15% ván; cấp nhà đầu tư TB 28.0; ngày tính lâu nhất 1.70 giây
+  kết thúc: {"time":750}; phá sản: 0/3000; thâu tóm TB: 0.0; đấu giá TB: 24.5; lâu nhất 13.4 giây
+  tài sản cuối TB 32597, quán TB 5.2, lô TB 11.8, danh tiếng TB 4.00
+  hướng thắng: Châu Á 26% | Châu Âu 25% | Châu Mỹ 25% | Trung Đông và châu Phi 24%
+  hoàn vốn theo khu: Ngoại ô 3.2 ngày (93% số quán, thắng 99%) | Khu sinh viên và công nhân 3.3 ngày (6% số quán, thắng 1%) | Khu phố 4.1 ngày (1% số quán, thắng 0%) | Khu hành chính 14.6 ngày (0% số quán, thắng 0%) | Trung tâm 16.9 ngày (0% số quán, thắng 0%) | Khu nhà giàu 20.6 ngày (0% số quán, thắng 0%)
+  chuyến ăn 1/2/3 quán: 86% / 13% / 1%; chi tiêu lượt sau 16%; tổng chi tiêu TB 350406; lãi từ quán phụ 26%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 1.0 / 1.3 / 3.5 / 5.2; nhiều nhất cả phố: 43
+  cấp 5: 100% (ngày 2); công nhận: 90% (ngày 16); 1 sao: 69% (ngày 18); sao quán tốt nhất TB 1.0 (người thắng 1.8, cao nhất 3)
+  nhân viên TB 38, bậc S trở lên 3.6, bậc cao nhất TB 2.9 (cao nhất S), xu đã đầu tư vào người 402, món đã học 20
+
+==================== npm run simulate -- 240 kho h=3 n=2,4,6 m=0,6 ====================
+Đã chạy 240 ván trong 1778.5 giây, lỗi/treo: 0
+
+Tất cả (240 ván): Thích gom đất 23% | Chăm chút nhà hàng 24% | Săn nhân viên giỏi 30% | Hay thâu tóm 22%
+  chưa ngã ngũ trước nửa ván: 88%; người dẫn đầu nửa ván thua: 23%; tỉ số nhất/nhì nửa ván TB: 1.48
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 24% | Chăm chút nhà hàng 24% | Săn nhân viên giỏi 30% | Hay thâu tóm 22%; theo hướng: Châu Á 23% | Châu Âu 25% | Châu Mỹ 26% | Trung Đông và châu Phi 26%
+  người chót nửa ván: thắng 3%, thoát đáy 20%; mua lại quán TB 0.1, thắng mà không mua lại quán nào 97%; nhà đầu tư nhỏ rời phố TB 0.0
+  mở hết tính năng ở 12% ván; cấp nhà đầu tư TB 28.7; ngày tính lâu nhất 16.54 giây
+  kết thúc: {"time":240}; phá sản: 0/960; thâu tóm TB: 17.7; đấu giá TB: 88.2; lâu nhất 238.9 giây
+  tài sản cuối TB 687231, quán TB 24.4, lô TB 48.7, danh tiếng TB 4.17
+  hướng thắng: Châu Á 24% | Châu Âu 26% | Châu Mỹ 25% | Trung Đông và châu Phi 25%
+  hoàn vốn theo khu: Ngoại ô 8.9 ngày (58% số quán, thắng 10%) | Khu sinh viên và công nhân 11.7 ngày (11% số quán, thắng 7%) | Khu phố 11.1 ngày (18% số quán, thắng 69%) | Khu hành chính 10.6 ngày (4% số quán, thắng 4%) | Trung tâm 10.4 ngày (2% số quán, thắng 1%) | Khu nhà giàu 9.0 ngày (6% số quán, thắng 9%)
+  chuyến ăn 1/2/3 quán: 71% / 24% / 5%; chi tiêu lượt sau 27%; tổng chi tiêu TB 5432044; lãi từ quán phụ 8%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 1.3 / 5.4 / 12.7 / 23.6; nhiều nhất cả phố: 162
+  cấp 5: 100% (ngày 4); công nhận: 100% (ngày 25); 1 sao: 100% (ngày 43); sao quán tốt nhất TB 4.9 (người thắng 5.3, cao nhất 7)
+  nhân viên TB 207, bậc S trở lên 10.8, bậc cao nhất TB 3.0 (cao nhất S), xu đã đầu tư vào người 38463, món đã học 110
+
+Ván 3 giờ (240 ván): Thích gom đất 23% | Chăm chút nhà hàng 24% | Săn nhân viên giỏi 30% | Hay thâu tóm 22%
+  chưa ngã ngũ trước nửa ván: 88%; người dẫn đầu nửa ván thua: 23%; tỉ số nhất/nhì nửa ván TB: 1.48
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 24% | Chăm chút nhà hàng 24% | Săn nhân viên giỏi 30% | Hay thâu tóm 22%; theo hướng: Châu Á 23% | Châu Âu 25% | Châu Mỹ 26% | Trung Đông và châu Phi 26%
+  người chót nửa ván: thắng 3%, thoát đáy 20%; mua lại quán TB 0.1, thắng mà không mua lại quán nào 97%; nhà đầu tư nhỏ rời phố TB 0.0
+  mở hết tính năng ở 12% ván; cấp nhà đầu tư TB 28.7; ngày tính lâu nhất 16.54 giây
+  kết thúc: {"time":240}; phá sản: 0/960; thâu tóm TB: 17.7; đấu giá TB: 88.2; lâu nhất 238.9 giây
+  tài sản cuối TB 687231, quán TB 24.4, lô TB 48.7, danh tiếng TB 4.17
+  hướng thắng: Châu Á 24% | Châu Âu 26% | Châu Mỹ 25% | Trung Đông và châu Phi 25%
+  hoàn vốn theo khu: Ngoại ô 8.9 ngày (58% số quán, thắng 10%) | Khu sinh viên và công nhân 11.7 ngày (11% số quán, thắng 7%) | Khu phố 11.1 ngày (18% số quán, thắng 69%) | Khu hành chính 10.6 ngày (4% số quán, thắng 4%) | Trung tâm 10.4 ngày (2% số quán, thắng 1%) | Khu nhà giàu 9.0 ngày (6% số quán, thắng 9%)
+  chuyến ăn 1/2/3 quán: 71% / 24% / 5%; chi tiêu lượt sau 27%; tổng chi tiêu TB 5432044; lãi từ quán phụ 8%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 1.3 / 5.4 / 12.7 / 23.6; nhiều nhất cả phố: 162
+  cấp 5: 100% (ngày 4); công nhận: 100% (ngày 25); 1 sao: 100% (ngày 43); sao quán tốt nhất TB 4.9 (người thắng 5.3, cao nhất 7)
+  nhân viên TB 207, bậc S trở lên 10.8, bậc cao nhất TB 3.0 (cao nhất S), xu đã đầu tư vào người 38463, món đã học 110
+
+2 đối thủ, không nhà đầu tư nhỏ (40 ván): Thích gom đất 33% | Chăm chút nhà hàng 23% | Săn nhân viên giỏi 13% | Hay thâu tóm 33%
+  chưa ngã ngũ trước nửa ván: 65%; người dẫn đầu nửa ván thua: 10%; tỉ số nhất/nhì nửa ván TB: 1.86
+  thắng theo vị trí khởi đầu: (5,1) 33% / (10,1) 68% (cao nhất gấp 1.35 lần)
+  thắng theo chỗ ngồi: 57% / 43% (trung bình 50%, cao nhất gấp 1.15 lần)
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 68% | Chăm chút nhà hàng 50% | Săn nhân viên giỏi 25% | Hay thâu tóm 57%; theo hướng: Châu Á 48% | Châu Âu 46% | Châu Mỹ 63% | Trung Đông và châu Phi 44%
+  người chót nửa ván: thắng 10%, thoát đáy 0%; mua lại quán TB 0.0, thắng mà không mua lại quán nào 0%; nhà đầu tư nhỏ rời phố TB 0.0
+  mở hết tính năng ở 12% ván; cấp nhà đầu tư TB 28.6; ngày tính lâu nhất 7.89 giây
+  kết thúc: {"time":40}; phá sản: 0/80; thâu tóm TB: 7.5; đấu giá TB: 64.3; lâu nhất 73.9 giây
+  tài sản cuối TB 788645, quán TB 18.0, lô TB 60.3, danh tiếng TB 4.10
+  hướng thắng: Châu Á 25% | Châu Âu 28% | Châu Mỹ 30% | Trung Đông và châu Phi 18%
+  hoàn vốn theo khu: Ngoại ô 8.5 ngày (40% số quán, thắng 15%) | Khu sinh viên và công nhân 9.8 ngày (15% số quán, thắng 10%) | Khu phố 10.8 ngày (23% số quán, thắng 68%) | Khu hành chính 8.8 ngày (7% số quán, thắng 0%) | Trung tâm 7.5 ngày (4% số quán, thắng 0%) | Khu nhà giàu 7.6 ngày (11% số quán, thắng 8%)
+  chuyến ăn 1/2/3 quán: 78% / 19% / 3%; chi tiêu lượt sau 22%; tổng chi tiêu TB 2760319; lãi từ quán phụ 2%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 1.3 / 5.2 / 10.9 / 18.0; nhiều nhất cả phố: 47
+  cấp 5: 100% (ngày 4); công nhận: 100% (ngày 28); 1 sao: 100% (ngày 48); sao quán tốt nhất TB 4.8 (người thắng 5.2, cao nhất 6)
+  nhân viên TB 227, bậc S trở lên 9.7, bậc cao nhất TB 3.0 (cao nhất S), xu đã đầu tư vào người 40768, món đã học 84
+
+2 đối thủ, có nhà đầu tư nhỏ (40 ván): Thích gom đất 18% | Chăm chút nhà hàng 25% | Săn nhân viên giỏi 28% | Hay thâu tóm 30%
+  chưa ngã ngũ trước nửa ván: 83%; người dẫn đầu nửa ván thua: 5%; tỉ số nhất/nhì nửa ván TB: 1.71
+  thắng theo vị trí khởi đầu: (5,1) 50% / (10,1) 50% (cao nhất gấp 1.00 lần)
+  thắng theo chỗ ngồi: 50% / 50% (trung bình 50%, cao nhất gấp 1.00 lần)
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 44% | Chăm chút nhà hàng 50% | Săn nhân viên giỏi 46% | Hay thâu tóm 60%; theo hướng: Châu Á 41% | Châu Âu 33% | Châu Mỹ 60% | Trung Đông và châu Phi 74%
+  người chót nửa ván: thắng 5%, thoát đáy 0%; mua lại quán TB 0.1, thắng mà không mua lại quán nào 95%; nhà đầu tư nhỏ rời phố TB 0.0
+  mở hết tính năng ở 12% ván; cấp nhà đầu tư TB 29.6; ngày tính lâu nhất 5.83 giây
+  kết thúc: {"time":40}; phá sản: 0/80; thâu tóm TB: 9.9; đấu giá TB: 64.7; lâu nhất 114.5 giây
+  tài sản cuối TB 1079787, quán TB 21.7, lô TB 62.0, danh tiếng TB 4.25
+  hướng thắng: Châu Á 23% | Châu Âu 20% | Châu Mỹ 23% | Trung Đông và châu Phi 35%
+  hoàn vốn theo khu: Ngoại ô 7.0 ngày (57% số quán, thắng 10%) | Khu sinh viên và công nhân 9.1 ngày (14% số quán, thắng 0%) | Khu phố 12.1 ngày (14% số quán, thắng 68%) | Khu hành chính 11.1 ngày (5% số quán, thắng 5%) | Trung tâm 8.9 ngày (3% số quán, thắng 0%) | Khu nhà giàu 8.7 ngày (7% số quán, thắng 18%)
+  chuyến ăn 1/2/3 quán: 74% / 22% / 4%; chi tiêu lượt sau 25%; tổng chi tiêu TB 4486186; lãi từ quán phụ 10%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 1.4 / 6.4 / 12.6 / 21.7; nhiều nhất cả phố: 58
+  cấp 5: 100% (ngày 4); công nhận: 100% (ngày 23); 1 sao: 100% (ngày 41); sao quán tốt nhất TB 5.2 (người thắng 5.4, cao nhất 6)
+  nhân viên TB 245, bậc S trở lên 22.0, bậc cao nhất TB 3.0 (cao nhất S), xu đã đầu tư vào người 47882, món đã học 102
+
+4 đối thủ, không nhà đầu tư nhỏ (40 ván): Thích gom đất 23% | Chăm chút nhà hàng 18% | Săn nhân viên giỏi 35% | Hay thâu tóm 25%
+  chưa ngã ngũ trước nửa ván: 83%; người dẫn đầu nửa ván thua: 33%; tỉ số nhất/nhì nửa ván TB: 1.52
+  thắng theo vị trí khởi đầu: (5,1) 23% / (10,14) 18% / (10,1) 25% / (5,14) 35% (cao nhất gấp 1.40 lần)
+  thắng theo chỗ ngồi: 25% / 25% / 20% / 30% (trung bình 25%, cao nhất gấp 1.20 lần)
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 23% | Chăm chút nhà hàng 18% | Săn nhân viên giỏi 35% | Hay thâu tóm 25%; theo hướng: Châu Á 15% | Châu Âu 33% | Châu Mỹ 25% | Trung Đông và châu Phi 28%
+  người chót nửa ván: thắng 0%, thoát đáy 40%; mua lại quán TB 0.0, thắng mà không mua lại quán nào 0%; nhà đầu tư nhỏ rời phố TB 0.0
+  mở hết tính năng ở 12% ván; cấp nhà đầu tư TB 28.5; ngày tính lâu nhất 8.82 giây
+  kết thúc: {"time":40}; phá sản: 0/160; thâu tóm TB: 17.2; đấu giá TB: 95.3; lâu nhất 123.1 giây
+  tài sản cuối TB 678447, quán TB 25.0, lô TB 54.6, danh tiếng TB 4.11
+  hướng thắng: Châu Á 15% | Châu Âu 33% | Châu Mỹ 25% | Trung Đông và châu Phi 28%
+  hoàn vốn theo khu: Ngoại ô 9.4 ngày (53% số quán, thắng 10%) | Khu sinh viên và công nhân 10.9 ngày (12% số quán, thắng 3%) | Khu phố 11.2 ngày (20% số quán, thắng 70%) | Khu hành chính 10.6 ngày (5% số quán, thắng 3%) | Trung tâm 9.6 ngày (3% số quán, thắng 0%) | Khu nhà giàu 9.3 ngày (7% số quán, thắng 15%)
+  chuyến ăn 1/2/3 quán: 73% / 23% / 4%; chi tiêu lượt sau 26%; tổng chi tiêu TB 5015821; lãi từ quán phụ 4%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 1.3 / 5.2 / 11.6 / 25.0; nhiều nhất cả phố: 127
+  cấp 5: 100% (ngày 4); công nhận: 100% (ngày 27); 1 sao: 100% (ngày 44); sao quán tốt nhất TB 4.5 (người thắng 5.1, cao nhất 7)
+  nhân viên TB 221, bậc S trở lên 8.9, bậc cao nhất TB 3.0 (cao nhất S), xu đã đầu tư vào người 36980, món đã học 100
+
+4 đối thủ, có nhà đầu tư nhỏ (40 ván): Thích gom đất 28% | Chăm chút nhà hàng 30% | Săn nhân viên giỏi 25% | Hay thâu tóm 18%
+  chưa ngã ngũ trước nửa ván: 95%; người dẫn đầu nửa ván thua: 28%; tỉ số nhất/nhì nửa ván TB: 1.28
+  thắng theo vị trí khởi đầu: (5,1) 25% / (10,14) 20% / (10,1) 25% / (5,14) 30% (cao nhất gấp 1.20 lần)
+  thắng theo chỗ ngồi: 25% / 13% / 40% / 23% (trung bình 25%, cao nhất gấp 1.60 lần)
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 28% | Chăm chút nhà hàng 30% | Săn nhân viên giỏi 25% | Hay thâu tóm 18%; theo hướng: Châu Á 15% | Châu Âu 33% | Châu Mỹ 25% | Trung Đông và châu Phi 28%
+  người chót nửa ván: thắng 5%, thoát đáy 3%; mua lại quán TB 0.1, thắng mà không mua lại quán nào 98%; nhà đầu tư nhỏ rời phố TB 0.0
+  mở hết tính năng ở 12% ván; cấp nhà đầu tư TB 29.2; ngày tính lâu nhất 12.34 giây
+  kết thúc: {"time":40}; phá sản: 0/160; thâu tóm TB: 18.9; đấu giá TB: 93.5; lâu nhất 167.5 giây
+  tài sản cuối TB 808005, quán TB 27.5, lô TB 54.1, danh tiếng TB 4.23
+  hướng thắng: Châu Á 15% | Châu Âu 33% | Châu Mỹ 25% | Trung Đông và châu Phi 28%
+  hoàn vốn theo khu: Ngoại ô 8.1 ngày (60% số quán, thắng 8%) | Khu sinh viên và công nhân 11.0 ngày (10% số quán, thắng 3%) | Khu phố 12.1 ngày (18% số quán, thắng 78%) | Khu hành chính 12.3 ngày (4% số quán, thắng 8%) | Trung tâm 10.7 ngày (2% số quán, thắng 0%) | Khu nhà giàu 8.9 ngày (5% số quán, thắng 5%)
+  chuyến ăn 1/2/3 quán: 69% / 25% / 6%; chi tiêu lượt sau 29%; tổng chi tiêu TB 6599267; lãi từ quán phụ 11%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 1.3 / 5.7 / 12.8 / 27.5; nhiều nhất cả phố: 129
+  cấp 5: 100% (ngày 4); công nhận: 100% (ngày 23); 1 sao: 100% (ngày 41); sao quán tốt nhất TB 5.0 (người thắng 5.3, cao nhất 6)
+  nhân viên TB 230, bậc S trở lên 13.5, bậc cao nhất TB 3.0 (cao nhất S), xu đã đầu tư vào người 40475, món đã học 112
+
+6 đối thủ, không nhà đầu tư nhỏ (40 ván): Thích gom đất 18% | Chăm chút nhà hàng 25% | Săn nhân viên giỏi 40% | Hay thâu tóm 18%
+  chưa ngã ngũ trước nửa ván: 100%; người dẫn đầu nửa ván thua: 30%; tỉ số nhất/nhì nửa ván TB: 1.28
+  thắng theo vị trí khởi đầu: (4,1) 13% / (11,1) 25% / (4,14) 23% / (11,14) 18% / (1,5) 15% / (14,10) 8% (cao nhất gấp 1.50 lần)
+  thắng theo chỗ ngồi: 13% / 18% / 18% / 20% / 15% / 18% (trung bình 17%, cao nhất gấp 1.20 lần)
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 12% | Chăm chút nhà hàng 16% | Săn nhân viên giỏi 28% | Hay thâu tóm 12%; theo hướng: Châu Á 23% | Châu Âu 12% | Châu Mỹ 18% | Trung Đông và châu Phi 13%
+  người chót nửa ván: thắng 0%, thoát đáy 35%; mua lại quán TB 0.0, thắng mà không mua lại quán nào 0%; nhà đầu tư nhỏ rời phố TB 0.0
+  mở hết tính năng ở 13% ván; cấp nhà đầu tư TB 27.8; ngày tính lâu nhất 11.79 giây
+  kết thúc: {"time":40}; phá sản: 0/240; thâu tóm TB: 24.4; đấu giá TB: 108.0; lâu nhất 184.8 giây
+  tài sản cuối TB 529263, quán TB 25.0, lô TB 41.5, danh tiếng TB 4.11
+  hướng thắng: Châu Á 35% | Châu Âu 18% | Châu Mỹ 28% | Trung Đông và châu Phi 20%
+  hoàn vốn theo khu: Ngoại ô 10.1 ngày (60% số quán, thắng 15%) | Khu sinh viên và công nhân 12.6 ngày (11% số quán, thắng 15%) | Khu phố 10.2 ngày (19% số quán, thắng 65%) | Khu hành chính 9.6 ngày (4% số quán, thắng 0%) | Trung tâm 11.1 ngày (2% số quán, thắng 5%) | Khu nhà giàu 9.8 ngày (5% số quán, thắng 0%)
+  chuyến ăn 1/2/3 quán: 71% / 24% / 4%; chi tiêu lượt sau 28%; tổng chi tiêu TB 6179421; lãi từ quán phụ 8%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 1.2 / 4.6 / 13.2 / 25.0; nhiều nhất cả phố: 162
+  cấp 5: 100% (ngày 4); công nhận: 100% (ngày 26); 1 sao: 99% (ngày 43); sao quán tốt nhất TB 4.6 (người thắng 5.3, cao nhất 7)
+  nhân viên TB 183, bậc S trở lên 7.6, bậc cao nhất TB 3.0 (cao nhất S), xu đã đầu tư vào người 33381, món đã học 111
+
+6 đối thủ, có nhà đầu tư nhỏ (40 ván): Thích gom đất 23% | Chăm chút nhà hàng 25% | Săn nhân viên giỏi 43% | Hay thâu tóm 10%
+  chưa ngã ngũ trước nửa ván: 100%; người dẫn đầu nửa ván thua: 30%; tỉ số nhất/nhì nửa ván TB: 1.26
+  thắng theo vị trí khởi đầu: (4,1) 13% / (11,1) 18% / (4,14) 33% / (11,14) 20% / (1,5) 8% / (14,10) 10% (cao nhất gấp 1.95 lần)
+  thắng theo chỗ ngồi: 30% / 15% / 10% / 13% / 10% / 23% (trung bình 17%, cao nhất gấp 1.80 lần)
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 15% | Chăm chút nhà hàng 17% | Săn nhân viên giỏi 29% | Hay thâu tóm 6%; theo hướng: Châu Á 20% | Châu Âu 16% | Châu Mỹ 15% | Trung Đông và châu Phi 16%
+  người chót nửa ván: thắng 0%, thoát đáy 40%; mua lại quán TB 0.2, thắng mà không mua lại quán nào 98%; nhà đầu tư nhỏ rời phố TB 0.1
+  mở hết tính năng ở 13% ván; cấp nhà đầu tư TB 28.4; ngày tính lâu nhất 16.54 giây
+  kết thúc: {"time":40}; phá sản: 0/240; thâu tóm TB: 28.2; đấu giá TB: 103.2; lâu nhất 238.9 giây
+  tài sản cuối TB 605883, quán TB 24.4, lô TB 39.9, danh tiếng TB 4.22
+  hướng thắng: Châu Á 30% | Châu Âu 25% | Châu Mỹ 23% | Trung Đông và châu Phi 23%
+  hoàn vốn theo khu: Ngoại ô 9.8 ngày (61% số quán, thắng 3%) | Khu sinh viên và công nhân 13.6 ngày (10% số quán, thắng 13%) | Khu phố 10.2 ngày (19% số quán, thắng 68%) | Khu hành chính 10.1 ngày (3% số quán, thắng 8%) | Trung tâm 12.7 ngày (2% số quán, thắng 3%) | Khu nhà giàu 9.6 ngày (5% số quán, thắng 8%)
+  chuyến ăn 1/2/3 quán: 69% / 25% / 6%; chi tiêu lượt sau 30%; tổng chi tiêu TB 7551250; lãi từ quán phụ 12%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 1.3 / 5.3 / 14.8 / 24.4; nhiều nhất cả phố: 155
+  cấp 5: 100% (ngày 4); công nhận: 100% (ngày 23); 1 sao: 100% (ngày 41); sao quán tốt nhất TB 5.2 (người thắng 5.6, cao nhất 7)
+  nhân viên TB 186, bậc S trở lên 10.2, bậc cao nhất TB 3.0 (cao nhất S), xu đã đầu tư vào người 39284, món đã học 126
+
+Mức Khó (240 ván): Thích gom đất 23% | Chăm chút nhà hàng 24% | Săn nhân viên giỏi 30% | Hay thâu tóm 22%
+  chưa ngã ngũ trước nửa ván: 88%; người dẫn đầu nửa ván thua: 23%; tỉ số nhất/nhì nửa ván TB: 1.48
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 24% | Chăm chút nhà hàng 24% | Săn nhân viên giỏi 30% | Hay thâu tóm 22%; theo hướng: Châu Á 23% | Châu Âu 25% | Châu Mỹ 26% | Trung Đông và châu Phi 26%
+  người chót nửa ván: thắng 3%, thoát đáy 20%; mua lại quán TB 0.1, thắng mà không mua lại quán nào 97%; nhà đầu tư nhỏ rời phố TB 0.0
+  mở hết tính năng ở 12% ván; cấp nhà đầu tư TB 28.7; ngày tính lâu nhất 16.54 giây
+  kết thúc: {"time":240}; phá sản: 0/960; thâu tóm TB: 17.7; đấu giá TB: 88.2; lâu nhất 238.9 giây
+  tài sản cuối TB 687231, quán TB 24.4, lô TB 48.7, danh tiếng TB 4.17
+  hướng thắng: Châu Á 24% | Châu Âu 26% | Châu Mỹ 25% | Trung Đông và châu Phi 25%
+  hoàn vốn theo khu: Ngoại ô 8.9 ngày (58% số quán, thắng 10%) | Khu sinh viên và công nhân 11.7 ngày (11% số quán, thắng 7%) | Khu phố 11.1 ngày (18% số quán, thắng 69%) | Khu hành chính 10.6 ngày (4% số quán, thắng 4%) | Trung tâm 10.4 ngày (2% số quán, thắng 1%) | Khu nhà giàu 9.0 ngày (6% số quán, thắng 9%)
+  chuyến ăn 1/2/3 quán: 71% / 24% / 5%; chi tiêu lượt sau 27%; tổng chi tiêu TB 5432044; lãi từ quán phụ 8%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 1.3 / 5.4 / 12.7 / 23.6; nhiều nhất cả phố: 162
+  cấp 5: 100% (ngày 4); công nhận: 100% (ngày 25); 1 sao: 100% (ngày 43); sao quán tốt nhất TB 4.9 (người thắng 5.3, cao nhất 7)
+  nhân viên TB 207, bậc S trở lên 10.8, bậc cao nhất TB 3.0 (cao nhất S), xu đã đầu tư vào người 38463, món đã học 110
+
+==================== npm run simulate -- 20 kho h=10 n=4 m=6 ====================
+Đã chạy 20 ván trong 849.6 giây, lỗi/treo: 0
+
+Tất cả (20 ván): Thích gom đất 35% | Chăm chút nhà hàng 20% | Săn nhân viên giỏi 10% | Hay thâu tóm 35%
+  chưa ngã ngũ trước nửa ván: 80%; người dẫn đầu nửa ván thua: 10%; tỉ số nhất/nhì nửa ván TB: 1.57
+  thắng theo vị trí khởi đầu: (5,1) 20% / (10,14) 10% / (10,1) 35% / (5,14) 35% (cao nhất gấp 1.40 lần)
+  thắng theo chỗ ngồi: 35% / 25% / 30% / 10% (trung bình 25%, cao nhất gấp 1.40 lần)
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 35% | Chăm chút nhà hàng 20% | Săn nhân viên giỏi 10% | Hay thâu tóm 35%; theo hướng: Châu Á 30% | Châu Âu 15% | Châu Mỹ 20% | Trung Đông và châu Phi 35%
+  người chót nửa ván: thắng 0%, thoát đáy 0%; mua lại quán TB 4.6, thắng mà không mua lại quán nào 15%; nhà đầu tư nhỏ rời phố TB 0.3
+  mở hết tính năng ở 8% ván; cấp nhà đầu tư TB 29.8; ngày tính lâu nhất 7.13 giây
+  kết thúc: {"time":20}; phá sản: 0/80; thâu tóm TB: 141.7; đấu giá TB: 130.8; lâu nhất 483.4 giây
+  tài sản cuối TB 9278746, quán TB 33.9, lô TB 60.1, danh tiếng TB 4.64
+  hướng thắng: Châu Á 30% | Châu Âu 15% | Châu Mỹ 20% | Trung Đông và châu Phi 35%
+  hoàn vốn theo khu: Ngoại ô 28.2 ngày (56% số quán, thắng 0%) | Khu sinh viên và công nhân 42.3 ngày (10% số quán, thắng 0%) | Khu phố 42.7 ngày (18% số quán, thắng 40%) | Khu hành chính 41.4 ngày (5% số quán, thắng 0%) | Trung tâm 50.0 ngày (4% số quán, thắng 20%) | Khu nhà giàu 36.6 ngày (8% số quán, thắng 40%)
+  chuyến ăn 1/2/3 quán: 70% / 26% / 4%; chi tiêu lượt sau 25%; tổng chi tiêu TB 77661025; lãi từ quán phụ 8%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 3.0 / 26.8 / 33.8 / 33.9; nhiều nhất cả phố: 150
+  cấp 5: 100% (ngày 7); công nhận: 100% (ngày 44); 1 sao: 100% (ngày 89); sao quán tốt nhất TB 9.1 (người thắng 9.2, cao nhất 10)
+  nhân viên TB 275, bậc S trở lên 92.0, bậc cao nhất TB 3.4 (cao nhất SS), xu đã đầu tư vào người 1525704, món đã học 320
+
+Ván 10 giờ (20 ván): Thích gom đất 35% | Chăm chút nhà hàng 20% | Săn nhân viên giỏi 10% | Hay thâu tóm 35%
+  chưa ngã ngũ trước nửa ván: 80%; người dẫn đầu nửa ván thua: 10%; tỉ số nhất/nhì nửa ván TB: 1.57
+  thắng theo vị trí khởi đầu: (5,1) 20% / (10,14) 10% / (10,1) 35% / (5,14) 35% (cao nhất gấp 1.40 lần)
+  thắng theo chỗ ngồi: 35% / 25% / 30% / 10% (trung bình 25%, cao nhất gấp 1.40 lần)
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 35% | Chăm chút nhà hàng 20% | Săn nhân viên giỏi 10% | Hay thâu tóm 35%; theo hướng: Châu Á 30% | Châu Âu 15% | Châu Mỹ 20% | Trung Đông và châu Phi 35%
+  người chót nửa ván: thắng 0%, thoát đáy 0%; mua lại quán TB 4.6, thắng mà không mua lại quán nào 15%; nhà đầu tư nhỏ rời phố TB 0.3
+  mở hết tính năng ở 8% ván; cấp nhà đầu tư TB 29.8; ngày tính lâu nhất 7.13 giây
+  kết thúc: {"time":20}; phá sản: 0/80; thâu tóm TB: 141.7; đấu giá TB: 130.8; lâu nhất 483.4 giây
+  tài sản cuối TB 9278746, quán TB 33.9, lô TB 60.1, danh tiếng TB 4.64
+  hướng thắng: Châu Á 30% | Châu Âu 15% | Châu Mỹ 20% | Trung Đông và châu Phi 35%
+  hoàn vốn theo khu: Ngoại ô 28.2 ngày (56% số quán, thắng 0%) | Khu sinh viên và công nhân 42.3 ngày (10% số quán, thắng 0%) | Khu phố 42.7 ngày (18% số quán, thắng 40%) | Khu hành chính 41.4 ngày (5% số quán, thắng 0%) | Trung tâm 50.0 ngày (4% số quán, thắng 20%) | Khu nhà giàu 36.6 ngày (8% số quán, thắng 40%)
+  chuyến ăn 1/2/3 quán: 70% / 26% / 4%; chi tiêu lượt sau 25%; tổng chi tiêu TB 77661025; lãi từ quán phụ 8%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 3.0 / 26.8 / 33.8 / 33.9; nhiều nhất cả phố: 150
+  cấp 5: 100% (ngày 7); công nhận: 100% (ngày 44); 1 sao: 100% (ngày 89); sao quán tốt nhất TB 9.1 (người thắng 9.2, cao nhất 10)
+  nhân viên TB 275, bậc S trở lên 92.0, bậc cao nhất TB 3.4 (cao nhất SS), xu đã đầu tư vào người 1525704, món đã học 320
+
+4 đối thủ, có nhà đầu tư nhỏ (20 ván): Thích gom đất 35% | Chăm chút nhà hàng 20% | Săn nhân viên giỏi 10% | Hay thâu tóm 35%
+  chưa ngã ngũ trước nửa ván: 80%; người dẫn đầu nửa ván thua: 10%; tỉ số nhất/nhì nửa ván TB: 1.57
+  thắng theo vị trí khởi đầu: (5,1) 20% / (10,14) 10% / (10,1) 35% / (5,14) 35% (cao nhất gấp 1.40 lần)
+  thắng theo chỗ ngồi: 35% / 25% / 30% / 10% (trung bình 25%, cao nhất gấp 1.40 lần)
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 35% | Chăm chút nhà hàng 20% | Săn nhân viên giỏi 10% | Hay thâu tóm 35%; theo hướng: Châu Á 30% | Châu Âu 15% | Châu Mỹ 20% | Trung Đông và châu Phi 35%
+  người chót nửa ván: thắng 0%, thoát đáy 0%; mua lại quán TB 4.6, thắng mà không mua lại quán nào 15%; nhà đầu tư nhỏ rời phố TB 0.3
+  mở hết tính năng ở 8% ván; cấp nhà đầu tư TB 29.8; ngày tính lâu nhất 7.13 giây
+  kết thúc: {"time":20}; phá sản: 0/80; thâu tóm TB: 141.7; đấu giá TB: 130.8; lâu nhất 483.4 giây
+  tài sản cuối TB 9278746, quán TB 33.9, lô TB 60.1, danh tiếng TB 4.64
+  hướng thắng: Châu Á 30% | Châu Âu 15% | Châu Mỹ 20% | Trung Đông và châu Phi 35%
+  hoàn vốn theo khu: Ngoại ô 28.2 ngày (56% số quán, thắng 0%) | Khu sinh viên và công nhân 42.3 ngày (10% số quán, thắng 0%) | Khu phố 42.7 ngày (18% số quán, thắng 40%) | Khu hành chính 41.4 ngày (5% số quán, thắng 0%) | Trung tâm 50.0 ngày (4% số quán, thắng 20%) | Khu nhà giàu 36.6 ngày (8% số quán, thắng 40%)
+  chuyến ăn 1/2/3 quán: 70% / 26% / 4%; chi tiêu lượt sau 25%; tổng chi tiêu TB 77661025; lãi từ quán phụ 8%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 3.0 / 26.8 / 33.8 / 33.9; nhiều nhất cả phố: 150
+  cấp 5: 100% (ngày 7); công nhận: 100% (ngày 44); 1 sao: 100% (ngày 89); sao quán tốt nhất TB 9.1 (người thắng 9.2, cao nhất 10)
+  nhân viên TB 275, bậc S trở lên 92.0, bậc cao nhất TB 3.4 (cao nhất SS), xu đã đầu tư vào người 1525704, món đã học 320
+
+Mức Khó (20 ván): Thích gom đất 35% | Chăm chút nhà hàng 20% | Săn nhân viên giỏi 10% | Hay thâu tóm 35%
+  chưa ngã ngũ trước nửa ván: 80%; người dẫn đầu nửa ván thua: 10%; tỉ số nhất/nhì nửa ván TB: 1.57
+  thắng theo vị trí khởi đầu: (5,1) 20% / (10,14) 10% / (10,1) 35% / (5,14) 35% (cao nhất gấp 1.40 lần)
+  thắng theo chỗ ngồi: 35% / 25% / 30% / 10% (trung bình 25%, cao nhất gấp 1.40 lần)
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 35% | Chăm chút nhà hàng 20% | Săn nhân viên giỏi 10% | Hay thâu tóm 35%; theo hướng: Châu Á 30% | Châu Âu 15% | Châu Mỹ 20% | Trung Đông và châu Phi 35%
+  người chót nửa ván: thắng 0%, thoát đáy 0%; mua lại quán TB 4.6, thắng mà không mua lại quán nào 15%; nhà đầu tư nhỏ rời phố TB 0.3
+  mở hết tính năng ở 8% ván; cấp nhà đầu tư TB 29.8; ngày tính lâu nhất 7.13 giây
+  kết thúc: {"time":20}; phá sản: 0/80; thâu tóm TB: 141.7; đấu giá TB: 130.8; lâu nhất 483.4 giây
+  tài sản cuối TB 9278746, quán TB 33.9, lô TB 60.1, danh tiếng TB 4.64
+  hướng thắng: Châu Á 30% | Châu Âu 15% | Châu Mỹ 20% | Trung Đông và châu Phi 35%
+  hoàn vốn theo khu: Ngoại ô 28.2 ngày (56% số quán, thắng 0%) | Khu sinh viên và công nhân 42.3 ngày (10% số quán, thắng 0%) | Khu phố 42.7 ngày (18% số quán, thắng 40%) | Khu hành chính 41.4 ngày (5% số quán, thắng 0%) | Trung tâm 50.0 ngày (4% số quán, thắng 20%) | Khu nhà giàu 36.6 ngày (8% số quán, thắng 40%)
+  chuyến ăn 1/2/3 quán: 70% / 26% / 4%; chi tiêu lượt sau 25%; tổng chi tiêu TB 77661025; lãi từ quán phụ 8%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 3.0 / 26.8 / 33.8 / 33.9; nhiều nhất cả phố: 150
+  cấp 5: 100% (ngày 7); công nhận: 100% (ngày 44); 1 sao: 100% (ngày 89); sao quán tốt nhất TB 9.1 (người thắng 9.2, cao nhất 10)
+  nhân viên TB 275, bậc S trở lên 92.0, bậc cao nhất TB 3.4 (cao nhất SS), xu đã đầu tư vào người 1525704, món đã học 320
+
+==================== npm run simulate -- 32 kho h=10 n=2 m=6 ====================
+Đã chạy 32 ván trong 416.5 giây, lỗi/treo: 0
+
+Tất cả (32 ván): Thích gom đất 34% | Chăm chút nhà hàng 16% | Săn nhân viên giỏi 22% | Hay thâu tóm 28%
+  chưa ngã ngũ trước nửa ván: 63%; người dẫn đầu nửa ván thua: 0%; tỉ số nhất/nhì nửa ván TB: 2.15
+  thắng theo vị trí khởi đầu: (5,1) 56% / (10,1) 44% (cao nhất gấp 1.13 lần)
+  thắng theo chỗ ngồi: 50% / 50% (trung bình 50%, cao nhất gấp 1.00 lần)
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 58% | Chăm chút nhà hàng 29% | Săn nhân viên giỏi 50% | Hay thâu tóm 64%; theo hướng: Châu Á 50% | Châu Âu 31% | Châu Mỹ 53% | Trung Đông và châu Phi 61%
+  người chót nửa ván: thắng 0%, thoát đáy 0%; mua lại quán TB 6.5, thắng mà không mua lại quán nào 13%; nhà đầu tư nhỏ rời phố TB 0.1
+  mở hết tính năng ở 8% ván; cấp nhà đầu tư TB 29.3; ngày tính lâu nhất 2.18 giây
+  kết thúc: {"land":20,"time":12}; phá sản: 0/64; thâu tóm TB: 58.4; đấu giá TB: 118.0; lâu nhất 191.8 giây
+  tài sản cuối TB 8822648, quán TB 45.0, lô TB 113.1, danh tiếng TB 4.61
+  hướng thắng: Châu Á 28% | Châu Âu 13% | Châu Mỹ 25% | Trung Đông và châu Phi 34%
+  hoàn vốn theo khu: Ngoại ô 17.6 ngày (45% số quán, thắng 0%) | Khu sinh viên và công nhân 33.7 ngày (12% số quán, thắng 0%) | Khu phố 30.9 ngày (17% số quán, thắng 28%) | Khu hành chính 32.0 ngày (8% số quán, thắng 0%) | Trung tâm 34.3 ngày (7% số quán, thắng 16%) | Khu nhà giàu 30.9 ngày (12% số quán, thắng 56%)
+  chuyến ăn 1/2/3 quán: 75% / 23% / 2%; chi tiêu lượt sau 22%; tổng chi tiêu TB 39295820; lãi từ quán phụ 5%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 3.0 / 22.1 / 44.5 / 45.0; nhiều nhất cả phố: 104
+  cấp 5: 100% (ngày 7); công nhận: 100% (ngày 46); 1 sao: 100% (ngày 91); sao quán tốt nhất TB 6.8 (người thắng 6.7, cao nhất 9)
+  nhân viên TB 419, bậc S trở lên 106.5, bậc cao nhất TB 3.3 (cao nhất SS), xu đã đầu tư vào người 1812538, món đã học 351
+
+Ván 10 giờ (32 ván): Thích gom đất 34% | Chăm chút nhà hàng 16% | Săn nhân viên giỏi 22% | Hay thâu tóm 28%
+  chưa ngã ngũ trước nửa ván: 63%; người dẫn đầu nửa ván thua: 0%; tỉ số nhất/nhì nửa ván TB: 2.15
+  thắng theo vị trí khởi đầu: (5,1) 56% / (10,1) 44% (cao nhất gấp 1.13 lần)
+  thắng theo chỗ ngồi: 50% / 50% (trung bình 50%, cao nhất gấp 1.00 lần)
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 58% | Chăm chút nhà hàng 29% | Săn nhân viên giỏi 50% | Hay thâu tóm 64%; theo hướng: Châu Á 50% | Châu Âu 31% | Châu Mỹ 53% | Trung Đông và châu Phi 61%
+  người chót nửa ván: thắng 0%, thoát đáy 0%; mua lại quán TB 6.5, thắng mà không mua lại quán nào 13%; nhà đầu tư nhỏ rời phố TB 0.1
+  mở hết tính năng ở 8% ván; cấp nhà đầu tư TB 29.3; ngày tính lâu nhất 2.18 giây
+  kết thúc: {"land":20,"time":12}; phá sản: 0/64; thâu tóm TB: 58.4; đấu giá TB: 118.0; lâu nhất 191.8 giây
+  tài sản cuối TB 8822648, quán TB 45.0, lô TB 113.1, danh tiếng TB 4.61
+  hướng thắng: Châu Á 28% | Châu Âu 13% | Châu Mỹ 25% | Trung Đông và châu Phi 34%
+  hoàn vốn theo khu: Ngoại ô 17.6 ngày (45% số quán, thắng 0%) | Khu sinh viên và công nhân 33.7 ngày (12% số quán, thắng 0%) | Khu phố 30.9 ngày (17% số quán, thắng 28%) | Khu hành chính 32.0 ngày (8% số quán, thắng 0%) | Trung tâm 34.3 ngày (7% số quán, thắng 16%) | Khu nhà giàu 30.9 ngày (12% số quán, thắng 56%)
+  chuyến ăn 1/2/3 quán: 75% / 23% / 2%; chi tiêu lượt sau 22%; tổng chi tiêu TB 39295820; lãi từ quán phụ 5%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 3.0 / 22.1 / 44.5 / 45.0; nhiều nhất cả phố: 104
+  cấp 5: 100% (ngày 7); công nhận: 100% (ngày 46); 1 sao: 100% (ngày 91); sao quán tốt nhất TB 6.8 (người thắng 6.7, cao nhất 9)
+  nhân viên TB 419, bậc S trở lên 106.5, bậc cao nhất TB 3.3 (cao nhất SS), xu đã đầu tư vào người 1812538, món đã học 351
+
+2 đối thủ, có nhà đầu tư nhỏ (32 ván): Thích gom đất 34% | Chăm chút nhà hàng 16% | Săn nhân viên giỏi 22% | Hay thâu tóm 28%
+  chưa ngã ngũ trước nửa ván: 63%; người dẫn đầu nửa ván thua: 0%; tỉ số nhất/nhì nửa ván TB: 2.15
+  thắng theo vị trí khởi đầu: (5,1) 56% / (10,1) 44% (cao nhất gấp 1.13 lần)
+  thắng theo chỗ ngồi: 50% / 50% (trung bình 50%, cao nhất gấp 1.00 lần)
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 58% | Chăm chút nhà hàng 29% | Săn nhân viên giỏi 50% | Hay thâu tóm 64%; theo hướng: Châu Á 50% | Châu Âu 31% | Châu Mỹ 53% | Trung Đông và châu Phi 61%
+  người chót nửa ván: thắng 0%, thoát đáy 0%; mua lại quán TB 6.5, thắng mà không mua lại quán nào 13%; nhà đầu tư nhỏ rời phố TB 0.1
+  mở hết tính năng ở 8% ván; cấp nhà đầu tư TB 29.3; ngày tính lâu nhất 2.18 giây
+  kết thúc: {"land":20,"time":12}; phá sản: 0/64; thâu tóm TB: 58.4; đấu giá TB: 118.0; lâu nhất 191.8 giây
+  tài sản cuối TB 8822648, quán TB 45.0, lô TB 113.1, danh tiếng TB 4.61
+  hướng thắng: Châu Á 28% | Châu Âu 13% | Châu Mỹ 25% | Trung Đông và châu Phi 34%
+  hoàn vốn theo khu: Ngoại ô 17.6 ngày (45% số quán, thắng 0%) | Khu sinh viên và công nhân 33.7 ngày (12% số quán, thắng 0%) | Khu phố 30.9 ngày (17% số quán, thắng 28%) | Khu hành chính 32.0 ngày (8% số quán, thắng 0%) | Trung tâm 34.3 ngày (7% số quán, thắng 16%) | Khu nhà giàu 30.9 ngày (12% số quán, thắng 56%)
+  chuyến ăn 1/2/3 quán: 75% / 23% / 2%; chi tiêu lượt sau 22%; tổng chi tiêu TB 39295820; lãi từ quán phụ 5%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 3.0 / 22.1 / 44.5 / 45.0; nhiều nhất cả phố: 104
+  cấp 5: 100% (ngày 7); công nhận: 100% (ngày 46); 1 sao: 100% (ngày 91); sao quán tốt nhất TB 6.8 (người thắng 6.7, cao nhất 9)
+  nhân viên TB 419, bậc S trở lên 106.5, bậc cao nhất TB 3.3 (cao nhất SS), xu đã đầu tư vào người 1812538, món đã học 351
+
+Mức Khó (32 ván): Thích gom đất 34% | Chăm chút nhà hàng 16% | Săn nhân viên giỏi 22% | Hay thâu tóm 28%
+  chưa ngã ngũ trước nửa ván: 63%; người dẫn đầu nửa ván thua: 0%; tỉ số nhất/nhì nửa ván TB: 2.15
+  thắng theo vị trí khởi đầu: (5,1) 56% / (10,1) 44% (cao nhất gấp 1.13 lần)
+  thắng theo chỗ ngồi: 50% / 50% (trung bình 50%, cao nhất gấp 1.00 lần)
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 58% | Chăm chút nhà hàng 29% | Săn nhân viên giỏi 50% | Hay thâu tóm 64%; theo hướng: Châu Á 50% | Châu Âu 31% | Châu Mỹ 53% | Trung Đông và châu Phi 61%
+  người chót nửa ván: thắng 0%, thoát đáy 0%; mua lại quán TB 6.5, thắng mà không mua lại quán nào 13%; nhà đầu tư nhỏ rời phố TB 0.1
+  mở hết tính năng ở 8% ván; cấp nhà đầu tư TB 29.3; ngày tính lâu nhất 2.18 giây
+  kết thúc: {"land":20,"time":12}; phá sản: 0/64; thâu tóm TB: 58.4; đấu giá TB: 118.0; lâu nhất 191.8 giây
+  tài sản cuối TB 8822648, quán TB 45.0, lô TB 113.1, danh tiếng TB 4.61
+  hướng thắng: Châu Á 28% | Châu Âu 13% | Châu Mỹ 25% | Trung Đông và châu Phi 34%
+  hoàn vốn theo khu: Ngoại ô 17.6 ngày (45% số quán, thắng 0%) | Khu sinh viên và công nhân 33.7 ngày (12% số quán, thắng 0%) | Khu phố 30.9 ngày (17% số quán, thắng 28%) | Khu hành chính 32.0 ngày (8% số quán, thắng 0%) | Trung tâm 34.3 ngày (7% số quán, thắng 16%) | Khu nhà giàu 30.9 ngày (12% số quán, thắng 56%)
+  chuyến ăn 1/2/3 quán: 75% / 23% / 2%; chi tiêu lượt sau 22%; tổng chi tiêu TB 39295820; lãi từ quán phụ 5%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 3.0 / 22.1 / 44.5 / 45.0; nhiều nhất cả phố: 104
+  cấp 5: 100% (ngày 7); công nhận: 100% (ngày 46); 1 sao: 100% (ngày 91); sao quán tốt nhất TB 6.8 (người thắng 6.7, cao nhất 9)
+  nhân viên TB 419, bậc S trở lên 106.5, bậc cao nhất TB 3.3 (cao nhất SS), xu đã đầu tư vào người 1812538, món đã học 351
+
+==================== npm run simulate -- 144 h=1,3 n=4 m=6 ====================
+Đã chạy 144 ván trong 299.1 giây, lỗi/treo: 0
+
+Tất cả (144 ván): Thích gom đất 29% | Chăm chút nhà hàng 19% | Săn nhân viên giỏi 20% | Hay thâu tóm 32%
+  chưa ngã ngũ trước nửa ván: 98%; người dẫn đầu nửa ván thua: 26%; tỉ số nhất/nhì nửa ván TB: 1.24
+  thắng theo vị trí khởi đầu: (5,1) 25% / (10,14) 28% / (10,1) 26% / (5,14) 21% (cao nhất gấp 1.14 lần)
+  thắng theo chỗ ngồi: 17% / 26% / 35% / 22% (trung bình 25%, cao nhất gấp 1.39 lần)
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 29% | Chăm chút nhà hàng 19% | Săn nhân viên giỏi 20% | Hay thâu tóm 32%; theo hướng: Châu Á 23% | Châu Âu 22% | Châu Mỹ 28% | Trung Đông và châu Phi 28%
+  người chót nửa ván: thắng 2%, thoát đáy 21%; mua lại quán TB 0.1, thắng mà không mua lại quán nào 96%; nhà đầu tư nhỏ rời phố TB 0.0
+  mở hết tính năng ở 14% ván; cấp nhà đầu tư TB 26.4; ngày tính lâu nhất 2.45 giây
+  kết thúc: {"time":144}; phá sản: 0/576; thâu tóm TB: 7.8; đấu giá TB: 55.6; lâu nhất 58.1 giây
+  tài sản cuối TB 304101, quán TB 11.5, lô TB 25.8, danh tiếng TB 4.00
+  hướng thắng: Châu Á 23% | Châu Âu 22% | Châu Mỹ 28% | Trung Đông và châu Phi 28%
+  hoàn vốn theo khu: Ngoại ô 6.3 ngày (63% số quán, thắng 53%) | Khu sinh viên và công nhân 9.0 ngày (11% số quán, thắng 4%) | Khu phố 10.4 ngày (14% số quán, thắng 26%) | Khu hành chính 10.7 ngày (4% số quán, thắng 6%) | Trung tâm 10.2 ngày (2% số quán, thắng 2%) | Khu nhà giàu 9.4 ngày (6% số quán, thắng 8%)
+  chuyến ăn 1/2/3 quán: 75% / 22% / 4%; chi tiêu lượt sau 25%; tổng chi tiêu TB 2555718; lãi từ quán phụ 25%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 1.1 / 3.2 / 6.6 / 11.5; nhiều nhất cả phố: 129
+  cấp 5: 100% (ngày 3); công nhận: 82% (ngày 22); 1 sao: 54% (ngày 39); sao quán tốt nhất TB 2.2 (người thắng 2.5, cao nhất 8)
+  nhân viên TB 97, bậc S trở lên 7.3, bậc cao nhất TB 2.9 (cao nhất S), xu đã đầu tư vào người 9786, món đã học 48
+
+Ván 1 giờ (72 ván): Thích gom đất 31% | Chăm chút nhà hàng 22% | Săn nhân viên giỏi 21% | Hay thâu tóm 26%
+  chưa ngã ngũ trước nửa ván: 100%; người dẫn đầu nửa ván thua: 25%; tỉ số nhất/nhì nửa ván TB: 1.15
+  thắng theo vị trí khởi đầu: (5,1) 31% / (10,14) 28% / (10,1) 25% / (5,14) 17% (cao nhất gấp 1.22 lần)
+  thắng theo chỗ ngồi: 17% / 22% / 38% / 24% (trung bình 25%, cao nhất gấp 1.50 lần)
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 31% | Chăm chút nhà hàng 22% | Săn nhân viên giỏi 21% | Hay thâu tóm 26%; theo hướng: Châu Á 22% | Châu Âu 19% | Châu Mỹ 29% | Trung Đông và châu Phi 29%
+  người chót nửa ván: thắng 3%, thoát đáy 22%; mua lại quán TB 0.0, thắng mà không mua lại quán nào 100%; nhà đầu tư nhỏ rời phố TB 0.0
+  mở hết tính năng ở 15% ván; cấp nhà đầu tư TB 26.4; ngày tính lâu nhất 0.69 giây
+  kết thúc: {"time":72}; phá sản: 0/288; thâu tóm TB: 0.0; đấu giá TB: 25.3; lâu nhất 5.5 giây
+  tài sản cuối TB 25989, quán TB 4.1, lô TB 9.7, danh tiếng TB 3.92
+  hướng thắng: Châu Á 22% | Châu Âu 19% | Châu Mỹ 29% | Trung Đông và châu Phi 29%
+  hoàn vốn theo khu: Ngoại ô 2.9 ngày (92% số quán, thắng 96%) | Khu sinh viên và công nhân 2.8 ngày (7% số quán, thắng 3%) | Khu phố 4.1 ngày (1% số quán, thắng 0%) | Khu hành chính 11.7 ngày (0% số quán, thắng 1%) | Trung tâm 21.2 ngày (0% số quán, thắng 0%) | Khu nhà giàu 11.8 ngày (0% số quán, thắng 0%)
+  chuyến ăn 1/2/3 quán: 86% / 13% / 1%; chi tiêu lượt sau 16%; tổng chi tiêu TB 317495; lãi từ quán phụ 37%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 1.0 / 1.3 / 2.8 / 4.1; nhiều nhất cả phố: 25
+  cấp 5: 100% (ngày 2); công nhận: 65% (ngày 17); 1 sao: 33% (ngày 18); sao quán tốt nhất TB 0.5 (người thắng 1.0, cao nhất 3)
+  nhân viên TB 30, bậc S trở lên 2.8, bậc cao nhất TB 2.9 (cao nhất S), xu đã đầu tư vào người 229, món đã học 18
+
+Ván 3 giờ (72 ván): Thích gom đất 28% | Chăm chút nhà hàng 15% | Săn nhân viên giỏi 19% | Hay thâu tóm 38%
+  chưa ngã ngũ trước nửa ván: 96%; người dẫn đầu nửa ván thua: 26%; tỉ số nhất/nhì nửa ván TB: 1.34
+  thắng theo vị trí khởi đầu: (5,1) 19% / (10,14) 29% / (10,1) 26% / (5,14) 25% (cao nhất gấp 1.17 lần)
+  thắng theo chỗ ngồi: 17% / 31% / 32% / 21% (trung bình 25%, cao nhất gấp 1.28 lần)
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 28% | Chăm chút nhà hàng 15% | Săn nhân viên giỏi 19% | Hay thâu tóm 38%; theo hướng: Châu Á 24% | Châu Âu 24% | Châu Mỹ 26% | Trung Đông và châu Phi 26%
+  người chót nửa ván: thắng 1%, thoát đáy 19%; mua lại quán TB 0.2, thắng mà không mua lại quán nào 92%; nhà đầu tư nhỏ rời phố TB 0.0
+  mở hết tính năng ở 12% ván; cấp nhà đầu tư TB 26.4; ngày tính lâu nhất 2.45 giây
+  kết thúc: {"time":72}; phá sản: 0/288; thâu tóm TB: 15.6; đấu giá TB: 85.9; lâu nhất 58.1 giây
+  tài sản cuối TB 582214, quán TB 18.9, lô TB 41.8, danh tiếng TB 4.08
+  hướng thắng: Châu Á 24% | Châu Âu 24% | Châu Mỹ 26% | Trung Đông và châu Phi 26%
+  hoàn vốn theo khu: Ngoại ô 6.8 ngày (59% số quán, thắng 11%) | Khu sinh viên và công nhân 9.2 ngày (11% số quán, thắng 6%) | Khu phố 10.4 ngày (16% số quán, thắng 51%) | Khu hành chính 10.7 ngày (4% số quán, thắng 11%) | Trung tâm 10.2 ngày (2% số quán, thắng 4%) | Khu nhà giàu 9.4 ngày (7% số quán, thắng 17%)
+  chuyến ăn 1/2/3 quán: 73% / 23% / 4%; chi tiêu lượt sau 26%; tổng chi tiêu TB 4793942; lãi từ quán phụ 14%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 1.3 / 5.1 / 10.4 / 18.9; nhiều nhất cả phố: 129
+  cấp 5: 100% (ngày 4); công nhận: 100% (ngày 25); 1 sao: 75% (ngày 47); sao quán tốt nhất TB 3.8 (người thắng 4.0, cao nhất 8)
+  nhân viên TB 163, bậc S trở lên 11.8, bậc cao nhất TB 3.0 (cao nhất S), xu đã đầu tư vào người 19344, món đã học 79
+
+4 đối thủ, có nhà đầu tư nhỏ (144 ván): Thích gom đất 29% | Chăm chút nhà hàng 19% | Săn nhân viên giỏi 20% | Hay thâu tóm 32%
+  chưa ngã ngũ trước nửa ván: 98%; người dẫn đầu nửa ván thua: 26%; tỉ số nhất/nhì nửa ván TB: 1.24
+  thắng theo vị trí khởi đầu: (5,1) 25% / (10,14) 28% / (10,1) 26% / (5,14) 21% (cao nhất gấp 1.14 lần)
+  thắng theo chỗ ngồi: 17% / 26% / 35% / 22% (trung bình 25%, cao nhất gấp 1.39 lần)
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 29% | Chăm chút nhà hàng 19% | Săn nhân viên giỏi 20% | Hay thâu tóm 32%; theo hướng: Châu Á 23% | Châu Âu 22% | Châu Mỹ 28% | Trung Đông và châu Phi 28%
+  người chót nửa ván: thắng 2%, thoát đáy 21%; mua lại quán TB 0.1, thắng mà không mua lại quán nào 96%; nhà đầu tư nhỏ rời phố TB 0.0
+  mở hết tính năng ở 14% ván; cấp nhà đầu tư TB 26.4; ngày tính lâu nhất 2.45 giây
+  kết thúc: {"time":144}; phá sản: 0/576; thâu tóm TB: 7.8; đấu giá TB: 55.6; lâu nhất 58.1 giây
+  tài sản cuối TB 304101, quán TB 11.5, lô TB 25.8, danh tiếng TB 4.00
+  hướng thắng: Châu Á 23% | Châu Âu 22% | Châu Mỹ 28% | Trung Đông và châu Phi 28%
+  hoàn vốn theo khu: Ngoại ô 6.3 ngày (63% số quán, thắng 53%) | Khu sinh viên và công nhân 9.0 ngày (11% số quán, thắng 4%) | Khu phố 10.4 ngày (14% số quán, thắng 26%) | Khu hành chính 10.7 ngày (4% số quán, thắng 6%) | Trung tâm 10.2 ngày (2% số quán, thắng 2%) | Khu nhà giàu 9.4 ngày (6% số quán, thắng 8%)
+  chuyến ăn 1/2/3 quán: 75% / 22% / 4%; chi tiêu lượt sau 25%; tổng chi tiêu TB 2555718; lãi từ quán phụ 25%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 1.1 / 3.2 / 6.6 / 11.5; nhiều nhất cả phố: 129
+  cấp 5: 100% (ngày 3); công nhận: 82% (ngày 22); 1 sao: 54% (ngày 39); sao quán tốt nhất TB 2.2 (người thắng 2.5, cao nhất 8)
+  nhân viên TB 97, bậc S trở lên 7.3, bậc cao nhất TB 2.9 (cao nhất S), xu đã đầu tư vào người 9786, món đã học 48
+
+Mức Dễ (48 ván): Thích gom đất 25% | Chăm chút nhà hàng 25% | Săn nhân viên giỏi 23% | Hay thâu tóm 27%
+  chưa ngã ngũ trước nửa ván: 100%; người dẫn đầu nửa ván thua: 29%; tỉ số nhất/nhì nửa ván TB: 1.22
+  thắng theo vị trí khởi đầu: (5,1) 25% / (10,14) 33% / (10,1) 19% / (5,14) 23% (cao nhất gấp 1.33 lần)
+  thắng theo chỗ ngồi: 17% / 17% / 46% / 21% (trung bình 25%, cao nhất gấp 1.83 lần)
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 25% | Chăm chút nhà hàng 25% | Săn nhân viên giỏi 23% | Hay thâu tóm 27%; theo hướng: Châu Á 25% | Châu Âu 27% | Châu Mỹ 19% | Trung Đông và châu Phi 29%
+  người chót nửa ván: thắng 6%, thoát đáy 23%; mua lại quán TB 0.1, thắng mà không mua lại quán nào 94%; nhà đầu tư nhỏ rời phố TB 0.0
+  mở hết tính năng ở 14% ván; cấp nhà đầu tư TB 23.3; ngày tính lâu nhất 1.05 giây
+  kết thúc: {"time":48}; phá sản: 0/192; thâu tóm TB: 4.3; đấu giá TB: 50.3; lâu nhất 25.4 giây
+  tài sản cuối TB 140252, quán TB 5.7, lô TB 15.7, danh tiếng TB 3.82
+  hướng thắng: Châu Á 25% | Châu Âu 27% | Châu Mỹ 19% | Trung Đông và châu Phi 29%
+  hoàn vốn theo khu: Ngoại ô 4.0 ngày (66% số quán, thắng 54%) | Khu sinh viên và công nhân 5.1 ngày (10% số quán, thắng 4%) | Khu phố 7.0 ngày (8% số quán, thắng 8%) | Khu hành chính 8.5 ngày (5% số quán, thắng 10%) | Trung tâm 9.3 ngày (2% số quán, thắng 4%) | Khu nhà giàu 10.7 ngày (8% số quán, thắng 19%)
+  chuyến ăn 1/2/3 quán: 81% / 17% / 2%; chi tiêu lượt sau 19%; tổng chi tiêu TB 1308547; lãi từ quán phụ 35%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 1.1 / 2.5 / 4.3 / 5.7; nhiều nhất cả phố: 41
+  cấp 5: 100% (ngày 3); công nhận: 68% (ngày 25); 1 sao: 13% (ngày 58); sao quán tốt nhất TB 0.3 (người thắng 0.3, cao nhất 5)
+  nhân viên TB 46, bậc S trở lên 4.6, bậc cao nhất TB 2.9 (cao nhất S), xu đã đầu tư vào người 664, món đã học 23
+
+Mức Vừa (48 ván): Thích gom đất 40% | Chăm chút nhà hàng 8% | Săn nhân viên giỏi 21% | Hay thâu tóm 31%
+  chưa ngã ngũ trước nửa ván: 100%; người dẫn đầu nửa ván thua: 27%; tỉ số nhất/nhì nửa ván TB: 1.21
+  thắng theo vị trí khởi đầu: (5,1) 19% / (10,14) 23% / (10,1) 33% / (5,14) 25% (cao nhất gấp 1.33 lần)
+  thắng theo chỗ ngồi: 13% / 40% / 31% / 17% (trung bình 25%, cao nhất gấp 1.58 lần)
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 40% | Chăm chút nhà hàng 8% | Săn nhân viên giỏi 21% | Hay thâu tóm 31%; theo hướng: Châu Á 21% | Châu Âu 21% | Châu Mỹ 27% | Trung Đông và châu Phi 31%
+  người chót nửa ván: thắng 0%, thoát đáy 17%; mua lại quán TB 0.1, thắng mà không mua lại quán nào 96%; nhà đầu tư nhỏ rời phố TB 0.0
+  mở hết tính năng ở 14% ván; cấp nhà đầu tư TB 27.4; ngày tính lâu nhất 2.38 giây
+  kết thúc: {"time":48}; phá sản: 0/192; thâu tóm TB: 9.6; đấu giá TB: 57.7; lâu nhất 47.7 giây
+  tài sản cuối TB 340815, quán TB 12.1, lô TB 28.4, danh tiếng TB 4.04
+  hướng thắng: Châu Á 21% | Châu Âu 21% | Châu Mỹ 27% | Trung Đông và châu Phi 31%
+  hoàn vốn theo khu: Ngoại ô 6.2 ngày (60% số quán, thắng 54%) | Khu sinh viên và công nhân 8.6 ngày (12% số quán, thắng 2%) | Khu phố 8.1 ngày (16% số quán, thắng 31%) | Khu hành chính 9.4 ngày (4% số quán, thắng 8%) | Trung tâm 9.2 ngày (2% số quán, thắng 2%) | Khu nhà giàu 8.7 ngày (6% số quán, thắng 2%)
+  chuyến ăn 1/2/3 quán: 75% / 22% / 4%; chi tiêu lượt sau 25%; tổng chi tiêu TB 2771627; lãi từ quán phụ 22%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 1.1 / 3.4 / 7.0 / 12.1; nhiều nhất cả phố: 100
+  cấp 5: 100% (ngày 3); công nhận: 88% (ngày 21); 1 sao: 71% (ngày 42); sao quán tốt nhất TB 3.1 (người thắng 3.5, cao nhất 8)
+  nhân viên TB 108, bậc S trở lên 8.2, bậc cao nhất TB 3.0 (cao nhất S), xu đã đầu tư vào người 7021, món đã học 53
+
+Mức Khó (48 ván): Thích gom đất 23% | Chăm chút nhà hàng 23% | Săn nhân viên giỏi 17% | Hay thâu tóm 38%
+  chưa ngã ngũ trước nửa ván: 94%; người dẫn đầu nửa ván thua: 21%; tỉ số nhất/nhì nửa ván TB: 1.31
+  thắng theo vị trí khởi đầu: (5,1) 31% / (10,14) 29% / (10,1) 25% / (5,14) 15% (cao nhất gấp 1.25 lần)
+  thắng theo chỗ ngồi: 21% / 23% / 27% / 29% (trung bình 25%, cao nhất gấp 1.17 lần)
+  tỉ lệ thắng mỗi lượt ngồi: Thích gom đất 23% | Chăm chút nhà hàng 23% | Săn nhân viên giỏi 17% | Hay thâu tóm 38%; theo hướng: Châu Á 23% | Châu Âu 17% | Châu Mỹ 38% | Trung Đông và châu Phi 23%
+  người chót nửa ván: thắng 0%, thoát đáy 23%; mua lại quán TB 0.0, thắng mà không mua lại quán nào 98%; nhà đầu tư nhỏ rời phố TB 0.0
+  mở hết tính năng ở 14% ván; cấp nhà đầu tư TB 28.5; ngày tính lâu nhất 2.45 giây
+  kết thúc: {"time":48}; phá sản: 0/192; thâu tóm TB: 9.5; đấu giá TB: 58.8; lâu nhất 58.1 giây
+  tài sản cuối TB 431238, quán TB 16.7, lô TB 33.3, danh tiếng TB 4.13
+  hướng thắng: Châu Á 23% | Châu Âu 17% | Châu Mỹ 38% | Trung Đông và châu Phi 23%
+  hoàn vốn theo khu: Ngoại ô 7.7 ngày (62% số quán, thắng 52%) | Khu sinh viên và công nhân 10.3 ngày (11% số quán, thắng 6%) | Khu phố 12.1 ngày (17% số quán, thắng 38%) | Khu hành chính 12.2 ngày (3% số quán, thắng 0%) | Trung tâm 11.3 ngày (2% số quán, thắng 0%) | Khu nhà giàu 9.4 ngày (5% số quán, thắng 4%)
+  chuyến ăn 1/2/3 quán: 71% / 24% / 5%; chi tiêu lượt sau 28%; tổng chi tiêu TB 3586980; lãi từ quán phụ 19%; ngân hàng bán TB 0.0
+  số quán ở 25/50/75/100% ván: 1.2 / 3.6 / 8.5 / 16.7; nhiều nhất cả phố: 129
+  cấp 5: 100% (ngày 3); công nhận: 92% (ngày 20); 1 sao: 78% (ngày 33); sao quán tốt nhất TB 3.0 (người thắng 3.6, cao nhất 7)
+  nhân viên TB 136, bậc S trở lên 9.0, bậc cao nhất TB 3.0 (cao nhất S), xu đã đầu tư vào người 21674, món đã học 69
