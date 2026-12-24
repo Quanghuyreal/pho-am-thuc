@@ -1,25 +1,33 @@
-/** In diễn biến một ván: node scripts/trace.ts [seed] [giờ] [mức] */
-import { createGame, tick } from '../src/shared/rules/engine.ts'
+/** Xem diễn biến một ván toàn máy: node scripts/trace.ts [giờ] [mức] [seed] [cách mấy ngày in một lần] */
+import { CONFIG, RARITY } from '../src/shared/config.ts'
+import { CUISINES, CUISINE_DISHES } from '../src/shared/data/dishes.ts'
 import { aiTick } from '../src/shared/rules/ai.ts'
+import { createGame, tick } from '../src/shared/rules/engine.ts'
+import { ranking } from '../src/shared/rules/finance.ts'
+import { branchesOf, lotsOf } from '../src/shared/rules/land.ts'
 import type { AiLevel, Personality } from '../src/shared/types.ts'
-const [seed = '1000', hours = '3', level = 'vua', mode = 'ai'] = process.argv.slice(2)
-const people: Personality[] = ['gomDat', 'chamChut', 'sanNguoi', 'thauTom']
-const s = createGame({ hours: Number(hours), seed: Number(seed), players: people.map((p, i) => ({ name: `M${i}`, isAI: mode === 'ai', aiLevel: level as AiLevel, personality: p })) })
-const step = Math.max(1, Math.round(s.totalDays / 30))
+
+const [h = '3', lv = 'kho', seed = '1', every = '10'] = process.argv.slice(2)
+const P = Object.keys(CONFIG.ai.personalities) as Personality[]
+const C = CUISINES.filter((c) => CUISINE_DISHES[c].length)
+const s = createGame({ hours: Number(h), seed: Number(seed), players: P.map((p, i) => ({ name: p, isAI: true, aiLevel: lv as AiLevel, personality: p, cuisine: C[i % C.length] })) })
+const t0 = performance.now()
+let nd = false
 while (s.status === 'playing') {
-  const nd = tick(s)
+  nd = tick(s)
   aiTick(s)
-  if (nd && (s.day - 1) % step === 0) {
-    console.log(`--- ngày ${s.day - 1}`)
-    for (const p of s.players) {
-      const r = p.reports[p.reports.length - 1]
-      if (!r) continue
-      const st = r.stats
-      const bs = s.branches.filter((b) => b.owner === p.id)
-      const cnt: Record<string, number> = {}
-      for (const x of p.staff) cnt[x.role[0]! + x.role[1]] = (cnt[x.role[0]! + x.role[1]] ?? 0) + 1
-      const L = st.lost
-      console.log(`${p.personality.padEnd(8)} tiền ${String(Math.round(p.cash)).padStart(6)} nợ ${p.debt} ts ${r.assets} lãi ${r.profit} dt ${st.revenue}+${st.takeaway} ng ${st.ingredients} lg ${st.wages} up ${st.upkeep} tax ${st.tax} | nhóm ${st.groups} mất b${L.ban} d${L.don} g${L.goiMon} n${L.bep} s${L.bung} t${L.thuNgan} | dt ${p.reputation.toFixed(2)} giá ${(p.menu.reduce((a, d) => a + p.prices[d]!, 0) / p.menu.length).toFixed(0)} món ${p.menu.length}/${p.unlocked.length} | ${JSON.stringify(cnt)} sao ${(p.staff.reduce((a, x) => a + x.star, 0) / p.staff.length).toFixed(1)} cấp ${(p.staff.reduce((a, x) => a + x.level, 0) / p.staff.length).toFixed(1)} mood ${(p.staff.reduce((a, x) => a + x.mood, 0) / p.staff.length).toFixed(0)} | ${bs.map((b) => `${s.lots[b.lot]!.zone[0]}k${b.equip.kitchen}t${b.equip.tables}d${b.equip.decor}`).join(' ')} lô ${s.lots.filter((l) => l.owner === p.id).map((l) => l.zone[0] + (l.building ?? '-').slice(0, 3)).join(',')}`)
-    }
+  if (!nd || (s.day > 6 && s.day % Number(every))) continue
+  console.log(`--- ngày ${s.day}/${s.totalDays}  ${((performance.now() - t0) / 1000).toFixed(1)}s  quán ${s.branches.length}`)
+  for (const p of s.players) {
+    const bs = branchesOf(s, p.id)
+    const top = bs.reduce((a, b) => (b.stars * 100 + b.level > a.stars * 100 + a.level ? b : a), bs[0]!)
+    const r = p.reports[p.reports.length - 1]
+    const rar = RARITY.map((n, i) => [n, p.staff.filter((x) => x.rarity === i).length]).filter((x) => x[1]).map((x) => x.join('')).join(' ')
+    console.log(`${p.name.padEnd(9)} tiền ${Math.round(p.cash)} nợ ${p.debt} ts ${p.history[p.history.length - 1]?.assets} lô ${lotsOf(s, p.id).length} quán ${bs.length} lãi ${r?.profit} thu ${r?.stats.revenue} khách ${r?.stats.served} lương ${r?.stats.wages} mất ${r ? JSON.stringify(r.stats.lost) : ''}${p.bankrupt ? ' PHÁ SẢN' : ''}`)
+    if (top) console.log(`          tốt nhất: ${top.kind} cấp ${top.level} sao ${top.stars}${top.recognized ? ' (CN)' : ''} dt ${top.reputation.toFixed(2)} phòng ${top.room} bàn ${top.tables.length} bếp ${top.items.filter((i) => i.t.startsWith('bep')).length} món ${top.menu.length}; nv ${p.staff.length}: ${rar}; đã học ${p.owned.length}`)
   }
 }
+const kinds: Record<string, number> = {}
+for (const l of s.lots) if (l.owner !== null) kinds[l.building ?? 'trống'] = (kinds[l.building ?? 'trống'] ?? 0) + 1
+console.log('công trình', JSON.stringify(kinds))
+console.log('KẾT THÚC', s.day, s.endReason, ranking(s).map((r) => `${s.players[r.player]!.name}:${r.assets} (${r.lots} lô)`).join('  '), `${((performance.now() - t0) / 1000).toFixed(1)}s`)

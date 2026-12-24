@@ -1,13 +1,16 @@
+import type { Cuisine, SnackKind } from './data/dishes.ts'
+
+export type { Cuisine, SnackKind }
+export type ShopKind = Cuisine | SnackKind
 export type Role = 'chef' | 'waiter' | 'cleaner' | 'cashier' | 'manager'
-export type SkillId = 'monNuoc' | 'monNuong' | 'tietKiem' | 'kheoNoi' | 'chamChi' | 'nhanhTay' | 'hamHoc' | 'lanhDao'
+export type SkillId = string
 export type CustomerType = 'binhDan' | 'giaDinh' | 'sanhAn' | 'khachVoi'
-export type Zone = 'ngoaiO' | 'khuPho' | 'trungTam'
-export type BuildingType = 'branch' | 'extension' | 'kitchen' | 'garden' | 'parking' | 'takeaway' | 'school'
+export type Zone = 'ngoaiO' | 'khuPho' | 'hanhChinh' | 'nhaGiau' | 'trungTam'
+export type BuildingType = 'branch' | 'snack' | 'kitchen' | 'garden' | 'parking' | 'takeaway' | 'school'
 export type EventType = 'leHoi' | 'muaBao' | 'giaTang' | 'duLich' | 'phebinh'
 export type Personality = 'gomDat' | 'chamChut' | 'sanNguoi' | 'thauTom'
 export type AiLevel = 'de' | 'vua' | 'kho'
 export type WagePolicy = 'thap' | 'chuan' | 'cao'
-export type EquipKind = 'kitchen' | 'tables' | 'decor'
 
 export type TaskKind = 'cook' | 'takeOrder' | 'serve' | 'clean' | 'pay'
 
@@ -25,10 +28,16 @@ export interface Staff {
   id: number
   name: string
   role: Role
+  /** bậc độ hiếm 0..6: C, B, A, S, SS, SSS, SSS+ */
+  rarity: number
   star: number
   level: number
   xp: number
-  skill: SkillId | null
+  skills: SkillId[]
+  /** số lần đập thẻ thất bại liên tiếp ở bậc hiện tại */
+  fails: number
+  /** xu đã bỏ ra để nâng sao, đập thẻ, đào tạo */
+  invested: number
   wage: number
   mood: number
   branchId: number
@@ -44,9 +53,10 @@ export interface Candidate {
   id: number
   name: string
   role: Role
+  rarity: number
   star: number
   level: number
-  skill: SkillId | null
+  skills: SkillId[]
   ask: number
   look: number
 }
@@ -88,7 +98,9 @@ export interface Customer {
 }
 
 export interface Table {
-  large: boolean
+  /** id món đồ tương ứng trong Branch.items */
+  item: number
+  seats: number
   customer: number | null
   dirty: boolean
   claimed: boolean
@@ -122,12 +134,42 @@ export interface DayReport {
   reputation: number
 }
 
+/** Một món đồ trong quán. Bàn ghế chiếm một khung gồm cả ghế; đồ treo tường dùng x = vị trí, y = bức tường. */
+export interface Placed {
+  id: number
+  t: string
+  x: number
+  y: number
+  r: 0 | 1
+  /** false = đang cất kho */
+  on: boolean
+}
+
 export interface Branch {
   id: number
   owner: number
   lot: number
   name: string
-  equip: Record<EquipKind, number>
+  kind: ShopKind
+  level: number
+  xp: number
+  reputation: number
+  yesterdayGroups: number
+  recognized: boolean
+  /** Sao Bếp Vàng, 0..10 */
+  stars: number
+  /** ngày nhà phê bình hẹn tới chấm; 0 = không hẹn */
+  criticDay: number
+  criticWait: number
+  /** mức phòng ăn 0..4 */
+  room: number
+  items: Placed[]
+  autoLayout: number | null
+  chairs: Record<string, number>
+  floor: string
+  wall: string
+  welcome: string
+  menu: string[]
   priceMul: number
   delegated: boolean
   customers: Customer[]
@@ -149,8 +191,8 @@ export interface Lot {
 
 export type Plan =
   | { kind: 'land'; lot: number }
-  | { kind: 'build'; lot: number; building: BuildingType }
-  | { kind: 'equip'; branch: number; equip: EquipKind }
+  | { kind: 'build'; lot: number; building: BuildingType; shop?: ShopKind }
+  | { kind: 'expand'; branch: number }
   | { kind: 'train'; staff: number }
 
 export interface Player {
@@ -164,18 +206,23 @@ export interface Player {
   personality: Personality
   cash: number
   debt: number
-  reputation: number
+  gems: number
+  achievements: string[]
   negativeDays: number
   bankrupt: boolean
-  unlocked: string[]
-  menu: string[]
+  /** món đã mua, dùng chung cho mọi quán cùng hướng */
+  owned: string[]
+  /** kiểu sàn, kiểu tường đã mua */
+  styles: string[]
+  firstBranch: number
+  served: number
+  auctionsWon: number
   prices: Record<string, number>
   wagePolicy: WagePolicy
   staff: Staff[]
   plans: Plan[]
   lastTakeover: number
   reports: DayReport[]
-  yesterdayGroups: number
   nextThink: number
   history: { day: number; assets: number }[]
 }
@@ -189,7 +236,7 @@ export interface LandRequest {
 export interface Auction {
   id: number
   lot: number
-  source: 'empty' | 'bankrupt'
+  source: 'empty' | 'bankrupt' | 'special'
   startPrice: number
   price: number
   leader: number | null
@@ -268,6 +315,8 @@ export interface GameState {
   landRequests: LandRequest[]
   auctions: Auction[]
   auctionQueue: number[]
+  /** phiên đấu giá khu đặc biệt sắp tới */
+  schedule: { day: number; lots: number[] }
   takeovers: Takeover[]
   event: GameEvent | null
   nextEvent: GameEvent
@@ -284,17 +333,32 @@ export type Action =
   | { type: 'moveStaff'; staff: number; branch: number }
   | { type: 'train'; staff: number }
   | { type: 'poach'; staff: number; branch: number; wage: number }
-  | { type: 'setMenu'; dish: string; on: boolean }
+  | { type: 'starUp'; staff: number }
+  /** không có budget: đập một lần; có budget: đập liên tiếp tới khi thành công hoặc hết ngân sách */
+  | { type: 'enhance'; staff: number; budget?: number }
+  | { type: 'learnSkill'; staff: number; skill: SkillId }
+  | { type: 'buyDish'; dish: string; branch?: number }
+  | { type: 'setMenu'; branch: number; dish: string; on: boolean }
+  | { type: 'autoMenu'; branch: number }
   | { type: 'setPrice'; dish: string; price: number }
-  | { type: 'unlockDish'; dish: string }
   | { type: 'setBranchPrice'; branch: number; mul: number }
+  | { type: 'bulk'; branches: number[]; mul?: number; autoMenu?: boolean; delegated?: boolean }
   | { type: 'setWagePolicy'; policy: WagePolicy }
   | { type: 'delegate'; branch: number; on: boolean }
   | { type: 'renameBranch'; branch: number; name: string }
-  | { type: 'equip'; branch: number; equip: EquipKind }
+  | { type: 'setWelcome'; branch: number; text: string }
+  | { type: 'buyItem'; branch: number; item: string; n?: number }
+  | { type: 'sellItem'; branch: number; id?: number; chair?: string }
+  | { type: 'buyStyle'; item: string }
+  | { type: 'setStyle'; branch: number; item: string }
+  | { type: 'expandRoom'; branch: number }
+  | { type: 'saveLayout'; branch: number; items: Placed[] }
+  | { type: 'autoLayout'; branch: number; style: number }
+  | { type: 'inviteCritic'; branch: number }
+  | { type: 'buyStar'; branch: number }
   | { type: 'buyLot'; lot: number }
   | { type: 'sellLot'; lot: number }
-  | { type: 'build'; lot: number; building: BuildingType }
+  | { type: 'build'; lot: number; building: BuildingType; shop?: ShopKind }
   | { type: 'demolish'; lot: number }
   | { type: 'cancelPlan'; index: number }
   | { type: 'bid'; auction: number; amount: number }
@@ -304,4 +368,5 @@ export type Action =
   | { type: 'borrow'; amount: number }
   | { type: 'repay'; amount: number }
 
-export type ActionResult = { ok: true; msg?: string } | { ok: false; msg: string }
+export interface EnhanceResult { tries: number; success: boolean; spent: number; rarity: number }
+export type ActionResult = { ok: true; msg?: string; enhance?: EnhanceResult } | { ok: false; msg: string }

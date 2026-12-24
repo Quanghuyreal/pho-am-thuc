@@ -1,13 +1,18 @@
 import { CONFIG } from '../config.ts'
-import type { Branch, BuildingType, EquipKind, GameState, Lot, Player, Zone } from '../types.ts'
-import { costMul, landGrowth } from './pace.ts'
+import type { Branch, BuildingType, GameState, Lot, Player, Staff, Zone } from '../types.ts'
+import { costMul, landGrowth, roundCost } from './pace.ts'
 
 const N = CONFIG.land.size
 
+/** Khu đặc biệt: trung tâm ở giữa, hai khu hành chính và hai khu nhà giàu đối xứng qua tâm bản đồ */
 export function zoneAt(x: number, y: number): Zone {
-  const d = Math.min(x, y, N - 1 - x, N - 1 - y)
-  return d === 0 ? 'ngoaiO' : d <= 2 ? 'khuPho' : 'trungTam'
+  const inside = (x0: number, y0: number, x1: number, y1: number) => x >= x0 && x <= x1 && y >= y0 && y <= y1
+  if (inside(6, 6, 9, 9)) return 'trungTam'
+  if (inside(3, 4, 4, 6) || inside(11, 9, 12, 11)) return 'hanhChinh'
+  if (inside(11, 4, 12, 6) || inside(3, 9, 4, 11)) return 'nhaGiau'
+  return Math.min(x, y, N - 1 - x, N - 1 - y) <= 2 ? 'ngoaiO' : 'khuPho'
 }
+export const isSpecial = (z: Zone) => CONFIG.zones[z].special
 export const lotId = (x: number, y: number) => y * N + x
 export function makeLots(): Lot[] {
   return Array.from({ length: N * N }, (_, id) => {
@@ -29,90 +34,90 @@ for (let id = 0; id < N * N; id++) {
 /** 4 lô kề cạnh */
 export const neighbors = (lot: number) => NEAR4[lot]!
 export const isAdjacent = (state: Pick<GameState, 'lots'>, player: number, lot: number) => NEAR4[lot]!.some((n) => state.lots[n]!.owner === player)
+export const isShop = (b: BuildingType | null) => b === 'branch' || b === 'snack'
 
-/** Giá đất = giá gốc theo vùng x tăng theo thời gian x mức phát triển xung quanh */
+/** Giá đất = giá gốc theo khu x tăng theo thời gian x mức phát triển xung quanh */
 export function landPrice(state: GameState, lot: Lot): number {
   let dev = 0
   for (const n of NEAR8[lot.id]!) if (state.lots[n]!.building) dev++
-  return Math.round((CONFIG.land.basePrice[lot.zone] * landGrowth(state) * (1 + dev * CONFIG.land.devPerNeighbor)) / 10) * 10
-}
-export const buildingValue = (lot: Lot) => Math.round(lot.invested * CONFIG.buildingEffect.resale)
-export const lotValue = (state: GameState, lot: Lot) => landPrice(state, lot) + buildingValue(lot)
-
-export const lotsOf = (state: Pick<GameState, 'lots'>, player: number) => state.lots.filter((l) => l.owner === player)
-export const branchesOf = (state: Pick<GameState, 'branches'>, player: number) => state.branches.filter((b) => b.owner === player)
-
-export const buildCost = (state: GameState, type: BuildingType) => Math.round((CONFIG.buildings[type].cost * costMul(state)) / 10) * 10
-export function equipCost(state: GameState, b: Pick<Branch, 'equip'>, kind: EquipKind): number {
-  const c = CONFIG.equipment[kind]
-  return Math.round((c.cost * b.equip[kind] ** c.exp * costMul(state)) / 10) * 10
+  return Math.round((CONFIG.zones[lot.zone].price * landGrowth(state) * (1 + dev * CONFIG.land.devPerNeighbor)) / 10) * 10
 }
 
-const dist = (a: Lot, b: Lot) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y)
-/** Công trình phụ phục vụ chi nhánh gần nhất của cùng chủ */
-export function servedBranch(state: Pick<GameState, 'lots' | 'branches'>, lot: Lot): Branch | null {
-  let best: Branch | null = null
-  let bd = Infinity
-  for (const b of state.branches) {
-    if (b.owner !== lot.owner) continue
-    const d = dist(state.lots[b.lot]!, lot)
-    if (d < bd) {
-      bd = d
-      best = b
-    }
-  }
-  return best
-}
+// ---------- dữ liệu suy ra, tính một lần rồi dùng lại tới khi ván thay đổi ----------
 
 export interface Extras {
-  extension: number
   kitchen: number
   garden: number
   parking: number
   takeaway: Lot[]
 }
-/** Các công trình phụ đang giúp chi nhánh này */
-export function extrasOf(state: Pick<GameState, 'lots' | 'branches'>, b: Branch): Extras {
-  const e: Extras = { extension: 0, kitchen: 0, garden: 0, parking: 0, takeaway: [] }
-  for (const l of state.lots) {
-    if (l.owner !== b.owner || !l.building || l.building === 'branch' || l.building === 'school') continue
-    if (servedBranch(state, l) !== b) continue
-    if (l.building === 'takeaway') e.takeaway.push(l)
-    else e[l.building]++
+interface Index {
+  own: Branch[][]
+  at: Map<number, Branch>
+  staff: Map<number, Staff[]>
+  extras: Map<number, Extras>
+  school: boolean[]
+}
+const indexes = new WeakMap<GameState, Index>()
+/** Gọi khi đất, quán, công trình hoặc nhân sự thay đổi */
+export const dropIndex = (state: GameState) => indexes.delete(state)
+
+const dist = (a: Lot, b: Lot) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y)
+function index(state: GameState): Index {
+  let ix = indexes.get(state)
+  if (ix) return ix
+  ix = { own: state.players.map(() => []), at: new Map(), staff: new Map(), extras: new Map(), school: state.players.map(() => false) }
+  for (const b of state.branches) {
+    ix.own[b.owner]?.push(b)
+    ix.at.set(b.lot, b)
+    ix.staff.set(b.id, [])
+    ix.extras.set(b.id, { kitchen: 0, garden: 0, parking: 0, takeaway: [] })
   }
-  return e
+  for (const p of state.players) for (const s of p.staff) ix.staff.get(s.branchId)?.push(s)
+  for (const l of state.lots) {
+    if (l.owner === null || !l.building || isShop(l.building)) continue
+    if (l.building === 'school') {
+      ix.school[l.owner] = true
+      continue
+    }
+    // công trình phụ phục vụ quán gần nhất của cùng chủ
+    let best: Branch | null = null
+    let bd = Infinity
+    for (const b of ix.own[l.owner]!) {
+      const d = dist(state.lots[b.lot]!, l)
+      if (d < bd) {
+        bd = d
+        best = b
+      }
+    }
+    if (!best) continue
+    const e = ix.extras.get(best.id)!
+    if (l.building === 'takeaway') {
+      // mỗi quán chỉ nấu kịp cho vài quầy
+      if (e.takeaway.length < CONFIG.buildingEffect.maxStack) e.takeaway.push(l)
+    }
+    else e[l.building as 'kitchen' | 'garden' | 'parking']++
+  }
+  indexes.set(state, ix)
+  return ix
 }
-export const hasSchool = (state: Pick<GameState, 'lots'>, p: Pick<Player, 'id'>) => state.lots.some((l) => l.owner === p.id && l.building === 'school')
+/** Đổi mỗi khi dữ liệu suy ra phải tính lại; dùng để biết bộ nhớ đệm khác còn đúng không */
+export const indexKey = (state: GameState): object => index(state)
+export const branchesOf = (state: GameState, player: number) => index(state).own[player]!
+export const branchAt = (state: GameState, lot: number) => index(state).at.get(lot)
+export const staffOf = (state: GameState, branch: number) => index(state).staff.get(branch) ?? []
+export const extrasOf = (state: GameState, b: Pick<Branch, 'id'>): Extras => index(state).extras.get(b.id) ?? { kitchen: 0, garden: 0, parking: 0, takeaway: [] }
+export const hasSchool = (state: GameState, p: Pick<Player, 'id'>) => index(state).school[p.id]!
+export const lotsOf = (state: Pick<GameState, 'lots'>, player: number) => state.lots.filter((l) => l.owner === player)
 
-export function tableLayout(equipTables: number, extension: number): { large: boolean }[] {
-  const [s, l] = CONFIG.equipment.tableSets[equipTables - 1]!
-  const [es, el] = CONFIG.buildingEffect.extensionTables
-  const small = s! + es! * extension
-  const large = l! + el! * extension
-  return [...Array.from({ length: small }, () => ({ large: false })), ...Array.from({ length: large }, () => ({ large: true }))]
-}
-export const stationsOf = (kitchen: number, extra: number) => CONFIG.equipment.stationsBase + Math.floor(kitchen / CONFIG.equipment.kitchen.stationEvery) + CONFIG.buildingEffect.kitchenStations * extra - 0
+// ---------- giá trị ----------
 
-export function branchTier(equip: Record<EquipKind, number>): number {
-  const sum = equip.kitchen + equip.tables + equip.decor
-  return sum <= 4 ? 1 : sum <= 8 ? 2 : sum <= 12 ? 3 : 4
+export const levelValue = (state: GameState, b: Branch) => Math.round(CONFIG.shop.levelValue.base * (b.level - 1) ** CONFIG.shop.levelValue.exp * costMul(state))
+export const buildingValue = (state: GameState, lot: Lot) => {
+  const b = isShop(lot.building) ? branchAt(state, lot.id) : undefined
+  return Math.round(lot.invested * CONFIG.buildingEffect.resale) + (b ? levelValue(state, b) : 0)
 }
-
-/** Làm lại danh sách bàn khi nâng cấp hoặc khi công trình phụ thay đổi; giữ khách đang ngồi nếu còn chỗ */
-export function refitTables(state: GameState, b: Branch) {
-  const want = tableLayout(b.equip.tables, extrasOf(state, b).extension)
-  if (want.length === b.tables.length && want.every((w, i) => w.large === b.tables[i]!.large)) return
-  b.tables = want.map((w) => ({ large: w.large, customer: null, dirty: false, claimed: false }))
-  b.customers = b.customers.filter((c) => c.state === 'queue')
-  const owner = state.players[b.owner]
-  if (owner) for (const s of owner.staff) if (s.branchId === b.id) s.task = null
-}
-export function refitAll(state: GameState, player: number) {
-  for (const b of state.branches) if (b.owner === player) refitTables(state, b)
-}
-
-export function staffCap(state: GameState, b: Branch): number {
-  const S = CONFIG.staff
-  const e = extrasOf(state, b)
-  return S.capBase + S.capPerTableLevel * (b.equip.tables - 1) + S.capPerExtension * e.extension + S.capPerKitchen * e.kitchen + Math.floor(b.equip.kitchen / 2)
-}
+export const lotValue = (state: GameState, lot: Lot) => landPrice(state, lot) + buildingValue(state, lot)
+/** Mở quán đắt dần theo số quán đang có */
+export const buildCost = (state: GameState, type: BuildingType, player: number) => roundCost(CONFIG.buildings[type].cost * costMul(state) * (isShop(type) ? 1 + CONFIG.shop.chainCost * Math.max(0, branchesOf(state, player).length - 1) : 1))
+export const staffCap = (b: Pick<Branch, 'room' | 'kind'>) => CONFIG.staff.cap[b.room]!

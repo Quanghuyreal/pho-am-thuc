@@ -3,8 +3,10 @@ import { xu } from '../format.ts'
 import type { Auction, GameState, Player } from '../types.ts'
 import { notify } from './events.ts'
 import { available } from './finance.ts'
-import { landPrice, lotValue, refitAll } from './land.ts'
+import { branchAt, isSpecial, landPrice, lotValue } from './land.ts'
 import { giveLot } from './ownership.ts'
+import { dropCache } from './restaurant.ts'
+import { rnd } from './rng.ts'
 
 export function openAuction(state: GameState, lot: number, source: Auction['source'], participants: number[]): Auction {
   const l = state.lots[lot]!
@@ -83,6 +85,7 @@ export function tickAuctions(state: GameState, dt: number) {
     const w = a.leader === null ? null : state.players[a.leader]!
     if (w && !w.bankrupt) {
       w.cash -= a.price
+      if (a.source === 'special') w.auctionsWon++
       giveLot(state, l, w.id)
       notify(state, null, `${w.name} thắng đấu giá lô ${where} với ${xu(a.price)}.`, 'tot')
     } else if (a.source === 'bankrupt') {
@@ -99,12 +102,50 @@ export function tickAuctions(state: GameState, dt: number) {
 /** Trả lô về cho thành phố, phá công trình */
 export function clearLot(state: GameState, lot: number) {
   const l = state.lots[lot]!
-  const old = l.owner
-  state.branches = state.branches.filter((b) => b.lot !== lot)
+  const b = branchAt(state, lot)
+  if (b) {
+    if (l.owner !== null) for (const s of state.players[l.owner]!.staff) if (s.branchId === b.id) s.task = null
+    state.branches = state.branches.filter((x) => x !== b)
+  }
   l.owner = null
   l.building = null
   l.invested = 0
   l.start = false
   l.protectedUntil = 0
-  if (old !== null) refitAll(state, old)
+  dropCache(state)
+}
+
+// ---------- phiên cố định cho khu đặc biệt ----------
+
+const A = CONFIG.auction
+const where = (state: GameState, id: number) => {
+  const l = state.lots[id]!
+  return `${ZONE_NAMES[l.zone]} (${l.x + 1}, ${l.y + 1})`
+}
+/** Chọn sẵn các lô cho phiên tiếp theo, trải đều các khu đặc biệt */
+export function planSession(state: GameState, day: number) {
+  const taken = (id: number) => state.lots[id]!.owner !== null || state.auctions.some((a) => a.lot === id) || state.auctionQueue.includes(id)
+  const pool = state.lots.filter((l) => isSpecial(l.zone) && !taken(l.id)).map((l) => ({ l, k: rnd(state) }))
+  const n = Math.floor(A.lotsBase + A.lotsPerPlayer * state.players.length)
+  const lots: number[] = []
+  const used: Record<string, number> = {}
+  while (lots.length < n && pool.length) {
+    pool.sort((a, b) => (used[a.l.zone] ?? 0) - (used[b.l.zone] ?? 0) || a.k - b.k)
+    const { l } = pool.shift()!
+    used[l.zone] = (used[l.zone] ?? 0) + 1
+    lots.push(l.id)
+  }
+  state.schedule = { day, lots }
+}
+/** Danh sách lô chỉ công bố trước vài ngày */
+export const sessionLots = (state: Pick<GameState, 'schedule' | 'day'>) => (state.day >= state.schedule.day - A.noticeDays ? state.schedule.lots : null)
+export function announceSession(state: GameState) {
+  if (state.day === state.schedule.day - A.noticeDays && state.schedule.lots.length) notify(state, null, `${A.noticeDays} ngày nữa đấu giá ${state.schedule.lots.length} lô: ${state.schedule.lots.map((id) => where(state, id)).join(', ')}.`)
+}
+/** Gọi khi vừa đóng cửa: đến ngày thì mở đấu giá mọi lô trong danh sách cùng lúc */
+export function openSession(state: GameState) {
+  if (state.day < state.schedule.day) return
+  const people = state.players.filter((p) => !p.bankrupt).map((p) => p.id)
+  for (const id of state.schedule.lots) if (state.lots[id]!.owner === null) openAuction(state, id, 'special', people)
+  planSession(state, state.day + A.everyDays)
 }

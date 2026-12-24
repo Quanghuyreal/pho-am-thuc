@@ -1,8 +1,9 @@
-import { CONFIG, DISH_BY_ID } from '../config.ts'
+import { CONFIG } from '../config.ts'
+import { DISH } from '../data/dishes.ts'
 import type { GameState } from '../types.ts'
 
 const T = CONFIG.time
-type Timed = Pick<GameState, 'totalDays' | 'paceDays' | 'day'>
+export type Timed = Pick<GameState, 'totalDays' | 'paceDays' | 'day'>
 
 export const hoursToDays = (h: number) => Math.round(h * T.daysPerHour)
 export const daysToHours = (d: number) => d / T.daysPerHour
@@ -16,16 +17,16 @@ export function normalizeHours(h: unknown): number {
 }
 
 export const paceRatio = (s: Timed) => Math.min(CONFIG.pace.maxRatio, Math.max(CONFIG.pace.minRatio, s.paceDays / T.referenceDays))
-export const costMul = (s: Timed) => paceRatio(s) ** CONFIG.pace.costExp
+export const costMul = (s: Timed) => paceRatio(s) ** (paceRatio(s) > 1 ? CONFIG.pace.costExpLong : CONFIG.pace.costExp)
 export const xpMul = (s: Timed) => paceRatio(s) ** CONFIG.pace.xpExp
 export const repMul = (s: Timed) => paceRatio(s) ** CONFIG.pace.repExp
 /** Đã đi được bao nhiêu phần của ván chuẩn; có thể vượt 1 khi gia hạn hoặc chơi Vô tận */
 export const progress = (s: Timed) => (s.day - 1) / s.paceDays
 export const landGrowth = (s: Timed) => 1 + CONFIG.land.growthAtEnd * paceRatio(s) ** CONFIG.pace.landEndExp * progress(s)
-export const demandGrowth = (s: Timed) => 1 + CONFIG.demand.growth * Math.min(1.5, progress(s))
+export const demandGrowth = (s: Timed) => 1 + CONFIG.demand.growth * paceRatio(s) ** CONFIG.pace.demandExp * Math.min(1.5, progress(s))
 
-export const unlockDay = (s: Timed, dish: string) => 1 + Math.floor((DISH_BY_ID[dish]?.unlockAt ?? 1) * s.paceDays)
-export const unlockCost = (s: Timed, dish: string) => Math.round(((DISH_BY_ID[dish]?.unlockCost ?? 0) * costMul(s)) / 10) * 10
+export const roundCost = (v: number) => (v < 200 ? Math.round(v) : Math.round(v / 10) * 10)
+export const dishCost = (s: Timed, dish: string) => roundCost((DISH[dish]?.learn ?? 0) * costMul(s))
 
 const DAY = T.openSeconds + T.closedSeconds
 /** Giây còn lại của ván ở tốc độ x1; null nếu Vô tận */

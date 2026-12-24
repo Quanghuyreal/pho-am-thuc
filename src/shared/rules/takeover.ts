@@ -3,7 +3,7 @@ import { xu } from '../format.ts'
 import type { GameState, Lot, Player, Takeover } from '../types.ts'
 import { notify } from './events.ts'
 import { available } from './finance.ts'
-import { isAdjacent, lotValue } from './land.ts'
+import { branchAt, isAdjacent, lotValue } from './land.ts'
 import { giveLot } from './ownership.ts'
 
 const T = CONFIG.takeover
@@ -16,6 +16,7 @@ export function whyNoTakeover(state: GameState, p: Player, l: Lot): string | nul
   if (l.owner === null) return 'Lô này chưa có chủ, bạn mua bình thường được.'
   if (l.owner === p.id) return 'Đây là đất của bạn.'
   if (l.start) return 'Lô khởi đầu không thể bị thâu tóm.'
+  if ((branchAt(state, l.id)?.stars ?? 0) > 0) return 'Nhà hàng đã có Sao Bếp Vàng thì không thể bị thâu tóm.'
   if (!isAdjacent(state, p.id, l.id)) return 'Chỉ thâu tóm được lô kề với đất của bạn.'
   if (l.protectedUntil > state.day) return `Lô vừa đổi chủ, được bảo vệ đến ngày ${l.protectedUntil}.`
   if (state.takeovers.some((t) => t.lot === l.id)) return 'Lô này đang có đề nghị thâu tóm.'

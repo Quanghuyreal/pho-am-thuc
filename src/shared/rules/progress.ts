@@ -1,0 +1,102 @@
+import { CONFIG } from '../config.ts'
+import { ACHIEVEMENTS } from '../data/shop.ts'
+import { BASIC_IDS, DISH, isSnack, SNACK_DISHES, type Dish } from '../data/dishes.ts'
+import type { Branch, GameState, Player } from '../types.ts'
+import { notify } from './events.ts'
+import { branchesOf } from './land.ts'
+import { costMul, roundCost, xpMul, type Timed } from './pace.ts'
+
+const H = CONFIG.shop
+
+// ---------- cấp nhà hàng ----------
+export const shopXpNeeded = (level: number) => H.xpBase * level ** H.xpExp
+export function addShopXp(state: GameState, b: Branch, guests: number, bonus = 0): boolean {
+  if (b.level >= H.maxLevel) return false
+  b.xp += guests * xpMul(state) * (1 + bonus)
+  let up = false
+  while (b.level < H.maxLevel && b.xp >= shopXpNeeded(b.level)) {
+    b.xp -= shopXpNeeded(b.level)
+    b.level++
+    up = true
+  }
+  if (b.level >= H.maxLevel) b.xp = 0
+  return up
+}
+/** Số món bán cùng lúc: 4 ở cấp 1, 20 ở cấp 20 */
+export const menuSlots = (b: Pick<Branch, 'level' | 'kind'>) => Math.min(isSnack(b.kind) ? H.snackMenuMax : H.menuMax, H.menuMin + Math.floor(((H.menuMax - H.menuMin) * (b.level - 1)) / (H.maxLevel - 1)))
+
+// ---------- món ----------
+export const dishFits = (b: Pick<Branch, 'kind'>, dish: string) => {
+  const d = DISH[dish]
+  return !!d && (d.cuisine === b.kind || (d.cuisine === 'coBan' && !isSnack(b.kind)))
+}
+/** Vì sao quán này chưa học được món này (bỏ qua chuyện tiền) */
+export function dishLock(b: Pick<Branch, 'kind' | 'level' | 'recognized'>, d: Dish): string | null {
+  if (!dishFits(b, d.id)) return 'Món này không thuộc hướng của quán.'
+  if (d.scale === 'trungLuu' && b.level < H.scaleLevel.trungLuu) return `Món trung lưu mở từ cấp ${H.scaleLevel.trungLuu}.`
+  if (d.scale === 'sangTrong' && !b.recognized) return 'Món sang trọng mở khi nhà hàng được công nhận.'
+  return null
+}
+export const starterMenu = (kind: Branch['kind']) => (isSnack(kind) ? SNACK_DISHES[kind].slice(0, H.menuMin).map((d) => d.id) : [...BASIC_IDS])
+/** Thực đơn lời nhất trong những món đã có */
+export function bestMenu(p: Pick<Player, 'owned'>, b: Pick<Branch, 'kind' | 'level' | 'recognized'>): string[] {
+  const score = (d: Dish) => ((d.price - d.cost) * d.appeal) / (d.time + 9) ** 0.8
+  const list = p.owned.filter((id) => dishFits(b, id) && !dishLock(b, DISH[id]!)).sort((x, y) => score(DISH[y]!) - score(DISH[x]!))
+  return list.slice(0, menuSlots(b))
+}
+
+// ---------- công nhận và Sao Bếp Vàng ----------
+export function recognizeMissing(b: Branch): string[] {
+  const R = H.recognize
+  const out: string[] = []
+  if (b.level < R.level) out.push(`cấp ${R.level} (đang cấp ${b.level})`)
+  if (b.reputation < R.reputation) out.push(`danh tiếng ${R.reputation.toFixed(1).replace('.', ',')}`)
+  return out
+}
+export const inviteCost = (state: Timed) => roundCost(H.recognize.inviteCost * costMul(state))
+export const starCost = (state: Timed, stars: number) => roundCost(H.star.cost * H.star.mul ** stars * costMul(state))
+/** Những gì còn thiếu để lên sao tiếp theo (không kể tiền) */
+export function starMissing(b: Branch): string[] {
+  if (isSnack(b.kind)) return ['chỉ nhà hàng mới có Sao Bếp Vàng']
+  if (b.stars >= H.star.max) return ['đã đạt 10 sao']
+  if (b.stars > 0) return []
+  const out: string[] = []
+  if (!b.recognized) out.push('được nhà phê bình công nhận')
+  if (b.level < H.maxLevel) out.push(`cấp ${H.maxLevel} (đang cấp ${b.level})`)
+  if (b.room < H.rooms.length - 1) out.push('phòng ăn mở rộng tối đa')
+  return out
+}
+/** Nhà phê bình chấm quán theo mức hài lòng trung bình trong ngày */
+export function judge(state: GameState, b: Branch): boolean {
+  const R = H.recognize
+  const pass = b.stats.groups >= R.minGroups && b.stats.sat / b.stats.groups >= R.satisfaction
+  if (b.recognized || isSnack(b.kind) || recognizeMissing(b).length) return pass
+  if (pass) {
+    b.recognized = true
+    notify(state, null, `${b.name} của ${state.players[b.owner]!.name} được nhà phê bình công nhận!`, 'tot')
+  } else {
+    b.criticWait = state.day + R.wait
+    notify(state, b.owner, `${b.name} chưa qua được lần chấm này. ${R.wait} ngày nữa mời lại được.`, 'xau')
+  }
+  return pass
+}
+
+export function giveGems(state: GameState, p: Player, n: number) {
+  p.gems += n
+  void state
+}
+export function checkAchievements(state: GameState, p: Player, profit: number) {
+  const bs = branchesOf(state, p.id)
+  const top = p.staff.reduce((m, s) => Math.max(m, s.rarity), 0)
+  const dishes = p.owned.length - BASIC_IDS.length
+  const done: Record<string, boolean> = {
+    khach100: p.served >= 100, khach2000: p.served >= 2000, khach20000: p.served >= 20000, quan2: bs.length >= 2, quan5: bs.length >= 5, quan15: bs.length >= 15,
+    congNhan: bs.some((b) => b.recognized), nhanVienS: top >= 3, nhanVienSSS: top >= 5, nhanVienMax: top >= 6, mon25: dishes >= 25, mon100: dishes >= 100, dauGia: p.auctionsWon > 0, lai5000: profit >= 5000,
+  }
+  for (const a of ACHIEVEMENTS) {
+    if (!done[a.id] || p.achievements.includes(a.id)) continue
+    p.achievements.push(a.id)
+    giveGems(state, p, a.gems)
+    notify(state, p.id, `Thành tựu "${a.name}": +${a.gems} đá quý.`, 'tot')
+  }
+}

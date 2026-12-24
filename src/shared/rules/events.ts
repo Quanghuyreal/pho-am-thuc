@@ -1,5 +1,5 @@
 import { CONFIG } from '../config.ts'
-import type { EventType, GameEvent, GameState, Notice } from '../types.ts'
+import type { Branch, EventType, GameEvent, GameState, Notice } from '../types.ts'
 import { rndInt, rndPick } from './rng.ts'
 
 export function notify(state: GameState, player: number | null, text: string, tone: Notice['tone'] = 'tin') {
@@ -40,18 +40,11 @@ export function rollEvents(state: GameState) {
   if (state.nextEvent.startDay === state.day + 1) notify(state, null, `Ngày mai: ${CONFIG.events.defs[state.nextEvent.type].name}. ${CONFIG.events.defs[state.nextEvent.type].desc}`)
 }
 
-/** Nhà phê bình chấm theo mức hài lòng trung bình của khách trong ngày */
-export function criticVisit(state: GameState, avgSat: (player: number) => number | null) {
-  if (state.event?.type !== 'phebinh') return
+/** Ngày nhà phê bình đi khắp phố: quán nấu ngon được cộng danh tiếng, quán dở bị trừ */
+export function criticMood(state: GameState, b: Branch, pass: boolean) {
   const E = CONFIG.events
-  for (const p of state.players) {
-    if (p.bankrupt) continue
-    const s = avgSat(p.id)
-    if (s === null) continue
-    const good = s >= E.criticThreshold
-    p.reputation = Math.max(0, Math.min(CONFIG.reputation.max, p.reputation + (good ? E.criticGood : E.criticBad)))
-    notify(state, p.id, good ? 'Nhà phê bình khen quán của bạn hết lời, danh tiếng tăng!' : 'Nhà phê bình chê món ăn và phục vụ, danh tiếng giảm.', good ? 'tot' : 'xau')
-  }
+  b.reputation = Math.max(0, Math.min(CONFIG.reputation.max, b.reputation + (pass ? E.criticGood : E.criticBad)))
+  notify(state, b.owner, pass ? `Nhà phê bình khen ${b.name} hết lời, danh tiếng tăng!` : `Nhà phê bình chê ${b.name}, danh tiếng giảm.`, pass ? 'tot' : 'xau')
 }
 
 /** Người chơi chỉ được biết sự kiện trước 1 ngày */

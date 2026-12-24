@@ -1,7 +1,7 @@
 import { CONFIG } from '../config.ts'
 import type { DayReport, DayStats, GameState, LostReason, Player, Ranking } from '../types.ts'
-import { buildingValue, landPrice, lotsOf } from './land.ts'
-import { emptyStats } from './restaurant.ts'
+import { branchesOf, buildingValue, landPrice, lotsOf } from './land.ts'
+import { branchFx, emptyStats } from './restaurant.ts'
 
 export function assetParts(state: GameState, p: Player) {
   let land = 0
@@ -9,9 +9,20 @@ export function assetParts(state: GameState, p: Player) {
   for (const l of state.lots)
     if (l.owner === p.id) {
       land += landPrice(state, l)
-      buildings += buildingValue(l)
+      buildings += buildingValue(state, l)
     }
-  return { land, buildings, reputation: Math.round(p.reputation * CONFIG.win.reputationBonus) }
+  return { land, buildings, reputation: Math.round(reputationOf(state, p) * CONFIG.win.reputationBonus) }
+}
+/** Danh tiếng của chuỗi: trung bình các quán, quán đông khách tính nặng hơn */
+export function reputationOf(state: GameState, p: Player): number {
+  let sum = 0
+  let w = 0
+  for (const b of branchesOf(state, p.id)) {
+    const k = 5 + b.yesterdayGroups
+    sum += b.reputation * k
+    w += k
+  }
+  return w ? sum / w : 0
 }
 /** Tổng tài sản = tiền + đất + công trình + thưởng danh tiếng - nợ vay */
 export function totalAssets(state: GameState, p: Player): number {
@@ -53,10 +64,12 @@ export function landTax(state: GameState, p: Player): number {
 }
 export function upkeep(state: GameState, p: Player): number {
   let v = 0
+  const H = CONFIG.shop
   for (const l of lotsOf(state, p.id)) if (l.building) v += CONFIG.buildings[l.building].upkeep
-  for (const b of state.branches) if (b.owner === p.id) v += CONFIG.equipment.upkeepPerLevel * (b.equip.kitchen + b.equip.tables + b.equip.decor - 3)
-  return v
+  for (const b of branchesOf(state, p.id)) v += (H.upkeepBase + H.upkeepPerRoom * b.room + H.upkeepPerStar * b.stars) * (1 - Math.min(0.4, branchFx(state, b).upkeep))
+  return Math.round(v + chainFee(branchesOf(state, p.id).length))
 }
+export const chainFee = (n: number) => (CONFIG.shop.chainUpkeep * n * (n - 1)) / 2
 export const wageBill = (p: Player) => p.staff.reduce((s, x) => s + x.wage, 0)
 export const interestDue = (p: Player) => Math.round(p.debt * CONFIG.bank.interestPerDay + (p.cash < 0 ? -p.cash * CONFIG.bank.overdraftInterest : 0))
 
@@ -69,8 +82,8 @@ const LOST_TEXT: Record<LostReason, (n: number) => string> = {
   thuNgan: (n) => `Tính tiền chậm, ${n} khách phật ý`,
 }
 export const LOST_ADVICE: Record<LostReason, string> = {
-  bep: 'Thuê thêm đầu bếp, nâng cấp bếp hoặc xây bếp phụ.',
-  ban: 'Nâng cấp bàn ghế hoặc mở rộng phòng ăn.',
+  bep: 'Thuê thêm đầu bếp, mua thêm bếp hoặc xây bếp phụ.',
+  ban: 'Mua thêm bàn ghế hoặc mở rộng phòng ăn.',
   don: 'Thuê thêm người dọn bàn.',
   goiMon: 'Thuê thêm phục vụ.',
   bung: 'Thuê thêm phục vụ hoặc đào tạo cho nhanh hơn.',
@@ -92,7 +105,7 @@ export function profitOf(s: DayStats) {
 
 /** Chốt sổ cuối giờ mở cửa: trả lương, phí, thuế, lãi rồi lập báo cáo */
 export function settleDay(state: GameState, p: Player): DayReport {
-  const s = mergeStats(state.branches.filter((b) => b.owner === p.id).map((b) => b.stats))
+  const s = mergeStats(branchesOf(state, p.id).map((b) => b.stats))
   s.revenue = Math.round(s.revenue)
   s.takeaway = Math.round(s.takeaway)
   s.wages = wageBill(p)
@@ -102,9 +115,12 @@ export function settleDay(state: GameState, p: Player): DayReport {
   s.interest = interestDue(p)
   p.cash = Math.round(p.cash - s.interest)
   const lost = (Object.entries(s.lost) as [LostReason, number][]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])
+  const chefs = p.staff.filter((x) => x.role === 'chef')
+  const busy = chefs.length ? chefs.reduce((a, x) => a + x.load, 0) / chefs.length : 0
   const bottlenecks = lost.slice(0, 3).map(([k, n]) => `${LOST_TEXT[k](n)}. ${LOST_ADVICE[k]}`)
-  p.yesterdayGroups = s.groups + Math.round(lost.reduce((a, [, n]) => a + n, 0) / 1.7)
-  const rep: DayReport = { day: state.day, stats: s, profit: profitOf(s), bottlenecks, cash: p.cash, assets: totalAssets(state, p), reputation: p.reputation }
+  // khách ngồi chờ món thì giữ bàn, nên thiếu bàn nhiều khi thật ra là thiếu bếp
+  if (busy > 0.88 && (s.lost.ban > 0 || s.lost.don > 0 || s.lost.bep > 0)) bottlenecks.unshift(`Đầu bếp bận ${Math.round(busy * 100)}% thời gian nên khách chờ món lâu và giữ bàn. ${LOST_ADVICE.bep}`)
+  const rep: DayReport = { day: state.day, stats: s, profit: profitOf(s), bottlenecks, cash: p.cash, assets: totalAssets(state, p), reputation: reputationOf(state, p) }
   p.reports.push(rep)
   // giữ chi tiết 30 ngày gần nhất cho nhẹ tệp lưu
   if (p.reports.length > 30) p.reports.shift()
