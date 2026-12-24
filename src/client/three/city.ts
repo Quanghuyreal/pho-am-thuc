@@ -10,7 +10,7 @@ import { gavelSvg, iconSvg } from '../ui/icons.ts'
 import { layerRange, LAYERS, rampColor, type LayerId } from '../ui/layers.ts'
 import { COLORS, FONTS, PLAYER_STYLES, ZONE_COLORS } from '../theme.ts'
 import * as H from './houses.ts'
-import { GLOW, Kit, MAT, Pool, WINDOW, at, geoOf, seeded } from './kit.ts'
+import { free, GLOW, Kit, MAT, Pool, WINDOW, at, geoOf, seeded } from './kit.ts'
 import { bubbleMat, Marks } from './marks.ts'
 import { Body, type CharKind } from './people.ts'
 import { C, mix, wire } from './props.ts'
@@ -282,10 +282,7 @@ export class CityScene implements View {
   }
   private paintGround() {
     const p = this.plan!
-    if (this.ground) {
-      this.ground.removeFromParent()
-      ;(this.ground as THREE.Mesh).geometry.dispose()
-    }
+    if (this.ground) free(this.ground)
     const k = new Kit()
     const flat = { r: 0 }
     const [ox, oz] = [p.X + EDGE, p.Z + EDGE]
@@ -331,7 +328,7 @@ export class CityScene implements View {
     this.ground = m
     this.root.add(m)
     m.matrixAutoUpdate = false
-    this.wet?.removeFromParent()
+    if (this.wet) free(this.wet)
     this.wet = wetGround([{ x: 0, z: 0, w: ox * 2, d: oz * 2, y: 0.04 }], [...p.vx.flatMap((s, i) => Array.from({ length: 7 }, (_, j) => ({ x: s.c + ((i + j) % 2 ? 0.2 : -0.2) * s.w, z: -oz + 3 + j * 6.4 + (i % 3), r: 0.24 + (j % 3) * 0.08, y: 0.045 })))])
     this.root.add(this.wet)
   }

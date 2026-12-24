@@ -236,7 +236,9 @@ export function canvasTexture(w: number, h: number, draw: (c: CanvasRenderingCon
   t.anisotropy = 4
   return t
 }
-/** Gỡ khỏi cảnh và trả bộ nhớ. Lưới dùng chung (geoOf) thì giữ lại. */
+/** Chất liệu dùng chung cả trò chơi, không bao giờ hủy */
+export const KEEP = new Set<THREE.Material>([MAT, GLOW, WINDOW, PEOPLE, CLEAR, FLAT])
+/** Gỡ khỏi cảnh và trả bộ nhớ. Lưới dùng chung (geoOf) và chất liệu trong KEEP thì giữ lại. */
 export function free(o: THREE.Object3D) {
   o.removeFromParent()
   const shared = new Set(geos.values())
@@ -244,7 +246,7 @@ export function free(o: THREE.Object3D) {
     const m = x as THREE.Mesh
     if (m.geometry && !shared.has(m.geometry)) m.geometry.dispose()
     const mat = m.material as THREE.MeshBasicMaterial | undefined
-    if (mat && ![MAT, GLOW, WINDOW, PEOPLE, CLEAR, FLAT].includes(mat as never)) {
+    if (mat && !KEEP.has(mat)) {
       mat.map?.dispose()
       mat.dispose()
     }

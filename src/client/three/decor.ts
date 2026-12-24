@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { ITEM } from '../../shared/data/shop.ts'
 import type { KeepsakeLook } from '../../shared/data/regulars.ts'
-import { canvasTexture, Kit } from './kit.ts'
+import { canvasTexture, KEEP, Kit } from './kit.ts'
 import { C, mix } from './props.ts'
 
 const HALF = Math.PI / 2
@@ -178,6 +178,7 @@ const WET = new THREE.MeshBasicMaterial({ color: '#4a6278', transparent: true, o
 const PUDDLE = new THREE.MeshBasicMaterial({ color: '#cfe3ee', transparent: true, opacity: 0.42, depthWrite: false })
 const DROP = new THREE.MeshBasicMaterial({ color: '#dcebf5', transparent: true, opacity: 0.62, depthWrite: false })
 const RING = new THREE.MeshBasicMaterial({ color: '#eef7fc', transparent: true, opacity: 0.7, depthWrite: false })
+for (const m of [WET, PUDDLE, DROP, RING]) KEEP.add(m)
 const M = new THREE.Matrix4()
 /** Giọt mưa rơi quanh một vùng, vòng nước loang khi chạm đất; phần giữa có mái thì để trống */
 export class Rain {
