@@ -4,7 +4,7 @@ import type { DayStats } from '../../shared/types.ts'
 import type { ClientView } from '../../shared/view.ts'
 import { S } from '../state.ts'
 import { COLORS, PLAYER_STYLES } from '../theme.ts'
-import { badge, head, money, plansBox, profitOf } from './bits.ts'
+import { badge, nameTag, head, money, plansBox, profitOf } from './bits.ts'
 import { esc } from './html.ts'
 
 /** Quán nào kéo cả chuỗi đi lên, quán nào kéo xuống */
@@ -71,7 +71,7 @@ function assetChart(v: ClientView) {
 
 export function rankTable(v: ClientView, r = v.ranking) {
   if (!r) return ''
-  return `<table class="t2"><tr><th>Hạng</th><th>Người chơi</th><th>Lô</th><th>Tổng tài sản</th></tr>${r.map((x, i) => `<tr><td><b>${i + 1}</b></td><td>${badge(v, x.player, 22)} ${esc(v.players[x.player]!.name)}${x.player === v.you ? ' (bạn)' : ''}</td><td>${x.lots}</td><td><b>${v.players[x.player]!.bankrupt && !x.assets ? 'Phá sản' : num(x.assets)}</b></td></tr>`).join('')}</table>`
+  return `<table class="t2"><tr><th>Hạng</th><th>Người chơi</th><th>Lô</th><th>Tổng tài sản</th></tr>${r.map((x, i) => `<tr><td><b>${i + 1}</b></td><td>${badge(v, x.player, 22)} ${nameTag(v, x.player)}${x.player === v.you ? ' (bạn)' : ''}</td><td>${x.lots}</td><td><b>${v.players[x.player]!.bankrupt && !x.assets ? 'Phá sản' : num(x.assets)}</b></td></tr>`).join('')}</table>`
 }
 
 export function reportPanel(v: ClientView): string {
@@ -79,9 +79,9 @@ export function reportPanel(v: ClientView): string {
   const line = (t: string, n: number) => `<tr><td>${t}</td><td>${n ? money(n) : '0 xu'}</td></tr>`
   const s = r?.stats
   return `${head('Báo cáo')}<div class="body">
-    ${v.ranking ? `<div class="box"><h3>Bảng xếp hạng tài sản</h3>${rankTable(v)}</div>` : ''}
+    ${v.ranking ? `<div class="box"><h3>Bảng xếp hạng tài sản</h3>${rankTable(v)}</div>` : ''}${v.smallRanking?.length ? `<details class="box"><summary>Nhà đầu tư nhỏ (${v.smallRanking.length})</summary>${rankTable(v, v.smallRanking)}</details>` : ''}
     ${r && s ? `<div class="ledger"><h3>Sổ thu chi ngày ${r.day}</h3><table class="t2">
-      ${line(`Bán món (${s.served} khách)`, s.revenue)}${s.takeaway ? line('Quầy mang đi', s.takeaway) : ''}${line('Nguyên liệu', -s.ingredients)}${line('Tiền lương', -s.wages)}${line('Điện nước, bảo trì', -s.upkeep)}${s.tax ? line('Thuế đất', -s.tax) : ''}${s.interest ? line('Lãi vay', -s.interest) : ''}
+      ${line(`Bán món (${s.served} khách)`, s.revenue)}${s.takeaway ? line('Quầy mang đi', s.takeaway) : ''}${line('Nguyên liệu', -s.ingredients)}${line(s.wages ? 'Tiền lương' : 'Tiền lương (đang được miễn)', -s.wages)}${line('Điện nước, bảo trì', -s.upkeep)}${s.tax ? line('Thuế đất', -s.tax) : ''}${s.interest ? line('Lãi vay', -s.interest) : ''}${s.other ? line('Thưởng mục tiêu', s.other) : ''}
       <tr class="sum"><td>${r.profit >= 0 ? 'Lãi' : 'Lỗ'}</td><td>${money(r.profit)}</td></tr></table></div>
       ${r.bottlenecks.length ? `<div class="warn"><div class="b">Điểm nghẽn trong ngày</div>${r.bottlenecks.map((b) => `<div>• ${esc(b)}</div>`).join('')}</div>` : `<div class="tip">Ngày ${r.day} quán chạy trơn tru, không khách nào bỏ về.</div>`}` : '<div class="tip">Hết ngày đầu tiên sẽ có báo cáo ở đây.</div>'}
     ${s ? trips(v, s) : ''}

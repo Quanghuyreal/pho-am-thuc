@@ -5,6 +5,7 @@ import { isSnack } from '../../shared/data/dishes.ts'
 import { num } from '../../shared/format.ts'
 import type { WalkerView } from '../../shared/protocol.ts'
 import type { ClientView, LotView } from '../../shared/view.ts'
+import { Rain, umbrella, umbrellaColor, wetGround } from './decor.ts'
 import { gavelSvg, iconSvg } from '../ui/icons.ts'
 import { layerRange, LAYERS, rampColor, type LayerId } from '../ui/layers.ts'
 import { COLORS, FONTS, PLAYER_STYLES, ZONE_COLORS } from '../theme.ts'
@@ -139,6 +140,11 @@ export class CityScene implements View {
   private stamp = 0
   private drawn = ''
   private looks: string[] = []
+  /** ngắm thử mặt tiền chưa mua, chỉ hiện trên máy này */
+  preview: { lot: number; facade: string } | null = null
+  rain = false
+  private drops = new Rain(700)
+  private wet: THREE.Object3D | null = null
   private pops = new Map<number, number>()
   private bits: { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; c: string }[] = []
   private t = 0
@@ -149,7 +155,7 @@ export class CityScene implements View {
 
   constructor() {
     Object.assign(this.rig, { elev: 0.68, max: 13, min: 0.8, reach: 34, span: { w: 92, h: 62 } })
-    this.root.add(this.still.root, this.moving.root, this.marks.root)
+    this.root.add(this.still.root, this.moving.root, this.marks.root, this.drops.root)
     this.overlay.className = 'labels'
     const plate = () => new Kit().box(1, 1, 1, '#ffffff', 0, 0, 0, { r: 0 }).geo()
     const mk = (cast: boolean) => {
@@ -325,6 +331,9 @@ export class CityScene implements View {
     this.ground = m
     this.root.add(m)
     m.matrixAutoUpdate = false
+    this.wet?.removeFromParent()
+    this.wet = wetGround([{ x: 0, z: 0, w: ox * 2, d: oz * 2, y: 0.04 }], [...p.vx.flatMap((s, i) => Array.from({ length: 7 }, (_, j) => ({ x: s.c + ((i + j) % 2 ? 0.2 : -0.2) * s.w, z: -oz + 3 + j * 6.4 + (i % 3), r: 0.24 + (j % 3) * 0.08, y: 0.045 })))])
+    this.root.add(this.wet)
   }
   spot(lot: number) {
     const p = this.plan!
@@ -468,7 +477,8 @@ export class CityScene implements View {
       if (l.shop) {
         const snack = isSnack(l.shop.kind)
         const t = tierOf(l.shop)
-        const key = snack ? `phu:${l.shop.kind}` : `quan:${l.shop.kind}:${t}`
+        const look = `${this.preview?.lot === l.id ? this.preview.facade : l.shop.facade}:${l.shop.sign}`
+        const key = snack ? `phu:${l.shop.kind}:0:${look}` : `quan:${l.shop.kind}:${t}:${look}`
         put(key, houseOf(key), M4)
         const n = Math.min(5, l.shop.stars)
         for (let i = 0; i < n; i++) {
@@ -538,6 +548,9 @@ export class CityScene implements View {
     }
     this.near += (smooth(1.7, 2.5, this.rig.z) - this.near) * Math.min(1, dt * 7)
     this.live(dt)
+    const z = Math.min(this.rig.z, 6)
+    this.drops.frame(this.rain && !this.layer, this.reduceMotion, Math.min(dt, 0.1), this.rig.at.x, this.rig.at.z, Math.min(34, 40 / z), 0, 0.09, Math.max(0.45, 1.5 / Math.sqrt(z)), Math.min(1, 0.4 + this.crowdLevel * 0.6))
+    if (this.wet) this.wet.visible = this.rain && !this.layer
     this.label()
   }
   private live(dt: number) {
@@ -615,6 +628,7 @@ export class CityScene implements View {
       if (a.body) {
         Object.assign(a.body, { x, z, y: up === 0.14 ? up : 0.07, face: ry, size: 0.36 * n })
         a.body.draw(pool, 'di', dt, this.t)
+        if (this.rain) pool.put(`o:${umbrellaColor(i)}`, umbrella(umbrellaColor(i)), at(x, a.body.y, z, ry, 0.36 * n, M4))
       } else {
         const col = CARS[i % CARS.length]!
         at(x, up, z, ry, n, M4)
@@ -643,6 +657,7 @@ export class CityScene implements View {
       Object.assign(w.body, { x: p.x, z: p.z, y: 0.08, size: 0.42 * n })
       w.body.turn(p.a, dt)
       w.body.draw(this.moving, 'di', dt, this.t)
+      if (this.rain) this.moving.put(`o:${umbrellaColor(w.id)}`, umbrella(umbrellaColor(w.id)), at(p.x, 0.08, p.z, w.body.face, 0.42 * n, M4))
       if (n < 0.6) continue
       const s = Math.min(0.55, this.rig.unit * 30)
       this.marks.put(bubbleMat(w.quit ? 'gian' : 'doi'), p.x, 0.68, p.z, s, s)
@@ -774,8 +789,8 @@ const built = new Map<string, H.House>()
 function houseOf(key: string): H.House {
   let h = built.get(key)
   if (!h) {
-    const [t, k, n] = key.split(':') as [string, never, string]
-    built.set(key, (h = t === 'quan' ? H.restaurant(k, Number(n)) : t === 'phu' ? H.snackShop(k) : H.utility(k)))
+    const [t, k, n, face, sign] = key.split(':') as [string, never, string, string | undefined, string | undefined]
+    built.set(key, (h = t === 'quan' ? H.restaurant(k, Number(n), face, sign) : t === 'phu' ? H.snackShop(k, face, sign) : H.utility(k)))
   }
   return h
 }

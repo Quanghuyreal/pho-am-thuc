@@ -2,8 +2,11 @@
 import * as THREE from 'three'
 import { DISH } from '../../shared/data/dishes.ts'
 import type { Role } from '../../shared/types.ts'
+import { ITEM } from '../../shared/data/shop.ts'
+import { cardFx, particle, signStyle, signTexture, signTrim } from './decor.ts'
 import { dishKit } from './food.ts'
-import { GLOW, Kit, MAT, Pool } from './kit.ts'
+import { restaurant } from './houses.ts'
+import { GLOW, Kit, MAT, Pool, WINDOW } from './kit.ts'
 import { Body, type CharKind, type Face } from './people.ts'
 import { itemModel } from './props.ts'
 import type { Stage } from './stage.ts'
@@ -33,7 +36,30 @@ function build(key: string): THREE.Object3D {
   const g = new THREE.Group()
   const add = (k: Kit, m: THREE.Material = MAT) => g.add(new THREE.Mesh(k.geo(), m))
   if (kind === 'mon') add(dishKit(DISH[id]!))
-  else if (kind === 'do') {
+  else if (kind === 'do' && ITEM[id]?.group === 'matTien') {
+    const h = restaurant('chauA', 3, id)
+    add(h.body())
+    add(h.win!(), WINDOW)
+    add(h.glow!(), GLOW)
+  } else if (kind === 'do' && ITEM[id]?.group === 'bienHieu') {
+    const st = signStyle(id)!
+    const [b, l] = [new Kit().box(3.14, 0.83, 0.1, '#a9703f', 0, 0, -0.02), new Kit()]
+    signTrim(b, l, st, 3, 0.69)
+    add(b)
+    if (l.parts.length) add(l, GLOW)
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.66), new THREE.MeshLambertMaterial({ map: signTexture('Phố Ẩm Thực', '', '', '#d9432f', st) }))
+    m.position.set(0, 0.415, 0.036)
+    g.add(m)
+  } else if (kind === 'do' && ITEM[id]?.group === 'hieuUng') {
+    const f = cardFx(id)!
+    for (let i = 0; i < 15; i++) {
+      const m = new THREE.Mesh(particle(f.kind, i % 2 ? f.a : f.b).geo(), f.kind === 'lua' || f.kind === 'sao' ? GLOW : MAT)
+      const [a, d] = [i * 2.4, 0.12 + Math.sqrt(i) * 0.13]
+      m.position.set(Math.cos(a) * d, Math.sin(a) * d * 0.8 + 0.5, (i % 3) * 0.1)
+      m.rotation.set(i, i * 1.3, f.kind === 'lua' ? 0 : i * 0.7)
+      g.add(m)
+    }
+  } else if (kind === 'do') {
     const m = itemModel(id)
     add(m.body())
     if (m.glow) add(m.glow(), GLOW)
@@ -57,11 +83,11 @@ function frameUp(cam: THREE.OrthographicCamera, min: THREE.Vector3, max: THREE.V
 function shoot(stage: Stage, key: string) {
   const r = stage.renderer
   const { root, cam, pool } = studio()
-  const [kind, id, look, face] = key.split(':') as [string, string, string, string]
+  const [kind, id, look, face, suit] = key.split(':') as [string, string, string, string, string | undefined]
   let g: THREE.Object3D | null = null
   pool.begin()
   if (kind === 'nguoi') {
-    const b = new Body(id as CharKind, Number(look))
+    const b = new Body(id as CharKind, Number(look), suit)
     b.mood = face as Face
     b.draw(pool, 'dung', 1, 0, 0, true)
     frameUp(cam, c.set(-0.3, 0.42, -0.25).clone(), c.set(0.3, 1.42, 0.25).clone(), 0.32, 0.12, 1.02)
@@ -85,7 +111,14 @@ function shoot(stage: Stage, key: string) {
   r.setViewport(0, 0, r.domElement.width / ratio, r.domElement.height / ratio)
   if (g) {
     root.remove(g)
-    g.traverse((o) => (o as THREE.Mesh).geometry?.dispose())
+    g.traverse((o) => {
+      const m = o as THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>
+      m.geometry?.dispose()
+      if (m.material?.map) {
+        m.material.map.dispose()
+        m.material.dispose()
+      }
+    })
   }
   still!.canvas.toBlob((b) => {
     if (!b) return

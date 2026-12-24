@@ -16,6 +16,9 @@ export interface SeatView {
 export interface LobbyView {
   code: string
   hours: number
+  /** số nhà đầu tư nhỏ sẽ vào ván, và phòng có mở hết tính năng từ đầu không */
+  small: number
+  openAll: boolean
   seats: SeatView[]
 }
 export interface VoteView {
@@ -55,6 +58,7 @@ export interface Live {
   auctions: AuctionView[]
   takeovers: ClientView['takeovers']
   landRequests: ClientView['landRequests']
+  buyouts: ClientView['buyouts']
   /** rỗng khi không mở bản đồ */
   walkers: WalkerView[]
   room: RoomInfo
@@ -80,6 +84,8 @@ export interface SavedGame {
   status: GameStatus
   names: string[]
   updated: number
+  /** lý do không mở được ván này, nếu có */
+  problem?: string
 }
 export interface BotSetup {
   level: AiLevel

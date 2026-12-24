@@ -77,7 +77,7 @@ export function judge(state: GameState, b: Branch): boolean {
   if (b.recognized || isSnack(b.kind) || recognizeMissing(b).length) return pass
   if (pass) {
     b.recognized = true
-    notify(state, null, `${b.name} của ${state.players[b.owner]!.name} được nhà phê bình công nhận!`, 'tot')
+    notify(state, null, `${b.name} của ${state.players[b.owner]!.name} được nhà phê bình công nhận!`, 'tot', [b.owner])
   } else {
     b.criticWait = state.day + R.wait
     notify(state, b.owner, `${b.name} chưa qua được lần chấm này. ${R.wait} ngày nữa mời lại được.`, 'xau')

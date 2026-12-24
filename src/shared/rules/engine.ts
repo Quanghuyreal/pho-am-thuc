@@ -128,7 +128,7 @@ function refillSmall(state: GameState) {
     if (state.lots.some((l) => l.owner === p.id)) continue
     if (!spawnSmall(state, p.id)) return
     const q = state.players[p.id]!
-    notify(state, null, `${q.name} dọn tới phố và mở ${state.branches.find((b) => b.owner === q.id)!.name}.`)
+    notify(state, null, `${q.name} dọn tới phố và mở ${state.branches.find((b) => b.owner === q.id)!.name}.`, 'tin', [])
   }
 }
 
@@ -213,7 +213,7 @@ function tickLand(state: GameState, dt: number) {
       }
       p.cash -= price
       giveLot(state, l, p.id)
-      notify(state, null, `${p.name} mua lô đất (${l.x + 1}, ${l.y + 1}) với giá ${xu(price)}.`)
+      notify(state, null, `${p.name} mua lô đất (${l.x + 1}, ${l.y + 1}) với giá ${xu(price)}.`, 'tin', [p.id])
     }
   }
 }
@@ -302,7 +302,7 @@ function closeShop(state: GameState) {
 
 export function bankrupt(state: GameState, p: Player) {
   retire(state, p)
-  notify(state, null, `${p.name} phá sản! Đất đai được đem đấu giá.`, 'xau')
+  notify(state, null, `${p.name} phá sản! Đất đai được đem đấu giá.`, 'xau', p.small === null ? undefined : [])
   for (const l of state.lots)
     if (l.owner === p.id) {
       l.owner = null
@@ -343,7 +343,7 @@ function nextDay(state: GameState) {
   // ngân hàng bán mất quán cuối cùng thì nhà đầu tư nhỏ cũng nghỉ
   for (const p of state.players)
     if (p.small !== null && !p.bankrupt && !state.branches.some((b) => b.owner === p.id)) {
-      notify(state, null, `${p.name} không còn quán nào và rời phố.`)
+      notify(state, null, `${p.name} không còn quán nào và rời phố.`, 'tin', [])
       leaveCity(state, p)
     }
   refillSmall(state)

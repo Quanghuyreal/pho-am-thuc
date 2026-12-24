@@ -5,7 +5,7 @@ import { canEnhance, enhanceCost, fairWageOf, MAX_RARITY, staffSpeed, starUpCost
 import type { Role } from '../../shared/types.ts'
 import type { ClientView, MyStaff } from '../../shared/view.ts'
 import { S } from '../state.ts'
-import { act, badge, branchTabs, can, confirmBtn, current, free, head, select, stepper, tabs } from './bits.ts'
+import { act, lockText, badge, branchTabs, can, confirmBtn, current, free, head, select, stepper, tabs } from './bits.ts'
 import { esc, stars } from './html.ts'
 import { ICON } from './icons.ts'
 import { portrait, rarityTag, staffCard } from './staffCard.ts'
@@ -17,6 +17,7 @@ const sorts = [['bac', 'Độ hiếm cao trước'], ['cap', 'Cấp cao trước
 
 /** Nâng cấp luôn nói trước lương hợp lý sẽ lên bao nhiêu */
 function upgradeRow(v: ClientView, s: MyStaff): string {
+  if (v.me.locks.nangSao) return `<button disabled style="width:100%">${ICON.khoa} Nâng sao, đập thẻ</button><div class="small soft">${lockText(v, 'nangSao')}.</div>`
   const fee = s.star < CONFIG.staff.maxStar ? starUpCost(v, s) : 0
   if (s.star < CONFIG.staff.maxStar) {
     const next = { ...s, star: s.star + 1 }
@@ -59,7 +60,7 @@ export function staffPanel(v: ClientView): string {
     const all = v.me.staff.filter((s) => ok(s) && (v.branches.length < 2 || S.branchFilter === 'tatca' || s.branchId === b?.id))
     const key = { bac: (s: MyStaff) => -(s.rarity * 100 + s.star * 10 + s.level / 10), cap: (s: MyStaff) => -s.level, luong: (s: MyStaff) => -s.wage, vui: (s: MyStaff) => s.mood }[S.staffSort]
     all.sort((x, y) => key(x) - key(y))
-    body = `${v.branches.length > 1 ? tabs('branchfilter', S.branchFilter, [['quan', 'Ở một quán'], ['tatca', 'Ở mọi quán']]) + (S.branchFilter === 'quan' ? branchTabs(v) : '') : ''}<div class="small soft">Tổng lương ${xu(v.me.wages)} mỗi ngày.${b ? ` ${esc(b.name)}: ${v.me.staff.filter((s) => s.branchId === b.id).length}/${b.staffCap} chỗ.` : ''}</div>${mine(v, all)}`
+    body = `${v.branches.length > 1 ? tabs('branchfilter', S.branchFilter, [['quan', 'Ở một quán'], ['tatca', 'Ở mọi quán']]) + (S.branchFilter === 'quan' ? branchTabs(v) : '') : ''}<div class="small soft">Tổng lương ${xu(v.me.wages)} mỗi ngày${v.day < v.me.wageStart ? `, <b>được miễn tới hết ngày ${v.me.wageStart - 1}</b>` : ''}.${b ? ` ${esc(b.name)}: ${v.me.staff.filter((s) => s.branchId === b.id).length}/${b.staffCap} chỗ.` : ''}</div>${mine(v, all)}`
     if (!all.length) body += '<div class="tip">Chưa có ai khớp bộ lọc. Sang Chợ việc để tuyển thêm.</div>'
   } else if (S.staffTab === 'cho') {
     body = branchTabs(v) + `<div class="tip small">Chợ dùng chung cho mọi người chơi, mỗi ngày làm mới một lần. Ai trả lương cao hơn sẽ được. Người mời về sẽ làm ở ${esc(b?.name ?? 'quán đang chọn')}.</div>`

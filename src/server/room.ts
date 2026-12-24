@@ -32,6 +32,8 @@ export class Room {
   code: string
   solo: boolean
   hours: number
+  small: number = CONFIG.start.defaultSmall
+  openAll = false
   seats: Seat[] = []
   state: GameState | null = null
   conns = new Set<Conn>()
@@ -54,6 +56,8 @@ export class Room {
   static restore(store: Store, f: RoomFile): Room {
     const r = new Room(store, f.code, f.solo, f.hours)
     r.seats = f.seats
+    r.small = f.small ?? 0
+    r.openAll = f.openAll ?? true
     r.state = f.state
     r.paused = f.solo
     for (const p of f.state.players) if (!p.isAI) p.substitute = true
@@ -73,16 +77,17 @@ export class Room {
     return i
   }
   addBot(b: Partial<BotSetup>): Reply {
-    if (this.seats.length >= CONFIG.start.maxPlayers) return { ok: false, msg: 'Phòng đã đủ 4 người.' }
+    if (this.seats.length >= CONFIG.start.maxPlayers) return { ok: false, msg: `Phòng đã đủ ${CONFIG.start.maxPlayers} đối thủ chính.` }
     const level: AiLevel = b.level && b.level in CONFIG.ai.levels ? b.level : 'vua'
     const used = this.seats.filter((s) => s.isAI).map((s) => s.personality)
     const free = PERSONAS.filter((p) => !used.includes(p))
-    const personality = b.personality && PERSONAS.includes(b.personality) ? b.personality : free[Math.floor(Math.random() * free.length)]!
+    const pool = free.length ? free : PERSONAS
+    const personality = b.personality && PERSONAS.includes(b.personality) ? b.personality : pool[Math.floor(Math.random() * pool.length)]!
     const names = BOT_NAMES.filter((n) => !this.seats.some((s) => s.name === n))
     this.seats.push({ token: null, name: names[Math.floor(Math.random() * names.length)]!, shop: START_SHOPS[this.seats.length]!, isAI: true, level, personality, cuisine: this.freeCuisine() })
     return { ok: true }
   }
-  lobbyEdit(seat: number, m: { cuisine?: Cuisine; hours?: number; addBot?: Partial<BotSetup>; removeSeat?: number; botLevel?: { seat: number; level: AiLevel } }): Reply {
+  lobbyEdit(seat: number, m: { cuisine?: Cuisine; hours?: number; small?: number; openAll?: boolean; addBot?: Partial<BotSetup>; removeSeat?: number; botLevel?: { seat: number; level: AiLevel } }): Reply {
     if (this.state) return { ok: false, msg: 'Ván đã bắt đầu.' }
     // ai cũng tự chọn được hướng ẩm thực của mình
     if (m.cuisine !== undefined) {
@@ -92,6 +97,8 @@ export class Room {
     }
     if (seat !== 0) return { ok: false, msg: 'Chỉ chủ phòng được chỉnh.' }
     if (m.hours !== undefined) this.hours = normalizeHours(m.hours)
+    if (m.small !== undefined) this.setSmall(m.small)
+    if (m.openAll !== undefined) this.openAll = !!m.openAll
     if (m.addBot) return this.addBot(m.addBot)
     if (m.removeSeat !== undefined) {
       if (!this.seats[m.removeSeat]?.isAI) return { ok: false, msg: 'Chỉ bớt được máy.' }
@@ -99,6 +106,10 @@ export class Room {
     }
     if (m.botLevel && this.seats[m.botLevel.seat]?.isAI && m.botLevel.level in CONFIG.ai.levels) this.seats[m.botLevel.seat]!.level = m.botLevel.level
     return { ok: true }
+  }
+  setSmall(n: unknown) {
+    const v = Math.round(Number(n))
+    this.small = Number.isFinite(v) ? Math.min(CONFIG.start.maxSmall, Math.max(0, v)) : CONFIG.start.defaultSmall
   }
   private dropSeat(i: number) {
     this.seats.splice(i, 1)
@@ -108,7 +119,7 @@ export class Room {
   start(): Reply {
     if (this.state) return { ok: false, msg: 'Ván đã bắt đầu.' }
     if (this.seats.length < CONFIG.start.minPlayers) return { ok: false, msg: 'Cần ít nhất 2 người chơi. Hãy mời bạn hoặc thêm máy.' }
-    this.state = createGame({ hours: this.hours, players: this.seats.map((s) => ({ name: s.name, isAI: s.isAI, aiLevel: s.level, personality: s.personality, shop: s.shop, cuisine: s.cuisine })) })
+    this.state = createGame({ hours: this.hours, small: this.small, openAll: this.openAll, players: this.seats.map((s) => ({ name: s.name, isAI: s.isAI, aiLevel: s.level, personality: s.personality, shop: s.shop, cuisine: s.cuisine })) })
     this.save()
     for (const c of this.conns) c.dirty = true
     return { ok: true }
@@ -116,7 +127,7 @@ export class Room {
 
   lobbyView(seat: number): LobbyView {
     const on = this.connected()
-    return { code: this.code, hours: this.hours, seats: this.seats.map((s, i) => ({ id: i, name: s.name, shop: s.shop, isAI: s.isAI, level: s.level, personality: s.personality, cuisine: s.cuisine, connected: s.isAI || on.includes(i), you: i === seat, host: i === 0 })) }
+    return { code: this.code, hours: this.hours, small: this.small, openAll: this.openAll, seats: this.seats.map((s, i) => ({ id: i, name: s.name, shop: s.shop, isAI: s.isAI, level: s.level, personality: s.personality, cuisine: s.cuisine, connected: s.isAI || on.includes(i), you: i === seat, host: i === 0 })) }
   }
   pushLobby() {
     if (!this.state) for (const c of this.conns) c.socket.emit('lobby', this.lobbyView(c.seat))
@@ -229,7 +240,7 @@ export class Room {
     if (this.paused || s.status !== 'playing') return 0
     if (this.speed === 1) return 1
     const me = (i: number | null) => i !== null && this.seats[i] !== undefined && !this.seats[i]!.isAI
-    const hot = s.auctions.some((a) => a.participants.some(me)) || s.takeovers.some((t) => me(t.defender)) || s.landRequests.some((r) => r.players.some(me))
+    const hot = s.auctions.some((a) => a.participants.some(me)) || s.takeovers.some((t) => me(t.defender)) || s.landRequests.some((r) => r.players.some(me)) || s.buyouts.some((b) => b.offers.some((o) => me(o.player)))
     return hot ? 1 : this.speed
   }
 
@@ -283,13 +294,13 @@ export class Room {
   }
   private hot(seat: number) {
     const s = this.state!
-    if (!s.auctions.length && !s.takeovers.length && !s.landRequests.length) return { auctions: [], takeovers: [], landRequests: [] }
+    if (!s.auctions.length && !s.takeovers.length && !s.landRequests.length && !s.buyouts.length) return { auctions: [], takeovers: [], landRequests: [], buyouts: [] }
     const v = viewFor(s, seat)
-    return { auctions: v.auctions, takeovers: v.takeovers, landRequests: v.landRequests }
+    return { auctions: v.auctions, takeovers: v.takeovers, landRequests: v.landRequests, buyouts: v.buyouts }
   }
 
   save() {
     if (!this.state) return
-    this.store.save({ code: this.code, solo: this.solo, hours: this.hours, seats: this.seats, updated: Date.now(), state: this.state })
+    this.store.save({ code: this.code, solo: this.solo, hours: this.hours, small: this.small, openAll: this.openAll, seats: this.seats, updated: Date.now(), state: this.state })
   }
 }

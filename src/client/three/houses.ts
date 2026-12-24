@@ -1,6 +1,7 @@
 /** Công trình của thành phố thu nhỏ. Một lô rộng 2,4 đơn vị; mặt trước nhìn về +z, giữa lô ở gốc tọa độ. */
 import * as THREE from 'three'
 import type { BuildingType, ProjectType, ShopKind, Zone } from '../../shared/types.ts'
+import { facadeOnHouse, facadeStyle, signStyle } from './decor.ts'
 import { Kit } from './kit.ts'
 import { C, KIND_COLORS, mix } from './props.ts'
 
@@ -377,9 +378,11 @@ export const allHouses = () => Object.keys(LIB).flatMap((n) => Array.from({ leng
 // ---------- quán trên bản đồ ----------
 
 /** Nhà hàng lớn dần theo cấp: 1 quán cóc, 2 nhà một tầng, 3 hai tầng, 4 được công nhận */
-export function restaurant(kind: ShopKind, tier: number): House {
+export function restaurant(kind: ShopKind, tier: number, facade = '', sign = ''): House {
   const [main, sub] = KIND_COLORS[kind]
-  const wall = mix(sub, '#ffffff', 0.25)
+  const face = facadeStyle(facade)
+  const board = signStyle(sign)
+  const wall = face?.wall ?? mix(sub, '#ffffff', 0.25)
   const H = [0.56, 0.66, 1.26, 1.36][tier - 1]!
   const [W, D] = [[1.3, 1.0], [1.6, 1.2], [1.7, 1.3], [1.9, 1.4]][tier - 1] as [number, number]
   const z = -0.24
@@ -402,9 +405,10 @@ export function restaurant(kind: ShopKind, tier: number): House {
         for (const x of [-1, 1]) k.cyl(0.07, 0.07, 0.24, wall, x * (W / 2 - 0.08), top + 0.1, f - 0.08, { seg: 8 }).cyl(0.01, 0.1, 0.12, main, x * (W / 2 - 0.08), top + 0.34, f - 0.08, { seg: 8 })
       }
       k.box(0.28, 0.38, 0.03, '#7a4a2c', 0, 0.07, f + 0.005, FLATBOX)
-      for (let i = 0; i < 6; i++) k.box(W / 6 - 0.005, 0.035, 0.3, i % 2 ? C.white : main, -W / 2 + (W / 6) * (i + 0.5), 0.5, f + 0.14, { r: 0, rx: 0.3 })
+      for (let i = 0; i < 6; i++) k.box(W / 6 - 0.005, 0.035, 0.3, i % 2 ? C.white : (face?.trim ?? main), -W / 2 + (W / 6) * (i + 0.5), 0.5, f + 0.14, { r: 0, rx: 0.3 })
       // bàn ghế vỉa hè
       for (const x of tier > 1 ? [-0.6, 0.6] : [-0.55]) k.cyl(0.13, 0.13, 0.03, C.red, x, 0.17, f + 0.42, { seg: 8 }).cyl(0.02, 0.02, 0.16, C.steelD, x, 0, f + 0.42, { seg: 5 }).box(0.09, 0.1, 0.09, C.blue, x - 0.2, 0, f + 0.42, FLATBOX).box(0.09, 0.1, 0.09, C.blue, x + 0.2, 0, f + 0.42, FLATBOX)
+      if (face) facadeOnHouse(k, face, W, H, f)
       if (tier > 3) for (const x of [-1, 1]) bush(k, x * (W / 2 + 0.05), f + 0.25, 0.62, C.leafD)
       return k
     },
@@ -421,7 +425,7 @@ export function restaurant(kind: ShopKind, tier: number): House {
     },
     glow: () => {
       const f = z + D / 2
-      const g = K().box(W * 0.62, 0.17, 0.05, main, 0, 0.56 + (tier > 2 ? 0.12 : 0), f + 0.06, FLATBOX).box(W * 0.5, 0.05, 0.06, sub, 0, 0.62 + (tier > 2 ? 0.12 : 0), f + 0.06, FLATBOX)
+      const g = K().box(W * 0.62, 0.17, 0.05, board?.bg ?? main, 0, 0.56 + (tier > 2 ? 0.12 : 0), f + 0.06, FLATBOX).box(W * 0.5, 0.05, 0.06, board?.fg ?? sub, 0, 0.62 + (tier > 2 ? 0.12 : 0), f + 0.06, FLATBOX)
       if (tier > 1) for (const x of [-1, 1]) g.sph(0.07, kind === 'chauA' ? '#ff6a3c' : '#ffd98a', x * (W / 2 - 0.05), 0.42, f + 0.28, { seg: 7, seg2: 5 })
       if (tier > 3) for (let i = 0; i < 5; i++) g.sph(0.035, '#ffe2a0', -W / 2 + (W / 4) * i, 0.07 + H + 0.03, f + 0.18, { seg: 5, seg2: 4 })
       return g
@@ -429,13 +433,16 @@ export function restaurant(kind: ShopKind, tier: number): House {
   }
 }
 /** Quán món phụ: quầy nhỏ với món khổng lồ trên nóc */
-export function snackShop(kind: ShopKind): House {
+export function snackShop(kind: ShopKind, facade = '', sign = ''): House {
   const [main, sub] = KIND_COLORS[kind]
+  const face = facadeStyle(facade)
+  const board = signStyle(sign)
   return {
     h: 1.5,
     body: () => {
-      const k = K().box(1.3, 0.06, 1.1, '#dcc8a6', 0, 0, -0.1, FLATBOX).box(1.1, 0.56, 0.9, mix(sub, '#ffffff', 0.2), 0, 0.06, -0.12, { r: 0.03 }).box(1.12, 0.22, 0.92, main, 0, 0.06, -0.12, FLATBOX).box(1.2, 0.07, 1.0, main, 0, 0.62, -0.12, FLATBOX).box(0.9, 0.05, 0.14, wood, 0, 0.27, 0.38, FLATBOX)
-      for (let i = 0; i < 6; i++) k.box(0.2, 0.035, 0.32, i % 2 ? C.white : main, -0.5 + i * 0.2, 0.55, 0.46, { r: 0, rx: 0.3 })
+      const k = K().box(1.3, 0.06, 1.1, '#dcc8a6', 0, 0, -0.1, FLATBOX).box(1.1, 0.56, 0.9, face?.wall ?? mix(sub, '#ffffff', 0.2), 0, 0.06, -0.12, { r: 0.03 }).box(1.12, 0.22, 0.92, main, 0, 0.06, -0.12, FLATBOX).box(1.2, 0.07, 1.0, main, 0, 0.62, -0.12, FLATBOX).box(0.9, 0.05, 0.14, wood, 0, 0.27, 0.38, FLATBOX)
+      for (let i = 0; i < 6; i++) k.box(0.2, 0.035, 0.32, i % 2 ? C.white : (face?.trim ?? main), -0.5 + i * 0.2, 0.55, 0.46, { r: 0, rx: 0.3 })
+      if (face) facadeOnHouse(k, face, 1.1, 0.56, 0.33)
       const y = 0.69
       const Z = -0.12
       if (kind === 'che') k.cyl(0.3, 0.16, 0.24, C.white, 0, y, Z, { seg: 12 }).cyl(0.28, 0.28, 0.05, '#f0b6c0', 0, y + 0.22, Z, { seg: 12 }).ico(0.09, '#7fb85e', -0.1, y + 0.3, Z, { seg: 0 }).ico(0.09, '#8a4a3a', 0.1, y + 0.3, Z + 0.05, { seg: 0 }).ico(0.08, '#fff', 0, y + 0.31, Z - 0.1, { seg: 0 })
@@ -445,7 +452,7 @@ export function snackShop(kind: ShopKind): House {
       else k.cyl(0.2, 0.02, 0.42, '#dba465', 0, y, Z, { seg: 9 }).ico(0.2, '#fff1d6', 0, y + 0.48, Z).ico(0.16, '#f7b4c6', 0, y + 0.68, Z).sph(0.05, C.red, 0, y + 0.86, Z, { seg: 7, seg2: 5 })
       return k
     },
-    glow: () => K().box(0.8, 0.12, 0.05, sub, 0, 0.6, 0.41, FLATBOX).box(0.8, 0.12, 0.03, '#ffe6ae', 0, 0.34, 0.335, FLATBOX),
+    glow: () => K().box(0.8, 0.12, 0.05, board?.bg ?? sub, 0, 0.6, 0.41, FLATBOX).box(0.8, 0.12, 0.03, '#ffe6ae', 0, 0.34, 0.335, FLATBOX),
   }
 }
 /** Công trình phụ trợ của chuỗi quán */

@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import type { ShopKind } from '../../shared/types.ts'
 import { ITEM } from '../../shared/data/shop.ts'
+import { keepsake } from './decor.ts'
 import { Kit, canvasTexture } from './kit.ts'
 
 export const C = {
@@ -345,6 +346,7 @@ export function itemModel(id: string, kind: ShopKind = 'chauA'): Model {
   if (g === 'ghe') return { body: () => chair(id) }
   if (g === 'bep') return { body: () => stove(id), glow: stoveFire }
   if (g === 'san') return { body: () => floorDecor(id), glow: id === 'denDung' ? lampShade : undefined }
+  if (ITEM[id]?.gift) return { body: () => keepsake(ITEM[id]!.look) }
   if (g === 'tuong') return { body: () => wallDecor(id), glow: id === 'denLong' ? wallLanterns : undefined }
   return { body: () => swatch(id) }
 }
@@ -494,29 +496,6 @@ export const coin = () => new Kit().cyl(0.13, 0.13, 0.04, '#f6b92e', 0, -0.02, 0
 // ---------- bảng chữ ----------
 
 const TITLE = "'Baloo 2', sans-serif"
-export const signTexture = (name: string, bg: string, trim: string, dot: string) =>
-  canvasTexture(1024, 224, (c, w, h) => {
-    c.fillStyle = bg
-    c.fillRect(0, 0, w, h)
-    c.strokeStyle = trim
-    c.lineWidth = 9
-    c.strokeRect(18, 18, w - 36, h - 36)
-    c.fillStyle = dot
-    c.beginPath()
-    c.arc(104, h / 2, 48, 0, 7)
-    c.fill()
-    c.strokeStyle = '#fff6e5'
-    c.stroke()
-    c.textAlign = 'center'
-    c.textBaseline = 'middle'
-    let size = 136
-    do c.font = `800 ${size--}px ${TITLE}`
-    while (c.measureText(name).width > w - 260 && size > 40)
-    c.fillStyle = 'rgba(40,16,8,.45)'
-    c.fillText(name, w / 2 + 51, h / 2 + 18)
-    c.fillStyle = '#fff6e5'
-    c.fillText(name, w / 2 + 46, h / 2 + 12)
-  })
 /** Huy hiệu Sao Bếp Vàng: đồng vàng có mũ đầu bếp */
 export function medal(g: CanvasRenderingContext2D, x: number, y: number, r: number, on: boolean) {
   g.lineWidth = r * 0.16

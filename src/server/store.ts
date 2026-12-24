@@ -17,6 +17,8 @@ export interface RoomFile {
   code: string
   solo: boolean
   hours: number
+  small?: number
+  openAll?: boolean
   seats: Seat[]
   updated: number
   state: GameState
@@ -36,7 +38,8 @@ export class Store {
       try {
         this.note(this.load(code))
       } catch (e) {
-        console.warn(`Bỏ qua tệp lưu ${f}: ${(e as Error).message}`)
+        console.warn(`Tệp lưu ${f} không mở được: ${(e as Error).message}`)
+        this.noteBroken(code, (e as Error).message)
       }
     }
   }
@@ -45,6 +48,19 @@ export class Store {
       code: r.code, solo: r.solo, day: r.state.day, totalDays: r.state.totalDays, status: r.state.status, names: r.seats.map((s) => s.name), updated: r.updated,
       tokens: r.seats.flatMap((s) => (s.token ? [s.token] : [])),
     })
+  }
+  /** Tệp không mở được vẫn hiện trong danh sách kèm lý do; không bao giờ sửa hay xóa tệp */
+  private noteBroken(code: string, problem: string) {
+    try {
+      const raw = JSON.parse(readFileSync(this.path(code), 'utf8')) as Partial<RoomFile>
+      const seats = raw.seats ?? []
+      this.index.set(code, {
+        code, solo: raw.solo !== false, day: raw.state?.day ?? 0, totalDays: raw.state?.totalDays ?? 0, status: 'ended', names: seats.map((s) => String(s.name)), updated: raw.updated ?? 0, problem,
+        tokens: seats.flatMap((s) => (s.token ? [s.token] : [])),
+      })
+    } catch {
+      /* tệp hỏng hẳn, không biết của ai */
+    }
   }
   private path(code: string) {
     if (!CODE.test(code)) throw new Error('Mã phòng không hợp lệ.')

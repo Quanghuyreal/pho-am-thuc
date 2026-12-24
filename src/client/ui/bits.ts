@@ -1,7 +1,10 @@
 import { CONFIG, ZONE_NAMES } from '../../shared/config.ts'
 import { CUISINE_NAMES, DISH, isSnack, SNACK_NAMES, type Dish } from '../../shared/data/dishes.ts'
 import { dec, num, signed, xu } from '../../shared/format.ts'
-import type { Cuisine, ShopKind } from '../../shared/types.ts'
+import { ITEM } from '../../shared/data/shop.ts'
+import { frameTier } from '../../shared/rules/investor.ts'
+import { FEATURE_INFO } from '../../shared/rules/unlock.ts'
+import type { Cuisine, Feature, ShopKind } from '../../shared/types.ts'
 import type { ClientView, LotView, MyBranch } from '../../shared/view.ts'
 import { iconSvg } from './icons.ts'
 import { S } from '../state.ts'
@@ -17,6 +20,21 @@ export const badge = (v: ClientView, id: number, size = 26) => {
   const st = PLAYER_STYLES[v.players[id]!.color]!
   return `<span style="display:inline-flex;vertical-align:middle" title="${st.iconName}">${iconSvg(st.color, st.icon, size)}</span>`
 }
+/** Khung tên: khung mua bằng kim cương, không thì khung theo mốc cấp nhà đầu tư */
+const lum = (c: string) => [1, 3, 5].reduce((a, i, k) => a + (parseInt(c.slice(i, i + 2), 16) / 255) ** 2.2 * [0.2126, 0.7152, 0.0722][k]!, 0)
+const TIERS = ['#C9B28C', '#B87333', '#9AA7B0', '#E0A100', '#4C8C4A', '#8445B8', '#D9432F']
+export function frameTag(text: string, frame: string, rank: number, cls = '') {
+  const it = frame ? ITEM[frame] : undefined
+  const [line, back, kind] = it ? (it.look.split(',') as [string, string, string]) : [TIERS[Math.min(TIERS.length - 1, frameTier(rank))]!, '#FFFBF1', '']
+  return `<span class="nf ${kind ? `k-${kind}` : ''} ${cls}" style="--nl:${line};--nb:${back};color:${lum(back) < 0.3 ? '#FFF6E5' : '#3B2418'}">${text}</span>`
+}
+export const nameTag = (v: ClientView, id: number) => {
+  const p = v.players[id]!
+  return p.small ? esc(p.name) : frameTag(esc(p.name), p.frame, p.rank)
+}
+/** Chưa mở phần này thì trả về dòng báo cấp cần có */
+export const lockText = (v: ClientView, f: Feature) => (v.me.locks[f] ? `Mở khi nhà hàng đầu tiên đạt cấp ${v.me.locks[f]}` : '')
+export const lockBox = (v: ClientView, f: Feature) => (v.me.locks[f] ? `<div class="locked"><span class="lock">${ICON.khoa}</span><span><b>${FEATURE_INFO[f].name}</b><br><span class="small">${lockText(v, f)}.</span></span></div>` : '')
 export const lotName = (l: Pick<LotView, 'zone' | 'x' | 'y'>) => `${ZONE_NAMES[l.zone]} (${l.x + 1}, ${l.y + 1})`
 export const head = (t: string) => `<header><h2>${t}</h2><button class="ghost" data-do="close" aria-label="Đóng bảng">✕</button></header>`
 /** Đang mở cửa thì chỉ ghi kế hoạch, không cần đủ tiền ngay */
@@ -37,7 +55,7 @@ export const rank = (b: { stars: number; recognized: boolean; kind: ShopKind }) 
 export const rep = (n: number) => `${dec(n)}/5`
 
 export const dishPic = (d: Dish, w = 72) => shot(`mon:${d.id}`, w, esc(d.name))
-export const itemPic = (id: string, w = 78) => shot(`do:${id}`, w)
+export const itemPic = (id: string, w = 78) => shot(ITEM[id]?.group === 'dongPhuc' ? `nguoi:waiter:5:vui:${id}` : `do:${id}`, w)
 
 export function branchTabs(v: ClientView) {
   if (v.branches.length < 2) return ''

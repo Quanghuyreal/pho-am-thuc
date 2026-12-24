@@ -2,12 +2,13 @@
 import * as THREE from 'three'
 import type { ShopKind } from '../../shared/types.ts'
 import { isSnack } from '../../shared/data/dishes.ts'
+import { cardFx, particle } from './decor.ts'
 import * as H from './houses.ts'
 import { GLOW, Kit, Pool, WINDOW, at } from './kit.ts'
 import { Rig, type View } from './stage.ts'
 
 export type FxPlay =
-  | { kind: 'dap'; from: string; to: string; star: number; win: boolean }
+  | { kind: 'dap'; from: string; to: string; star: number; win: boolean; fx?: string }
   | { kind: 'sao'; shop: ShopKind; stars: number }
   | { kind: 'dat'; color: string }
 const LENGTH = { dap: 1.75, sao: 2.1, dat: 1.8 }
@@ -35,7 +36,7 @@ export class FxScene implements View {
   private now: FxPlay | null = null
   private done: () => void = () => {}
   private t = 0
-  private bits: { x: number; y: number; z: number; vx: number; vy: number; vz: number; c: string }[] = []
+  private bits: { x: number; y: number; z: number; vx: number; vy: number; vz: number; c: string; k?: string }[] = []
   onHit: () => void = () => {}
   private hits = 0
 
@@ -68,16 +69,16 @@ export class FxScene implements View {
     this.done()
   }
   quality() {}
-  private burst(y: number, n: number, colors: string[], power = 1) {
+  private burst(y: number, n: number, colors: string[], power = 1, k?: string) {
     for (let i = 0; i < n; i++) {
       const [a, s] = [Math.random() * 6.28, power * (0.6 + Math.random() * 1.6)]
-      this.bits.push({ x: 0, y, z: 0, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: power * (2.4 + Math.random() * 2.6), c: colors[i % colors.length]! })
+      this.bits.push({ x: 0, y, z: 0, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: power * (2.4 + Math.random() * 2.6), c: colors[i % colors.length]!, k })
     }
   }
-  private hit(n: number, y: number, colors: string[], count: number, power = 1) {
+  private hit(n: number, y: number, colors: string[], count: number, power = 1, k?: string) {
     if (this.hits >= n) return
     this.hits = n
-    this.burst(y, count, colors, power)
+    this.burst(y, count, colors, power, k)
     this.onHit()
   }
   frame(dt: number) {
@@ -91,11 +92,12 @@ export class FxScene implements View {
     else if (p.kind === 'sao') this.star(p, t)
     else this.land(p, t)
     for (const b of this.bits) {
-      b.vy -= dt * 8
+      b.vy -= dt * (b.k === 'bong' ? 2.2 : b.k === 'canh' ? 4 : b.k === 'lua' ? 3 : 8)
       b.x += b.vx * dt
       b.y += b.vy * dt
       b.z += b.vz * dt
-      if (b.y > 0) pool.put(`fx:${b.c}`, b.c === 'khoi' ? puff : flake(b.c), at(b.x, b.y, b.z, b.x * 5 + t * 6, 1, M4))
+      if (b.y > 0 && b.k) pool.put(`fx:${b.k}:${b.c}`, () => particle(b.k!, b.c), at(b.x, b.y, b.z, b.k === 'sao' ? Math.atan2(b.vx, b.vz) : b.x * 5 + t * 4, b.k === 'lua' ? Math.max(0.1, 1.2 - t * 0.35) : 1.1, M4), b.k === 'lua' || b.k === 'sao' ? GLOW : undefined)
+      else if (b.y > 0) pool.put(`fx:${b.c}`, b.c === 'khoi' ? puff : flake(b.c), at(b.x, b.y, b.z, b.x * 5 + t * 6, 1, M4))
     }
     pool.end()
     if (t > LENGTH[p.kind]) this.finish()
@@ -109,7 +111,9 @@ export class FxScene implements View {
     const f = Math.min(1, (t - n * beat) / beat)
     if (f > 0.62) {
       const last = n === 2
-      this.hit(n + 1, 0.95, last ? (p.win ? [p.to, '#f6b92e', p.to, '#fff6e5'] : ['khoi']) : ['#f6b92e', '#fff6e5'], last ? (p.win ? 70 : 14) : 10, last && p.win ? 1.25 : 0.6)
+      const own = cardFx(p.fx)
+      const mine = own && (!last || p.win)
+      this.hit(n + 1, 0.95, mine ? [own.a, own.b] : last ? (p.win ? [p.to, '#f6b92e', p.to, '#fff6e5'] : ['khoi']) : ['#f6b92e', '#fff6e5'], last ? (p.win ? 70 : 14) : 10, last && p.win ? 1.25 : 0.6, mine ? own.kind : undefined)
     }
     const up = Math.max(0, t - beat * 2.7)
     // búa giơ lên rồi bổ xuống, xong việc thì lùi đi

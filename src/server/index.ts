@@ -104,22 +104,26 @@ io.on('connection', (socket) => {
     rooms.delete(g.code)
     store.remove(g.code)
   })
-  on('solo', (m: { name: string; shop: string; cuisine: string; hours: number; bots: BotSetup[] }) => {
+  on('solo', (m: { name: string; shop: string; cuisine: string; hours: number; bots: BotSetup[]; small?: number; openAll?: boolean }) => {
     leave()
-    const bots = Array.isArray(m.bots) ? m.bots.slice(0, 3) : []
+    const bots = Array.isArray(m.bots) ? m.bots.slice(0, CONFIG.start.maxPlayers - 1) : []
     if (!bots.length) return no('Chọn ít nhất một đối thủ máy.')
     const r = new Room(store, newCode(), true, m.hours === 0 ? 0 : normalizeHours(m.hours))
     r.addHuman(token, m.name, m.shop, m.cuisine)
     for (const b of bots) r.addBot(b ?? {})
+    if (m.small !== undefined) r.setSmall(m.small)
+    r.openAll = !!m.openAll
     const s = r.start()
     if (!s.ok) return s
     rooms.set(r.code, r)
     r.attach(conn, 0)
     return { ok: true, code: r.code }
   })
-  on('create', (m: { name: string; shop: string; cuisine: string; hours: number }) => {
+  on('create', (m: { name: string; shop: string; cuisine: string; hours: number; small?: number; openAll?: boolean }) => {
     leave()
     const r = new Room(store, newCode(), false, normalizeHours(m.hours))
+    if (m.small !== undefined) r.setSmall(m.small)
+    r.openAll = !!m.openAll
     rooms.set(r.code, r)
     r.attach(conn, r.addHuman(token, m.name, m.shop, m.cuisine))
     return { ok: true, code: r.code }

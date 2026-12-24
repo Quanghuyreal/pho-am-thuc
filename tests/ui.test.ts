@@ -43,7 +43,7 @@ function show(s: GameState, you: number, focus: number | null) {
   S.screen = 'game'
   S.branch = v.branches[0]?.id ?? null
   S.live = {
-    day: s.day, phase: s.phase, phaseTime: s.phaseTime, status: s.status, cash: v.me.cash, gems: v.me.gems, reputation: v.me.reputation, event: s.event, branch: focus === null ? null : branchView(s, focus), auctions: v.auctions, takeovers: v.takeovers, landRequests: v.landRequests, walkers: [],
+    day: s.day, phase: s.phase, phaseTime: s.phaseTime, status: s.status, cash: v.me.cash, gems: v.me.gems, reputation: v.me.reputation, event: s.event, branch: focus === null ? null : branchView(s, focus), auctions: v.auctions, takeovers: v.takeovers, landRequests: v.landRequests, buyouts: v.buyouts, walkers: [],
     room: { code: 'ABCDEF', solo: true, speed: 1, running: 1, paused: false, vote: null, extend: [], connected: [0] },
   } as Live
   return v
@@ -72,12 +72,16 @@ describe('giao diện vẽ từ dữ liệu thật', () => {
             S.menuTab = t
             good(PANELS.thucdon(v), `${at} thực đơn ${t}`)
           }
-          for (const k of [...Object.keys(SHOP_GROUPS), 'sao', 'thanhtuu']) {
+          for (const k of [...Object.keys(SHOP_GROUPS), 'sao']) {
             S.store = k as typeof S.store
             good(PANELS.cuahang(v), `${at} cửa hàng ${k}`)
           }
         }
         good(PANELS.baocao(v), `${at} báo cáo`)
+        for (const t of ['cap', 'khach', 'thanhtuu'] as const) {
+          S.profileTab = t
+          good(PANELS.hoso(v), `${at} hồ sơ ${t}`)
+        }
         for (const l of v.lots) {
           S.lot = l.id
           S.kind = l.id % 2 ? 'chauAu' : 'kem'

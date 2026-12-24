@@ -1,11 +1,11 @@
 import type { LobbyView, Live, SavedGame } from '../shared/protocol.ts'
 import type { ShopGroup } from '../shared/data/shop.ts'
-import type { Cuisine, EnhanceResult, Placed, ShopKind } from '../shared/types.ts'
+import type { Cuisine, EnhanceResult, Feature, Placed, ShopKind } from '../shared/types.ts'
 import type { Quality } from './three/stage.ts'
 import type { LayerId } from './ui/layers.ts'
 import type { ClientView } from '../shared/view.ts'
 
-export type PanelId = 'quan' | 'bando' | 'nhansu' | 'thucdon' | 'cuahang' | 'baocao' | 'nganhang'
+export type PanelId = 'quan' | 'bando' | 'nhansu' | 'thucdon' | 'cuahang' | 'baocao' | 'nganhang' | 'hoso'
 export type ShopFilter = 'tatca' | 'vande' | 'lo' | 'sao'
 export interface Settings {
   music: number
@@ -68,7 +68,7 @@ export const S = {
   dishCountry: 'all',
   dishOwned: 'all' as 'all' | 'co' | 'chua' | 'mua',
   dishQuery: '',
-  store: 'ban' as ShopGroup | 'sao' | 'thanhtuu',
+  store: 'ban' as ShopGroup | 'sao',
   /** loại quán đang chọn để xây trên lô đất */
   kind: null as ShopKind | null,
   /** nhân viên đang chọn skill */
@@ -88,14 +88,21 @@ export const S = {
   layer: null as LayerId | null,
   /** mức đồ họa đang chạy thật */
   quality: 'vua' as Quality,
-  modal: null as null | 'caidat' | 'huongdan' | 'thoat',
+  modal: null as null | 'caidat' | 'huongdan' | 'thoat' | 'tin',
+  /** phần vừa mở, chờ giới thiệu bằng thẻ */
+  unlocks: [] as Feature[],
+  /** tin của người khác, gom lại thay vì hiện từng tin */
+  news: [] as { id: number; day: number; text: string; fresh: boolean }[],
+  profileTab: 'cap' as 'cap' | 'khach' | 'thanhtuu',
+  /** đang ngắm thử một món làm đẹp chưa mua */
+  preview: null as null | string,
   endClosed: false,
   tut: -1,
   renaming: false,
   settings: load(),
   form: {
-    name: profile().name ?? '', shop: profile().shop ?? '', cuisine: (profile().cuisine ?? 'chauA') as Cuisine, hours: 3, custom: false, endless: false, code: new URLSearchParams(location.search).get('phong')?.toUpperCase().slice(0, 6) ?? '',
-    bots: [{ level: 'vua', on: true }, { level: 'vua', on: true }, { level: 'vua', on: true }] as { level: 'de' | 'vua' | 'kho'; on: boolean }[],
+    name: profile().name ?? '', shop: profile().shop ?? '', cuisine: (profile().cuisine ?? 'chauA') as Cuisine, hours: 3, custom: false, endless: false, small: 6, openAll: false, more: false, code: new URLSearchParams(location.search).get('phong')?.toUpperCase().slice(0, 6) ?? '',
+    bots: [{ level: 'vua', on: true }, { level: 'vua', on: true }, { level: 'vua', on: true }, { level: 'vua', on: false }, { level: 'vua', on: false }] as { level: 'de' | 'vua' | 'kho'; on: boolean }[],
   },
 }
 if (S.form.code) S.homeTab = 'ban'

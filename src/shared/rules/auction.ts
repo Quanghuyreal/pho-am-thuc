@@ -109,10 +109,10 @@ export function tickAuctions(state: GameState, dt: number) {
       settleSeizure(state, p, l, a.startPrice)
       if (b) loseBranch(state, p.id, b)
       clearLot(state, a.lot)
-      notify(state, null, `Không ai mua lô ${where}, ngân hàng thu lại với giá khởi điểm.`)
+      notify(state, null, `Không ai mua lô ${where}, ngân hàng thu lại với giá khởi điểm.`, 'tin', a.participants)
     } else if (a.source === 'bankrupt') {
       clearLot(state, a.lot)
-      notify(state, null, `Không ai mua lô ${where}, thành phố thu hồi lại.`)
+      notify(state, null, `Không ai mua lô ${where}, thành phố thu hồi lại.`, 'tin', a.participants)
     }
   }
   if (state.auctionQueue.length && !state.auctions.some((a) => a.source === 'bankrupt')) {

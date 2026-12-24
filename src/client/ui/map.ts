@@ -7,7 +7,9 @@ import { S } from '../state.ts'
 import { lotAdvice } from '../../shared/rules/estimate.ts'
 import { peakHour, takeawayIncome } from '../../shared/rules/city.ts'
 import { LAYER_IDS, LAYERS, layerRange } from './layers.ts'
-import { act, badge, can, confirmBtn, free, head, kindLow, kindName, lotName, medals, plansBox, rank } from './bits.ts'
+import { SMALL } from '../../shared/data/small.ts'
+import { shot } from '../three/thumbs.ts'
+import { act, lockBox, lockText, nameTag, badge, can, confirmBtn, free, head, kindLow, kindName, lotName, medals, plansBox, rank } from './bits.ts'
 import { esc } from './html.ts'
 import { ICON } from './icons.ts'
 
@@ -21,6 +23,7 @@ export const lockWarning = (v: ClientView, l: LotView) => {
 }
 
 function calendar(v: ClientView): string {
+  if (v.me.locks.khuDacBiet) return lockBox(v, 'khuDacBiet')
   const s = v.schedule
   const left = s.day - v.day
   const days = [0, 1, 2].map((k) => s.day + k * CONFIG.auction.everyDays).filter((d) => !v.totalDays || d <= v.totalDays)
@@ -75,10 +78,36 @@ function news(v: ClientView) {
 
 export function mapPanel(v: ClientView): string {
   const l = S.lot === null ? null : v.lots[S.lot]!
-  const legend = `<div class="box"><table class="t2"><tr><th>Người chơi</th><th>Sao</th><th>Quán</th><th>Lô</th></tr>${v.players
-    .map((p) => `<tr><td>${badge(v, p.id)} <b>${esc(p.name)}</b>${p.id === v.you ? ' (bạn)' : ''}${p.bankrupt ? ' <span class="minus">phá sản</span>' : ''}<div class="small soft">Danh tiếng ${dec(p.reputation)}${p.personality ? `. ${CONFIG.ai.personalities[p.personality].name}` : p.substitute ? '. Máy đang quản lý thay' : ''}</div></td><td>${p.stars}</td><td>${p.branches}</td><td>${p.lots}</td></tr>`)
-    .join('')}</table><div class="small soft" style="margin-top:6px">Sao là tổng Sao Bếp Vàng. Chiếm ${v.lotsToWin} lô là thắng ngay${v.totalDays ? '' : ' (không áp dụng ở chế độ Vô tận)'}.</div></div>`
+  const legend = `<div class="box"><table class="t2"><tr><th>Đối thủ chính</th><th>Sao</th><th>Quán</th><th>Lô</th></tr>${v.players
+    .filter((p) => !p.small)
+    .map((p) => `<tr><td>${badge(v, p.id)} ${nameTag(v, p.id)}${p.id === v.you ? ' (bạn)' : ''}${p.bankrupt ? ' <span class="minus">phá sản</span>' : ''}<div class="small soft">Danh tiếng ${dec(p.reputation)}${p.personality ? `. ${CONFIG.ai.personalities[p.personality].name}` : p.substitute ? '. Máy đang quản lý thay' : ''}</div></td><td>${p.stars}</td><td>${p.branches}</td><td>${p.lots}</td></tr>`)
+    .join('')}</table><div class="small soft" style="margin-top:6px">Sao là tổng Sao Bếp Vàng. Chiếm ${v.lotsToWin} lô là thắng ngay${v.totalDays ? '' : ' (không áp dụng ở chế độ Vô tận)'}.</div></div>${smallBox(v)}`
   return `${head('Bản đồ')}<div class="body"><div class="row"><button class="grow" data-do="mapview" data-k="nha">Về quán tôi</button><button class="grow" data-do="mapview" data-k="all">Cả thành phố</button></div>${layerBox(v)}${l ? lotBox(v, l) : '<div class="tip">Chạm vào một lô đất để xem. Viền xanh lá là lô bạn mua được, biểu tượng búa là lô sắp hoặc đang đấu giá. Kéo để xoay, phóng to rồi thì kéo để di chuyển. Cuộn chuột hoặc chụm hai ngón để phóng to.</div>'}${news(v)}${plansBox(v)}${calendar(v)}${legend}</div>`
+}
+
+const MOOD = { lai: 'đang có lãi', thuong: 'bình thường', kho: 'đang khó khăn' } as const
+/** Mục riêng cho nhà đầu tư nhỏ, không lẫn vào bảng đối thủ chính */
+function smallBox(v: ClientView) {
+  const list = v.players.filter((p) => p.small && !p.bankrupt)
+  if (!list.length) return ''
+  return `<div class="box"><div class="b">Nhà đầu tư nhỏ</div><div class="small soft">Không tranh ngôi đầu. Bấm để xem quán, kề đất bạn thì hỏi mua lại được.</div><table class="t2">${list
+    .map((p) => {
+      const l = v.lots.find((x) => x.owner === p.id && x.shop) ?? v.lots.find((x) => x.owner === p.id)
+      return `<tr><td><button class="ghost link b" data-do="gotolot" data-id="${l?.id ?? 0}">${esc(p.name)}</button><div class="small soft">${SMALL[p.small!]!.skill}, ${MOOD[p.mood ?? 'thuong']}</div></td><td>${p.branches} quán</td></tr>`
+    })
+    .join('')}</table></div>`
+}
+/** Quán của nhà đầu tư nhỏ: giới thiệu chủ quán và nút hỏi mua */
+function buyoutBox(v: ClientView, l: LotView, near: boolean) {
+  const p = v.players[l.owner!]!
+  const x = SMALL[p.small!]!
+  const deal = v.buyouts.find((b) => b.lot === l.id)
+  const high = deal ? Math.max(...deal.offers.map((o) => o.price)) : 0
+  const price = deal ? Math.max(deal.ask, Math.ceil((high * 1.05) / 10) * 10) : l.ask!
+  const why = v.me.locks.khuDacBiet ? `${lockText(v, 'khuDacBiet')}.` : !near ? 'Phải có đất kề bên mới hỏi mua được.' : v.auctions.some((a) => a.lot === l.id) ? 'Lô này đang được đấu giá.' : v.me.buyoutWait > 0 ? `Vừa mua lại một quán, chờ ${v.me.buyoutWait} ngày nữa.` : deal?.offers.some((o) => o.player === v.you) ? `Đã trả giá, chờ ${Math.ceil(deal.endsIn)} giây xem có ai tranh không.` : v.phase === 'open' ? 'Chờ đóng cửa rồi hỏi mua.' : free(v) < price ? `Cần ${xu(price)}.` : ''
+  return `<div class="tip"><div class="row" style="align-items:flex-start">${shot(`nguoi:binhDan:${x.look % 40}:${p.mood === 'kho' ? 'met' : 'vui'}`, 64, x.name)}<div class="grow"><b>${esc(x.name)}</b>, ${x.skill.toLowerCase()}<div class="small">“${x.intro}”</div><div class="small">Quán ${MOOD[p.mood ?? 'thuong']}.</div></div></div>
+    <div style="margin:8px 0 4px">${l.shop ? 'Đòi' : 'Đòi cho lô đất'} <b>${xu(l.ask!)}</b>, giá trị thật ${xu(l.value)}. ${l.shop ? 'Mua về giữ nguyên cấp, đồ đạc và nhân viên.' : ''}</div>
+    ${why ? `<div class="small b">${why}</div>` : confirmBtn('mualai' + l.id, { type: 'buyout', lot: l.id, price }, `Hỏi mua lại, ${xu(price)}`, `Trả ${xu(price)}?`, false, 'main')}</div>`
 }
 
 function lotBox(v: ClientView, l: LotView) {
@@ -104,9 +133,11 @@ function lotBox(v: ClientView, l: LotView) {
   if (own && !l.start && !l.shop) out += confirmBtn('ban' + l.id, { type: 'sellLot', lot: l.id }, `Bán lại cho thành phố (${pct(CONFIG.land.sellBack)} giá đất)`, 'Chắc chắn bán?', v.phase === 'open')
   if (l.owner !== null && !own) {
     if (l.branchId !== null) out += `<button class="gold" data-do="visit" data-id="${l.branchId}">Ghé thăm quán này</button>`
+    const q = v.players[l.owner]!
+    if (l.ask !== null) out += buyoutBox(v, l, near)
     const price = l.value * CONFIG.takeover.priceFactor
-    const why = l.start ? 'Lô khởi đầu không thể bị thâu tóm.' : l.shop?.stars ? 'Nhà hàng đã có Sao Bếp Vàng nên không thể bị thâu tóm.' : !near ? 'Phải có đất kề bên mới thâu tóm được.' : l.protectedUntil > v.day ? `Được bảo vệ đến ngày ${l.protectedUntil}.` : v.me.takeoverWait > 0 ? `Chờ ${v.me.takeoverWait} ngày nữa mới thâu tóm tiếp được.` : v.phase === 'open' ? 'Chỉ thâu tóm khi đóng cửa.' : free(v) < price ? `Cần ${xu(price)}.` : ''
-    out += why ? `<div class="soft">Thâu tóm: ${why}</div>` : confirmBtn('thau' + l.id, { type: 'takeover', lot: l.id }, `Đề nghị thâu tóm, ${xu(price)}`, `Đặt cọc ${xu(price)}?`, false, 'main')
+    const why = v.me.locks.thauTom ? `${lockText(v, 'thauTom')}.` : !q.raidable ? `${esc(q.name)} chưa mở phần thâu tóm nên chưa bị thâu tóm được.` : l.start ? 'Lô khởi đầu không thể bị thâu tóm.' : l.shop?.stars ? 'Nhà hàng đã có Sao Bếp Vàng nên không thể bị thâu tóm.' : !near ? 'Phải có đất kề bên mới thâu tóm được.' : l.protectedUntil > v.day ? `Được bảo vệ đến ngày ${l.protectedUntil}.` : v.me.takeoverWait > 0 ? `Chờ ${v.me.takeoverWait} ngày nữa mới thâu tóm tiếp được.` : q.targetWait > 0 ? `${esc(q.name)} vừa nhận đề nghị khác, chờ ${q.targetWait} ngày nữa.` : v.phase === 'open' ? 'Chỉ thâu tóm khi đóng cửa.' : free(v) < price ? `Cần ${xu(price)}.` : ''
+    if (!q.small) out += why ? `<div class="soft">Thâu tóm: ${why}</div>` : confirmBtn('thau' + l.id, { type: 'takeover', lot: l.id }, `Đề nghị thâu tóm, ${xu(price)}`, `Đặt cọc ${xu(price)}?`, false, 'main')
   }
   return `<div class="box col"><h3>${lotName(l)}</h3>${l.shop ? `<div class="row sp"><span class="b">${esc(l.shop.name)}</span>${medals(l.shop.stars)}</div>` : ''}<div class="kv">
     <span>Chủ đất</span><span>${l.owner === null ? 'Chưa có' : `${badge(v, l.owner, 22)} ${esc(v.players[l.owner]!.name)}`}</span>

@@ -2,12 +2,14 @@ import './style.css'
 import { CONFIG } from '../shared/config.ts'
 import { DISH, type Cuisine } from '../shared/data/dishes.ts'
 import type { LobbyView, Live, SavedGame, VoteKind } from '../shared/protocol.ts'
+import { ITEM } from '../shared/data/shop.ts'
 import { arrange, groupOf, placeLoose, roomSize } from '../shared/rules/layout.ts'
-import { cityHour } from '../shared/rules/pace.ts'
+import { FEATURE_INFO, FEATURES } from '../shared/rules/unlock.ts'
+import { cityHour, shiftOf } from '../shared/rules/pace.ts'
 import { enhanceCost } from '../shared/rules/staff.ts'
-import type { Action, Rotation } from '../shared/types.ts'
+import type { Action, Feature, Placed, Rotation } from '../shared/types.ts'
 import type { BranchView, ClientView } from '../shared/view.ts'
-import { play, setAudio, setScene, unlockAudio } from './audio.ts'
+import { coin, play, setAudio, setScene, unlockAudio } from './audio.ts'
 import { act, send, socket } from './net.ts'
 import { S, saveSettings, type PanelId } from './state.ts'
 import { applyTheme, FONTS, PLAYER_STYLES, RARITY_STYLES, SIZE } from './theme.ts'
@@ -20,8 +22,9 @@ import { setOnShot, shootNext } from './three/thumbs.ts'
 import { esc, morph } from './ui/html.ts'
 import { ICON } from './ui/icons.ts'
 import { bankState } from './ui/bank.ts'
+import { lockText } from './ui/bits.ts'
 import { arrangeBar } from './ui/arrange.ts'
-import { homeScreen, lobbyScreen } from './ui/home.ts'
+import { homeScreen, lobbyScreen, smallMax } from './ui/home.ts'
 import { auctionBoard, eventBar, modals, navBar, settingsModal, topBar } from './ui/overlays.ts'
 import { PANELS } from './ui/panels.ts'
 import { skillModal, smashModal } from './ui/staff.ts'
@@ -76,7 +79,7 @@ function showFx(p: FxPlay, done: () => void = () => {}) {
 }
 function showScene(fade = 0) {
   if (fx.on) return
-  stage.show(S.screen === 'game' && S.panel === 'bando' ? bando : quan, fade)
+  stage.show(S.screen === 'game' && (S.panel === 'bando' || (S.preview && ITEM[S.preview]?.group === 'matTien')) ? bando : quan, fade)
   insets()
 }
 /** Dựng sẵn cả thành phố lúc vào ván, để mở bản đồ là có ngay */
@@ -113,6 +116,7 @@ function insets() {
   quan.setInsets(i)
   bando.setInsets(i)
 }
+quan.onPay = () => S.view && S.live?.branch?.owner === S.view.you && coin()
 quan.onStaffClick = (id) => {
   const s = S.view?.me.staff.find((x) => x.id === id)
   if (!s || S.screen !== 'game') return
@@ -174,6 +178,7 @@ const camBar = () => ([['xoaytrai', 'Xoay trái'], ['xoayphai', 'Xoay phải'], 
 
 function openPanel(p: PanelId | null, auto = false) {
   const was = S.panel
+  if (S.preview && p !== 'cuahang') setPreview(null)
   S.panel = p
   S.autoOpened = auto
   S.confirm = ''
@@ -203,6 +208,78 @@ export function toast(text: string, tone: 'tin' | 'tot' | 'xau' = 'tin') {
   box.append(el)
   while (box.children.length > 4) box.firstChild!.remove()
   setTimeout(() => el.remove(), 6000)
+}
+
+// ---------- ngắm thử đồ làm đẹp ----------
+
+/** Quán đang chiếu, kèm món đang ngắm thử; chỉ đổi hình trên máy này */
+function shown(b: BranchView): BranchView {
+  const it = S.preview ? ITEM[S.preview] : undefined
+  if (!it || S.edit || b.owner !== S.view?.you) return b
+  if (it.group === 'latSan') return { ...b, floor: it.id }
+  if (it.group === 'kieuTuong') return { ...b, wall: it.id }
+  if (it.group === 'dongPhuc') return { ...b, uniform: it.id }
+  if (it.group === 'bienHieu') return { ...b, sign: it.id }
+  if (it.group === 'san' || it.group === 'tuong') {
+    const items = b.items.map((i) => ({ ...i }))
+    const extra: Placed = { id: -7, t: it.id, x: 0, y: 0, r: 0, on: false }
+    items.push(extra)
+    if (placeLoose({ items, room: b.room }, extra)) return { ...b, items }
+  }
+  return b
+}
+function setPreview(id: string | null) {
+  const was = S.preview
+  S.preview = id
+  const v = S.view
+  if (!v) return
+  const lot = v.branches.find((b) => b.id === S.branch)?.lot ?? null
+  const face = id && ITEM[id]?.group === 'matTien' ? id : null
+  bando.preview = face && lot !== null ? { lot, facade: face } : null
+  bando.apply(v)
+  if (face) bando.look(lot, 7)
+  if (face || (was && ITEM[was]?.group === 'matTien')) showScene(S.settings.still ? 0 : 160)
+  if (S.live?.branch) quan.apply(shown(S.live.branch))
+}
+
+// ---------- mục tiêu và phần mới mở ----------
+
+function goGoal() {
+  const g = S.view?.me.goalNow
+  if (!g) return
+  const v = S.view!
+  if (v.branches.some((b) => b.id === g.arg)) pickBranch(g.arg)
+  S.listMode = false
+  if (g.go === 'nhanvien') {
+    const role = /đầu bếp/i.test(g.text) ? 'chef' : /phục vụ/i.test(g.text) ? 'waiter' : /dọn bàn/i.test(g.text) ? 'cleaner' : /thu ngân/i.test(g.text) ? 'cashier' : null
+    S.staffTab = role ? 'cho' : 'doi'
+    S.roleFilter = role ?? 'all'
+    S.rarityFilter = S.starFilter = 'all'
+    return openPanel('nhansu')
+  }
+  if (g.go === 'thucdon') {
+    S.menuTab = /học|món mới/i.test(g.text) ? 'mon' : 'ban'
+    return openPanel('thucdon')
+  }
+  if (g.go === 'cuahang') {
+    S.store = /bếp/i.test(g.text) ? 'bep' : /ghế/i.test(g.text) ? 'ghe' : 'ban'
+    return openPanel('cuahang')
+  }
+  if (g.go === 'nhahang') {
+    S.store = 'sao'
+    return openPanel(v.me.locks.cuaHang ? 'quan' : 'cuahang')
+  }
+  openPanel(g.go)
+  if (g.go === 'bando') {
+    const mine = v.lots.filter((l) => l.owner === v.you)
+    const spot = v.lots.filter((l) => l.owner === null && mine.some((m) => Math.abs(m.x - l.x) + Math.abs(m.y - l.y) === 1)).sort((a, b) => a.value - b.value)[0]
+    if (spot) bando.onSelect(spot.id)
+  }
+}
+/** Phần nào vừa mở thì xếp vào hàng chờ giới thiệu */
+function noteUnlocks(old: ClientView | null, v: ClientView) {
+  if (!old) return
+  for (const f of FEATURES) if (old.me.locks[f] && !v.me.locks[f] && !S.unlocks.includes(f)) S.unlocks.push(f)
 }
 
 // ---------- sắp xếp quán ----------
@@ -253,7 +330,7 @@ async function hitCard(budget: number | undefined) {
   m.result = r.enhance
   const color = (n: number) => RARITY_STYLES[n]![0]
   const was = m.from!
-  showFx({ kind: 'dap', from: color(was.rarity), to: color(Math.min(RARITY_STYLES.length - 1, was.rarity + 1)), star: was.star, win: r.enhance.success }, endSmash)
+  showFx({ kind: 'dap', from: color(was.rarity), to: color(Math.min(RARITY_STYLES.length - 1, was.rarity + 1)), star: was.star, win: r.enhance.success, fx: S.view!.me.cardFx }, endSmash)
 }
 function endSmash() {
   const m = S.smash
@@ -280,7 +357,8 @@ function lookAt(branch: number | null) {
 // ---------- nhận dữ liệu ----------
 
 let seenNotice = 0
-let lastCash = 0
+let readyBefore = new Set<number>()
+let bellFor: number | null = null
 let auctionsBefore = new Map<number, { lot: number; price: number }>()
 
 socket.on('view', (v: ClientView) => {
@@ -294,6 +372,11 @@ socket.on('view', (v: ClientView) => {
     S.branch = v.branches[0]?.id ?? null
     S.lot = null
     seenNotice = v.notices[v.notices.length - 1]?.id ?? 0
+    S.unlocks = []
+    S.news = []
+    S.preview = null
+    bando.preview = null
+    for (const n of v.notices) if (n.player === null) S.news.push({ id: n.id, day: n.day, text: n.text, fresh: false })
     S.tut = S.settings.tutorialDone || v.day > 1 ? -1 : 0
     lookAt(S.branch)
     S.panel = null
@@ -309,6 +392,15 @@ socket.on('view', (v: ClientView) => {
   for (const n of v.notices) {
     if (n.id <= seenNotice) continue
     seenNotice = n.id
+    // tin của mình và tin chung cả phố thì hiện ngay, chuyện của người khác thì gom vào Tin trong phố
+    if (n.player === null) {
+      const other = !!n.about && !n.about.includes(v.you)
+      S.news.push({ id: n.id, day: n.day, text: n.text, fresh: other })
+      if (S.news.length > 80) S.news.shift()
+      if (other) continue
+    }
+    // phần mới mở đã có thẻ giới thiệu riêng
+    if (n.text.startsWith('Đã mở: ')) continue
     toast(n.text, n.tone)
     if (/lên cấp|Sao Bếp Vàng|công nhận/.test(n.text) && n.tone === 'tot') {
       play('lencap')
@@ -317,6 +409,7 @@ socket.on('view', (v: ClientView) => {
       else quan.confetti()
     } else if (n.tone === 'xau') play('loi')
   }
+  if (!first) noteUnlocks(old, v)
   if (old && !first) {
     if (old.phase === 'open' && v.phase === 'closed') {
       play('chuong')
@@ -340,7 +433,15 @@ socket.on('live', (l: Live) => {
   quan.setClock({ hour, open: l.phase === 'open', speed: l.status === 'playing' ? l.room.running : 0 })
   bando.setWalkers(l.walkers, l.status === 'playing' ? l.room.running : 0)
   stage.hour = hour
-  if (l.branch) quan.apply(l.branch, S.view.players[l.branch.owner]!.color)
+  const rain = l.event?.type === 'muaBao'
+  quan.rain = rain
+  bando.rain = rain
+  if (l.branch) quan.apply(shown(l.branch), S.view.players[l.branch.owner]!.color)
+  // món vừa nấu xong thì bếp bấm chuông
+  const ready = new Set(l.branch?.customers.filter((c) => c.food === 'ready').map((c) => c.id))
+  if (l.branch?.id === bellFor && S.panel !== 'bando' && [...ready].some((id) => !readyBefore.has(id))) play('chuongBep')
+  readyBefore = ready
+  bellFor = l.branch?.id ?? null
   for (const a of l.auctions) {
     const b = auctionsBefore.get(a.id)
     if (a.participants.includes(S.view.you) && (!b || b.price !== a.price)) play('bua')
@@ -349,9 +450,6 @@ socket.on('live', (l: Live) => {
       if (!auctionsBefore.size) S.maxBid = ''
     }
   }
-  // tiền vào thì có tiếng leng keng
-  if (l.cash > lastCash && l.phase === 'open' && S.panel !== 'bando' && l.branch?.owner === S.view.you) play('xu')
-  lastCash = l.cash
   const mine = l.auctions.some((a) => a.participants.includes(S.view!.you))
   for (const [id, a] of auctionsBefore)
     if (!l.auctions.some((x) => x.id === id)) {
@@ -368,7 +466,7 @@ socket.on('live', (l: Live) => {
     }
   auctionsBefore = new Map(l.auctions.map((a) => [a.id, { lot: a.lot, price: a.price }]))
   const cooks = l.branch?.staff.filter((s) => s.role === 'chef' && s.task).length ?? 0
-  setScene({ playing: l.room.running > 0 && l.phase === 'open' && S.panel !== 'bando', cooking: cooks, busy: Math.min(1, (l.branch?.customers.length ?? 0) / 10), auction: mine })
+  setScene({ playing: l.room.running > 0 && l.phase === 'open' && S.panel !== 'bando', cooking: cooks, busy: Math.min(1, (l.branch?.customers.length ?? 0) / 10), auction: mine, shift: shiftOf(hour), rain, map: S.panel === 'bando' })
   render()
 })
 
@@ -408,6 +506,10 @@ function goHome() {
   S.edit = null
   S.smash = null
   S.skillFor = null
+  S.preview = null
+  bando.preview = null
+  quan.rain = bando.rain = false
+  S.unlocks = []
   S.picked = []
   S.tut = -1
   quan.setEdit(null)
@@ -439,15 +541,29 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
   hourscustom: () => ((S.form.custom = true), (S.form.endless = false)),
   endless: () => (S.form.endless = true),
   botlevel: (d) => (S.form.bots[Number(d.i)]!.level = d.l as 'de'),
-  solo: async () => {
+  setup: (d) => {
     const f = S.form
-    saveSettings()
-    const r = await send('solo', { name: f.name || 'Ông Chủ Nhỏ', shop: f.shop, cuisine: f.cuisine, hours: f.endless ? 0 : f.hours, bots: f.bots.filter((b) => b.on).map((b) => ({ level: b.level, personality: null })) })
-    if (!r.ok) toast(r.msg, 'xau')
+    const lobby = S.screen === 'lobby' && S.lobby
+    if (d.k === 'mains') {
+      const n = Math.min(CONFIG.start.maxPlayers, Math.max(CONFIG.start.minPlayers, f.bots.filter((b) => b.on).length + 1 + Number(d.d)))
+      f.bots.forEach((b, i) => (b.on = i < n - 1))
+      f.small = Math.min(f.small, smallMax(n))
+      return
+    }
+    const max = smallMax(lobby ? lobby.seats.length : f.bots.filter((b) => b.on).length + 1)
+    const n = Math.min(max, Math.max(0, Math.min(max, lobby ? lobby.small : f.small) + Number(d.d)))
+    if (lobby) return send('lobby', { small: n })
+    f.small = n
+  },
+  moresetup: () => (S.form.more = !S.form.more),
+  quick: () => startSolo({ hours: CONFIG.time.defaultHours, small: CONFIG.start.defaultSmall, openAll: false, bots: Array.from({ length: CONFIG.start.defaultPlayers - 1 }, () => ({ level: 'vua', personality: null })) }),
+  solo: () => {
+    const f = S.form
+    return startSolo({ hours: f.endless ? 0 : f.hours, small: f.small, openAll: f.openAll, bots: f.bots.filter((b) => b.on).map((b) => ({ level: b.level, personality: null })) })
   },
   create: async () => {
     saveSettings()
-    const r = await send('create', { name: S.form.name || 'Chủ phòng', shop: S.form.shop, cuisine: S.form.cuisine, hours: S.form.hours })
+    const r = await send('create', { name: S.form.name || 'Chủ phòng', shop: S.form.shop, cuisine: S.form.cuisine, hours: S.form.hours, small: S.form.small, openAll: S.form.openAll })
     if (!r.ok) toast(r.msg, 'xau')
   },
   join: () => joinRoom(S.form.code),
@@ -484,6 +600,22 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
   },
 
   // trong ván
+  goal: () => goGoal(),
+  locked: (d) => toast(`${FEATURE_INFO[d.f as Feature].name}: ${lockText(S.view!, d.f as Feature)}.`),
+  unlockgo: (d) => {
+    S.unlocks.shift()
+    openPanel(d.k as PanelId)
+  },
+  unlockskip: () => S.unlocks.shift(),
+  profiletab: (d) => ((S.profileTab = d.k as typeof S.profileTab), toTop()),
+  preview: (d) => {
+    const it = ITEM[d.id!]
+    if (it?.group === 'hieuUng') {
+      const color = RARITY_STYLES[3]![0]
+      return showFx({ kind: 'dap', from: color, to: RARITY_STYLES[4]![0], star: 5, win: true, fx: it.id })
+    }
+    setPreview(S.preview === d.id ? null : d.id!)
+  },
   nav: (d) => {
     const p = d.k as PanelId
     if (p === 'quan' && S.focus !== S.branch) {
@@ -542,6 +674,7 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
   gostore: (d) => {
     S.store = d.k as typeof S.store
     S.confirm = ''
+    if (S.preview) setPreview(null)
     if (S.panel !== 'cuahang') openPanel('cuahang')
   },
   editwelcome: () => (S.welcoming = true),
@@ -564,7 +697,10 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
   },
 
   // sắp xếp quán
-  arrange: () => startEdit(),
+  arrange: () => {
+    if (S.preview) setPreview(null)
+    startEdit()
+  },
   editrotate: () => {
     const it = S.edit!.items.find((i) => i.id === S.edit!.sel)
     if (it) it.r = ((it.r + 1) % 4) as Rotation
@@ -656,7 +792,10 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
   },
   pickauction: (d) => ((S.auction = Number(d.id)), (S.maxBid = '')),
   auctionmin: () => (S.auctionMin = !S.auctionMin),
-  modal: (d) => (S.modal = (d.k || null) as typeof S.modal),
+  modal: (d) => {
+    S.modal = (d.k || null) as typeof S.modal
+    if (d.k === 'tin') for (const n of S.news) n.fresh = false
+  },
   endclose: () => (S.endClosed = true),
   tutorial: () => ((S.tut = 0), (S.modal = null)),
   tutnext: () => {
@@ -665,7 +804,14 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
   },
   tutskip: () => endTutorial(),
 }
+async function startSolo(o: { hours: number; small: number; openAll: boolean; bots: { level: string; personality: null }[] }) {
+  const f = S.form
+  saveSettings()
+  const r = await send('solo', { name: f.name || 'Ông Chủ Nhỏ', shop: f.shop, cuisine: f.cuisine, ...o })
+  if (!r.ok) toast(r.msg, 'xau')
+}
 function pickBranch(id: number) {
+  if (S.preview && id !== S.branch) setPreview(null)
   S.branch = id
   S.more = 12
   S.renaming = S.welcoming = false
@@ -775,7 +921,10 @@ ui.addEventListener('change', (e) => {
     S.settings[d.k as 'muted'] = el.checked
     saveSettings()
     applySettings()
-  } else if (d.do === 'bot') S.form.bots[Number(d.i)]!.on = el.checked
+  } else if (d.do === 'openall') {
+    if (S.screen === 'lobby') void send('lobby', { openAll: el.checked })
+    else S.form.openAll = el.checked
+  }
   else if (d.do === 'dishq') return
   else if (d.do === 'banklot' || d.do === 'bankmerge') {
     const k = d.do === 'banklot' ? 'lots' : 'merge'

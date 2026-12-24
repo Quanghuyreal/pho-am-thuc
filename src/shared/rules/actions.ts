@@ -442,7 +442,7 @@ function run(state: GameState, player: number, a: Action): ActionResult {
       const r = enhance(state, p, s, budget)
       if (r.success) gainXp(state, p, 'nhanVien', 1 + s.rarity)
       dropCache(state)
-      if (r.success && s.rarity >= 3) notify(state, null, `${p.name} có nhân viên ${s.name} lên bậc ${rankName(s)}!`, 'tot')
+      if (r.success && s.rarity >= 3) notify(state, null, `${p.name} có nhân viên ${s.name} lên bậc ${rankName(s)}!`, 'tot', [p.id])
       return { ok: true, enhance: r, msg: r.success ? `Thành công! ${s.name} lên bậc ${rankName(s)}.` : `Chưa thành công, đã dùng ${xu(r.spent)}. Lần sau tỉ lệ cao hơn.` }
     }
     case 'learnSkill': {
@@ -652,7 +652,7 @@ function run(state: GameState, player: number, a: Action): ActionResult {
       gainXp(state, p, 'saoQuan')
       giveGems(state, p, H.star.gems)
       dropCache(state)
-      notify(state, null, `${b.name} của ${p.name} đạt ${b.stars} Sao Bếp Vàng!`, 'tot')
+      notify(state, null, `${b.name} của ${p.name} đạt ${b.stars} Sao Bếp Vàng!`, 'tot', [p.id])
       return ok(`${b.name} đạt ${b.stars} Sao Bếp Vàng, nhận ${H.star.gems} kim cương!`)
     }
     case 'buyLot': {

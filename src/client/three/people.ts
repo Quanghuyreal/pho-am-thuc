@@ -1,6 +1,7 @@
 /** Người kiểu đồ chơi: đầu to, thân nhỏ, tay chân cử động. Mọi người cùng dùng chung vài khuôn, màu riêng từng người. */
 import * as THREE from 'three'
 import type { CustomerType, Role } from '../../shared/types.ts'
+import { ITEM } from '../../shared/data/shop.ts'
 import { Kit, PEOPLE, Pool, seeded } from './kit.ts'
 
 export type Face = 'vui' | 'thuong' | 'met' | 'gian'
@@ -24,9 +25,9 @@ const SHIRTS = ['#e8694f', '#f2a922', '#5aa469', '#4e8fcb', '#d98bb2', '#8c77c4'
 const PANTS = ['#4a5a78', '#5b4636', '#3f4650', '#7a6a58']
 
 const looks = new Map<string, Look>()
-export function lookOf(kind: CharKind, look: number): Look {
+export function lookOf(kind: CharKind, look: number, uniform = ''): Look {
   look %= 40
-  const key = `${kind}:${look}`
+  const key = `${kind}:${look}:${uniform}`
   let L = looks.get(key)
   if (L) return L
   const r = seeded(look * 97 + kind.length * 13 + 5)
@@ -59,6 +60,9 @@ export function lookOf(kind: CharKind, look: number): Look {
     if (look % 3 === 0) hat = 'baoHiem'
   }
   if (kind === 'hangRong') [shirt, pants, hat, outfit] = ['#8c6ba8', '#2e2a2a', 'non', 'ao']
+  // đồng phục mua bằng kim cương chỉ đổi màu áo và tạp dề của nhân viên
+  const suit = uniform ? ITEM[uniform]?.look.split(',') : undefined
+  if (suit) [shirt, more] = suit as [string, string]
   const colors = new Float32Array(15)
   ;[skin, hairC, shirt, pants, more].forEach((c, i) => new THREE.Color(c).toArray(colors, i * 3))
   L = { head: `h:${hair}:${hat}:${glasses ? 1 : 0}`, hair, hat, glasses, outfit, scale: child ? 0.74 : 1, colors }
@@ -144,8 +148,8 @@ export class Body {
   /** hiện dần khi vừa vào cảnh, thu nhỏ dần khi đi khuất */
   size = 1
   private a = new Float32Array(6)
-  constructor(kind: CharKind, look: number) {
-    this.look = lookOf(kind, look)
+  constructor(kind: CharKind, look: number, uniform = '') {
+    this.look = lookOf(kind, look, uniform)
     this.phase = (look * 1.7) % 9
   }
   turn(to: number, dt: number) {

@@ -21,6 +21,8 @@ export const ICON = {
   xoayphai: i(path('M24 13a10 10 0 1 0 1 8', 'none', INK, 3.4) + path('M29 7l-5 7l-7 -3', 'none', INK, 3.4)),
   cong: i(path('M16 6v20M6 16h20', 'none', INK, 4)),
   tru: i(path('M6 16h20', 'none', INK, 4)),
+  muctieu: i(circle(16, 16, 12, '#fff') + circle(16, 16, 7.500, '#D9432F') + circle(16, 16, 3, '#fff', null) + path('M16 16L27 5M23 4l4 1l1 4', 'none', INK, 2.200)),
+  tim: i(path('M16 27Q3 18 5 10Q8 4 16 10Q24 4 27 10Q29 18 16 27z', '#D9432F'), 20),
   khoa: i(path('M10 14v-4a6 6 0 0 1 12 0v4', 'none', INK, 3) + rect(6, 14, 20, 13, 3, '#F2A922'), 20),
   caidat: i(path('M13 3h6l1 4l4 2l4 -1l3 5l-3 3l0 2l3 3l-3 5l-4 -1l-4 2l-1 4h-6l-1 -4l-4 -2l-4 1l-3 -5l3 -3l0 -2l-3 -3l3 -5l4 1l4 -2z', '#C98B52', INK, 2) + circle(16, 17, 5, '#FFF6E5')),
   dong: i(path('M8 8L24 24M24 8L8 24', 'none', INK, 4)),
@@ -30,6 +32,9 @@ export const ICON = {
 }
 
 export const iconPaths: Record<string, string> = {
+  denlong: path('M16 3v4M16 25v5', 'none', INK, 1.8) + path('M8 16Q8 7 16 7Q24 7 24 16Q24 25 16 25Q8 25 8 16z', '#fff', INK, 1.8) + path('M13 7.500Q10 16 13 24.500M19 7.500Q22 16 19 24.500', 'none', INK, 1.300),
+  la: path('M5 27Q3 10 27 4Q30 24 12 26z', '#fff', INK, 1.8) + path('M5 28Q12 17 24 8M12 20l-1 -7M16 16l-0.500 -6M13 20l8 0M17 15.500l8 -0.500', 'none', INK, 1.3),
+  quay: path('M6 14v13h20V14z', '#fff', INK, 1.8) + path('M4 14L7 6h18l3 8z', '#fff', INK, 1.8) + path('M12 6l-1 8M20 6l1 8M11 20h10', 'none', INK, 1.5),
   nonla: path('M3 22Q16 27 29 22L17.5 6Q16 4 14.5 6z', '#fff', INK, 1.8) + path('M8 17Q16 20 24 17', 'none', INK, 1.4),
   sen: path('M16 26Q4 24 4 14Q10 14 12 18Q10 10 16 5Q22 10 20 18Q22 14 28 14Q28 24 16 26z', '#fff', INK, 1.8) + path('M16 26Q12 18 16 10Q20 18 16 26', 'none', INK, 1.3),
   trong: circle(16, 16, 11, '#fff', INK, 1.8) + circle(16, 16, 6, 'none', INK, 1.4) + path('M16 11l1.5 3.4l3.6 .4l-2.7 2.4l.8 3.6l-3.2 -1.9l-3.2 1.9l.8 -3.6l-2.7 -2.4l3.6 -.4z', INK, null),

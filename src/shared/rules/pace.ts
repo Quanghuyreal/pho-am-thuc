@@ -43,3 +43,8 @@ export function cityHour(s: Pick<GameState, 'phase' | 'phaseTime'>): number {
   if (s.phase === 'open') return T.openHour + ((T.closeHour - T.openHour) * s.phaseTime) / T.openSeconds
   return (T.closeHour + ((24 - T.closeHour + T.openHour) * s.phaseTime) / T.closedSeconds) % 24
 }
+
+/** Bốn ca trong ngày; lượng khách mỗi ca do đường cong giờ cao điểm của từng khu quyết định */
+export type Shift = 'sang' | 'trua' | 'chieu' | 'toi'
+export const SHIFT_NAMES: Record<Shift, string> = { sang: 'Ca sáng', trua: 'Ca trưa', chieu: 'Ca chiều', toi: 'Ca tối' }
+export const shiftOf = (hour: number): Shift => (hour >= 5 && hour < 10 ? 'sang' : hour >= 10 && hour < 14 ? 'trua' : hour >= 14 && hour < 18 ? 'chieu' : 'toi')

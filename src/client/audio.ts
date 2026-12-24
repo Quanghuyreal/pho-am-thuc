@@ -4,7 +4,15 @@ export interface AudioSettings {
   sfx: number
   muted: boolean
 }
-type Mood = 'binhThuong' | 'dauGia'
+type Mood = 'sang' | 'trua' | 'chieu' | 'toi' | 'dauGia'
+/** Mỗi ca một không khí: nhịp, giọng, độ vang và mức rộn ràng riêng */
+const MOODS: Record<Mood, { step: number; root: number; vol: number; long: number; wave: OscillatorType; bass: number; drum: number; tunes: number[] }> = {
+  sang: { step: 0.29, root: 329.63, vol: 0.15, long: 1, wave: 'triangle', bass: 8, drum: 0, tunes: [0, 4, 0, 1] },
+  trua: { step: 0.215, root: 293.66, vol: 0.17, long: 0.55, wave: 'triangle', bass: 4, drum: 2, tunes: [2, 5, 1, 5] },
+  chieu: { step: 0.27, root: 293.66, vol: 0.16, long: 0.9, wave: 'triangle', bass: 8, drum: 1, tunes: [0, 1, 2, 3] },
+  toi: { step: 0.34, root: 246.94, vol: 0.17, long: 1.5, wave: 'sine', bass: 8, drum: 0, tunes: [6, 3, 7, 3] },
+  dauGia: { step: 0.155, root: 293.66, vol: 0.2, long: 0.35, wave: 'triangle', bass: 8, drum: 3, tunes: [0, 1, 2, 3] },
+}
 
 let ctx: AudioContext | null = null
 let master: GainNode
@@ -13,8 +21,10 @@ let sfxBus: GainNode
 let noise: AudioBuffer
 let sizzle: GainNode
 let street: GainNode
+let rainBus: GainNode
 let settings: AudioSettings = { music: 0.5, sfx: 0.7, muted: false }
-let mood: Mood = 'binhThuong'
+let mood: Mood = 'chieu'
+let nextMood: Mood = 'chieu'
 let beat = 0
 let nextAt = 0
 let inGame = false
@@ -47,6 +57,7 @@ export function unlockAudio() {
   // tiếng xào nấu và tiếng phố chạy nền, chỉnh to nhỏ theo cảnh
   sizzle = loop('highpass', 4200, 0.7)
   street = loop('lowpass', 420, 0.6)
+  rainBus = loop('bandpass', 1500, 0.35)
   setAudio(settings)
   nextAt = ctx.currentTime + 0.1
   setInterval(schedule, 120)
@@ -66,12 +77,13 @@ function loop(type: BiquadFilterType, freq: number, q: number) {
   return g
 }
 
-export function setScene(o: { playing: boolean; cooking: number; busy: number; auction: boolean }) {
+export function setScene(o: { playing: boolean; cooking: number; busy: number; auction: boolean; shift: Exclude<Mood, 'dauGia'>; rain: boolean; map: boolean }) {
   inGame = true
-  mood = o.auction ? 'dauGia' : 'binhThuong'
+  nextMood = o.auction ? 'dauGia' : o.shift
   if (!ctx) return
   sizzle.gain.setTargetAtTime(o.playing ? Math.min(0.05, o.cooking * 0.014) : 0, ctx.currentTime, 0.3)
   street.gain.setTargetAtTime(o.playing ? 0.05 + o.busy * 0.05 : 0.02, ctx.currentTime, 0.6)
+  rainBus.gain.setTargetAtTime(o.rain ? (o.map ? 0.05 : 0.09) : 0, ctx.currentTime, 0.9)
 }
 
 function pluck(freq: number, at: number, dur: number, vol: number, bus: GainNode, type: OscillatorType = 'triangle') {
@@ -109,27 +121,35 @@ const PHRASES = [
   [2, -1, 3, 4, 5, -1, 4, -1, 6, -1, 5, 4, 3, -1, -1, -1],
   [5, -1, 7, 5, 4, -1, 3, 4, 2, -1, 3, -1, 1, -1, 0, -1],
   [0, -1, 2, 3, 4, -1, 3, -1, 2, 3, 1, -1, 0, -1, -1, -1],
+  [5, -1, -1, 6, 7, -1, 6, 5, 4, -1, -1, 5, 6, -1, -1, -1],
+  [4, 5, 7, 5, 4, 3, 4, -1, 3, 4, 5, 4, 3, 2, 3, -1],
+  [3, -1, -1, 2, -1, -1, 1, -1, 2, -1, -1, 3, -1, -1, -1, -1],
+  [1, -1, -1, 2, -1, -1, 4, -1, 3, -1, -1, 1, -1, -1, 0, -1],
 ]
 const BASS = [0, 2, 3, 0]
 
 function schedule() {
   if (!ctx || ctx.state !== 'running') return
-  const fast = mood === 'dauGia'
-  const step = fast ? 0.155 : 0.27
   if (nextAt < ctx.currentTime) nextAt = ctx.currentTime + 0.05
   while (nextAt < ctx.currentTime + 0.35) {
-    const bar = Math.floor(beat / 16)
     const i = beat % 16
-    const n = PHRASES[bar % 8 >= 6 ? 3 : bar % 3]![i]!
-    if (n >= 0) pluck(note(n), nextAt, fast ? 0.35 : 0.9, fast ? 0.2 : 0.16, musicBus)
-    if (!fast && n >= 0 && i % 8 === 0) pluck(note(n) * 1.5, nextAt + 0.02, 0.8, 0.05, musicBus, 'sine')
-    if (i % 8 === 0) pluck(note(BASS[bar % 4]!) / 2, nextAt, 1.4, 0.16, musicBus, 'sine')
-    if (fast) {
+    // đổi ca thì chờ hết câu nhạc rồi mới chuyển điệu; đấu giá thì vào nhịp ngay ô kế tiếp
+    if (nextMood !== mood && (i === 0 || (nextMood === 'dauGia' && i % 4 === 0))) mood = nextMood
+    const m = MOODS[mood]
+    const bar = Math.floor(beat / 16)
+    const n = PHRASES[m.tunes[bar % 4]!]![i]!
+    if (n >= 0) pluck(note(n, m.root), nextAt, m.long, m.vol, musicBus, m.wave)
+    if (mood !== 'dauGia' && n >= 0 && i % 8 === 0) pluck(note(n, m.root) * 1.5, nextAt + 0.02, m.long * 0.9, 0.05, musicBus, 'sine')
+    if (i % m.bass === 0) pluck(note(BASS[bar % 4]!, m.root) / 2, nextAt, 1.4, m.bass === 4 ? 0.1 : 0.16, musicBus, 'sine')
+    if (m.drum === 3) {
       if (i % 2 === 0) hit(nextAt, 180, 0.5, musicBus, 0.13)
       if (i % 4 === 2) hit(nextAt, 1800, 0.12, musicBus, 0.06)
-    } else if (i % 4 === 2) hit(nextAt, 2600, 0.03, musicBus, 0.05)
+    } else if (m.drum === 2) {
+      if (i % 4 === 0) hit(nextAt, 220, 0.12, musicBus, 0.09)
+      if (i % 2 === 1) hit(nextAt, 3200, 0.025, musicBus, 0.04)
+    } else if (m.drum === 1 && i % 4 === 2) hit(nextAt, 2600, 0.03, musicBus, 0.05)
     beat++
-    nextAt += step
+    nextAt += m.step
   }
   // thỉnh thoảng có tiếng còi xe ngoài phố
   if (inGame && Math.random() < 0.012) {
@@ -139,17 +159,33 @@ function schedule() {
   }
 }
 
-export type Sound = 'xu' | 'bam' | 'loi' | 'bua' | 'thang' | 'chuong' | 'lencap' | 'dap' | 'no' | 'nut'
+export type Sound = 'chuongBep' | 'bam' | 'loi' | 'bua' | 'thang' | 'chuong' | 'lencap' | 'dap' | 'no' | 'nut'
 let lastCoin = 0
+let run = 0
+/** Tiếng xu khi khách trả tiền: trả liên tiếp thì mỗi lần lên một nốt, ngớt khách thì về nốt đầu */
+export function coin() {
+  if (!ctx || ctx.state !== 'running') return
+  const t = ctx.currentTime
+  if (t - lastCoin < 0.09) return
+  run = t - lastCoin < 2.6 ? Math.min(SCALE.length - 1, run + 1) : 0
+  lastCoin = t
+  const f = note(run, 880)
+  pluck(f, t, 0.12, 0.07, sfxBus, 'sine')
+  pluck(f * 1.335, t + 0.06, 0.24, 0.07, sfxBus, 'sine')
+  if (run >= 5) pluck(f * 2, t + 0.12, 0.3, 0.03, sfxBus, 'sine')
+}
+let lastBell = 0
 export function play(s: Sound) {
   if (!ctx || ctx.state !== 'running') return
   const t = ctx.currentTime
   switch (s) {
-    case 'xu':
-      if (t - lastCoin < 0.12) return
-      lastCoin = t
-      pluck(1320, t, 0.12, 0.07, sfxBus, 'sine')
-      pluck(1760, t + 0.06, 0.22, 0.07, sfxBus, 'sine')
+    case 'chuongBep':
+      // chuông bấm trên quầy bếp: một tiếng đanh, ngân ngắn
+      if (t - lastBell < 0.8) return
+      lastBell = t
+      pluck(2093, t, 0.55, 0.06, sfxBus, 'sine')
+      pluck(4186, t, 0.2, 0.025, sfxBus, 'sine')
+      hit(t, 5200, 0.05, sfxBus, 0.03)
       break
     case 'bam':
       hit(t, 1100, 0.18, sfxBus, 0.05)

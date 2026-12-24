@@ -106,7 +106,7 @@ export function closeBuyout(state: GameState, p: Player, l: Lot, price: number) 
   giveLot(state, l, p.id, true)
   notify(state, null, `${p.name} mua lại lô ${where(l)} của ${q.name} với giá ${xu(price)}, giữ nguyên quán và nhân viên.`, 'tot', [p.id])
   if (!branchesOf(state, q.id).length) {
-    notify(state, null, `${q.name} đã bán hết quán và rời phố. ${SMALL[q.small!]?.shop ?? 'Quán'} sẽ được nhớ lắm.`)
+    notify(state, null, `${q.name} đã bán hết quán và rời phố. ${SMALL[q.small!]?.shop ?? 'Quán'} sẽ được nhớ lắm.`, 'tin', [])
     leaveCity(state, q)
   }
 }

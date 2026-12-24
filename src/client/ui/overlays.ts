@@ -5,6 +5,10 @@ import type { AuctionView, ClientView } from '../../shared/view.ts'
 import { dishCost } from '../../shared/rules/pace.ts'
 import { dishFits, dishLock } from '../../shared/rules/progress.ts'
 import { DISHES, isSnack } from '../../shared/data/dishes.ts'
+import { SHIFT_NAMES, shiftOf } from '../../shared/rules/pace.ts'
+import { titleOf, rankNeed } from '../../shared/rules/investor.ts'
+import { landShare } from '../../shared/rules/ownership.ts'
+import type { Feature } from '../../shared/types.ts'
 import { S, type PanelId } from '../state.ts'
 import { esc } from './html.ts'
 import { ICON } from './icons.ts'
@@ -21,12 +25,13 @@ export function topBar(v: ClientView): string {
   const phaseLeft = (L.phase === 'open' ? CONFIG.time.openSeconds : CONFIG.time.closedSeconds) - L.phaseTime
   const hour = L.phase === 'open' ? CONFIG.time.openHour + ((CONFIG.time.closeHour - CONFIG.time.openHour) * L.phaseTime) / CONFIG.time.openSeconds : 22
   return `<div class="stat" title="Tiền mặt">${ICON.xu}<b class="num ${L.cash < 0 ? 'minus' : ''}" id="cash">${num(L.cash)}</b><span class="lb">xu</span></div>
-    <div class="stat" title="Đá quý, dùng để trang trí">${ICON.da}<b class="num">${num(L.gems)}</b></div>
+    <div class="stat" title="Kim cương, chỉ dùng để làm đẹp">${ICON.da}<b class="num">${num(L.gems)}</b></div>
     <div class="stat" title="Danh tiếng">${ICON.sao}<b class="num">${dec(L.reputation)}</b></div>
-    <div class="stat">${ICON.ngay}<span><b class="num">Ngày ${L.day}${v.totalDays ? `/${v.totalDays}` : ''}</b></span><span class="lb">${L.phase === 'open' ? `mở cửa, ${Math.floor(hour)} giờ` : 'đóng cửa'}, còn ${mmss(phaseLeft)}</span><span class="sm">${L.phase === 'open' ? 'mở' : 'đóng'} ${mmss(phaseLeft)}</span></div>
+    <div class="stat">${ICON.ngay}<span><b class="num">Ngày ${L.day}${v.totalDays ? `/${v.totalDays}` : ''}</b></span><span class="lb">${L.phase === 'open' ? `${SHIFT_NAMES[shiftOf(hour)].toLowerCase()}, ${Math.floor(hour)} giờ` : 'đóng cửa'}, còn ${mmss(phaseLeft)}</span><span class="sm">${L.phase === 'open' ? 'mở' : 'đóng'} ${mmss(phaseLeft)}</span></div>
     <div class="stat" title="Thời gian còn lại của ván ở tốc độ x1">${ICON.gio}<b class="num">${left === null ? 'Vô tận' : mmss(left)}</b>${left === null ? '' : '<span class="lb">còn lại</span>'}</div>
     ${v.finalStage && v.totalDays ? '<span class="final">Giai đoạn cuối</span>' : ''}
     <span class="grow"></span>
+    <button class="rankbtn ${S.panel === 'hoso' ? 'on' : ''}" data-do="nav" data-k="hoso" title="Hồ sơ, khách quen, thành tựu"><span class="rk">${v.me.rank}</span><span class="lb"><b>${titleOf(v.me.rank)}</b><i class="xpb"><i style="width:${v.me.rank >= CONFIG.investor.maxRank ? 100 : Math.round((v.me.xp / rankNeed(v.me.rank)) * 100)}%"></i></i></span></button>
     <div class="speeds" role="group" aria-label="Tốc độ">
       <button class="${r.paused ? 'on' : ''}" data-do="speed" data-v="0" aria-label="${r.paused ? 'Chơi tiếp' : 'Tạm dừng'}">${r.paused ? ICON.chay : ICON.dung}</button>
       ${CONFIG.time.speeds.map((x) => `<button class="${!r.paused && r.speed === x ? 'on' : ''}" data-do="speed" data-v="${x}">x${x}</button>`).join('')}
@@ -43,12 +48,20 @@ export function navBar(v: ClientView): string {
   const dish = room.filter((b) => DISHES.some((d) => dishFits(b, d.id) && !v.me.owned.includes(d.id) && !dishLock(b, d) && dishCost(v, d.id) <= money)).length
   const star = v.branches.filter((b) => !isSnack(b.kind) && (b.recognized ? !b.starMissing.length && b.stars < CONFIG.shop.star.max : !b.recognizeMissing.length && !b.criticDay && b.criticWait <= v.day && b.level >= CONFIG.shop.recognize.level)).length
   const dots: Partial<Record<PanelId, number>> = { nhansu: sad, thucdon: dish, cuahang: star, nganhang: (v.me.overdue ? 1 : 0) + v.me.loans.filter((l) => l.warned).length }
-  return b.map(([k, t, i]) => `<button class="${S.panel === k ? 'on' : ''} ${TUTORIAL[S.tut]?.nav === k && S.panel !== k ? 'pulse' : ''}" data-do="nav" data-k="${k}">${i}${t}${dots[k] ? `<span class="dot">${dots[k]}</span>` : ''}</button>`).join('')
+  const need: Partial<Record<PanelId, Feature>> = { bando: 'banDo', cuahang: 'cuaHang', nganhang: 'moRong' }
+  const lock = (k: PanelId) => need[k] && v.me.locks[need[k]!]
+  return b.map(([k, t, i]) => lock(k) ? `<button class="lockd" data-do="locked" data-f="${need[k]}" aria-label="${t}, mở ở cấp ${lock(k)}">${i}<span>${ICON.khoa} Cấp ${lock(k)}</span></button>` : `<button class="${S.panel === k ? 'on' : ''} ${TUTORIAL[S.tut]?.nav === k && S.panel !== k ? 'pulse' : ''}" data-do="nav" data-k="${k}">${i}${t}${dots[k] ? `<span class="dot">${dots[k]}</span>` : ''}</button>`).join('')
 }
 
+/** Thẻ mục tiêu: luôn có một việc nên làm tiếp, bấm vào là mở đúng chỗ */
+function goalCard(v: ClientView) {
+  const g = v.me.goalNow
+  if (!g) return ''
+  return `<button class="chip goal" data-do="goal"><span class="ic">${ICON.muctieu}</span><span class="grow"><span class="b">${esc(g.text)}</span>${g.why ? `<span class="desc small soft">${g.why}</span>` : ''}<span class="row"><span class="bar grow"><i style="width:${Math.round((g.now / Math.max(1, g.need)) * 100)}%"></i></span><span class="small num">${g.need > 1 ? `${num(g.now)}/${num(g.need)}` : ''}</span></span></span><span class="rw">${ICON.xu}<b class="num">+${num(g.reward)}</b></span></button>`
+}
 export function eventBar(v: ClientView): string {
   const L = S.live!
-  let s = ''
+  let s = goalCard(v)
   const E = CONFIG.events.defs
   if (L.room.paused) s += '<div class="chip now b">Đang tạm dừng. <span class="desc">Bấm nút ▶ ở thanh trên để chơi tiếp.</span></div>'
   if (v.event) s += `<div class="chip now"><b>${E[v.event.type].name}</b> đến hết ngày ${v.event.endDay}. <span class="desc">${E[v.event.type].desc}</span></div>`
@@ -59,10 +72,19 @@ export function eventBar(v: ClientView): string {
     const me = r.players.includes(v.you)
     s += `<div class="chip">${r.players.map((p) => badge(v, p, 20)).join(' ')} muốn mua lô ${lotName(l)}, còn ${Math.ceil(r.endsIn)} giây.${near && !me ? `<br><button class="gold" style="margin-top:6px" data-do="act" data-a='{"type":"buyLot","lot":${l.id}}'>Tôi cũng muốn, ${xu(l.price)}</button>` : ''}</div>`
   }
-  for (const t of L.takeovers) if (t.defender !== v.you) s += `<div class="chip">${badge(v, t.attacker, 20)} ${esc(v.players[t.attacker]!.name)} muốn thâu tóm lô ${lotName(v.lots[t.lot]!)} của ${esc(v.players[t.defender]!.name)}, còn ${Math.ceil(t.endsIn)} giây.</div>`
+  for (const b of L.buyouts) {
+    const l = v.lots[b.lot]!
+    const high = Math.max(...b.offers.map((o) => o.price))
+    const mine = b.offers.some((o) => o.player === v.you)
+    const price = Math.max(b.ask, Math.ceil((high * 1.05) / 10) * 10)
+    const join = !mine && touches(v, l) && !v.me.locks.khuDacBiet && !v.me.buyoutWait
+    if (mine || join) s += `<div class="chip ${mine ? '' : 'now'}">${b.offers.map((o) => badge(v, o.player, 20)).join(' ')} hỏi mua quán của ${esc(v.players[b.seller]!.name)}, ${xu(high)}, còn ${Math.ceil(b.endsIn)} giây.${join ? `<br><button class="gold" style="margin-top:6px" ${free(v) >= price ? '' : 'disabled'} ${act({ type: 'buyout', lot: b.lot, price })}>Tôi trả ${xu(price)}</button>` : ''}</div>`
+  }
+  for (const t of L.takeovers) if (t.attacker === v.you) s += `<div class="chip">${badge(v, t.attacker, 20)} ${esc(v.players[t.attacker]!.name)} muốn thâu tóm lô ${lotName(v.lots[t.lot]!)} của ${esc(v.players[t.defender]!.name)}, còn ${Math.ceil(t.endsIn)} giây.</div>`
   const mine = L.auctions.filter((a) => a.participants.includes(v.you))
   if (mine.length && S.auctionMin) s += `<button class="gold" data-do="auctionmin">Mở sàn đấu giá, ${mine.length} lô, còn ${Math.ceil(Math.min(...mine.map((a) => a.endsIn)))} giây</button>`
-  for (const a of L.auctions) if (!a.participants.includes(v.you)) s += `<div class="chip">Đang đấu giá lô ${lotName(v.lots[a.lot]!)}: ${xu(a.price)}, còn ${Math.ceil(a.endsIn)} giây.</div>`
+  const fresh = S.news.filter((n) => n.fresh).length
+  if (fresh) s += `<button class="chip news" data-do="modal" data-k="tin">Tin trong phố: ${fresh} tin mới</button>`
   const vote = L.room.vote
   if (vote) {
     const what = vote.kind === 'pause' ? 'tạm dừng' : vote.kind === 'resume' ? 'chơi tiếp' : `chạy tốc độ x${vote.value}`
@@ -100,7 +122,7 @@ export function auctionBoard(v: ClientView): string {
 }
 const from = (v: ClientView, a: AuctionView) => {
   const l = v.lots[a.lot]!
-  return a.source === 'bankrupt' ? `Đất của người phá sản${l.building ? `, có ${l.shop ? kindLow(l.shop.kind) : CONFIG.buildings[l.building].name.toLowerCase()}` : ''}. ` : a.source === 'special' ? 'Phiên định kỳ của thành phố. ' : a.source === 'bank' ? `Ngân hàng bán để thu nợ của ${l.owner === null ? 'chủ cũ' : esc(v.players[l.owner]!.name)}${l.building ? `, có ${l.shop ? kindLow(l.shop.kind) : CONFIG.buildings[l.building].name.toLowerCase()}` : ''}. ` : ''
+  return a.source === 'bankrupt' ? `Đất của người phá sản${l.building ? `, có ${l.shop ? kindLow(l.shop.kind) : CONFIG.buildings[l.building].name.toLowerCase()}` : ''}. ` : a.source === 'buyout' ? `Tranh mua quán của ${l.owner === null ? 'chủ cũ' : esc(v.players[l.owner]!.name)}${l.shop ? `, ${kindLow(l.shop.kind)} cấp ${l.shop.level}` : ''}, giữ nguyên đồ đạc và nhân viên. ` : a.source === 'special' ? 'Phiên định kỳ của thành phố. ' : a.source === 'bank' ? `Ngân hàng bán để thu nợ của ${l.owner === null ? 'chủ cũ' : esc(v.players[l.owner]!.name)}${l.building ? `, có ${l.shop ? kindLow(l.shop.kind) : CONFIG.buildings[l.building].name.toLowerCase()}` : ''}. ` : ''
 }
 function board(v: ClientView, a: AuctionView, all: AuctionView[], hit: boolean) {
   const l = v.lots[a.lot]!
@@ -123,6 +145,7 @@ function board(v: ClientView, a: AuctionView, all: AuctionView[], hit: boolean) 
 
 export function modals(v: ClientView): string {
   const L = S.live!
+  if (S.modal === 'tin') return newsModal()
   if (S.modal === 'caidat' || S.modal === 'huongdan' || S.modal === 'thoat') return settingsModal(!L.room.solo)
   if (L.status === 'timeUp') {
     const yes = L.room.extend.includes(v.you)
@@ -134,7 +157,7 @@ export function modals(v: ClientView): string {
   }
   if (L.status === 'ended' && !S.endClosed) {
     const win = v.winner === v.you
-    const why = { time: 'Hết thời gian, người nhiều tài sản nhất thắng.', land: 'Đã chiếm một nửa thành phố!', lastStanding: 'Các đối thủ đều đã phá sản.', bankrupt: 'Bạn đã phá sản.' }[v.endReason ?? 'time']
+    const why = { time: 'Hết thời gian, người nhiều tài sản nhất thắng.', land: `Đã chiếm ${v.lotsToWin} lô đất của thành phố!`, lastStanding: 'Các đối thủ đều đã phá sản.', bankrupt: 'Bạn đã phá sản.' }[v.endReason ?? 'time']
     return `<div class="veil"><div class="modal wide"><h2>${win ? 'Chúc mừng, bạn thắng rồi!' : v.winner === null ? 'Ván chơi kết thúc' : `${esc(v.players[v.winner]!.name)} chiến thắng`}</h2><div>${why}</div>${rankTable(v)}
       ${v.milestones.length > 1 || (v.milestones[0] && v.milestones[0].day !== v.day) ? `<h3>Kết quả tại các mốc</h3>${v.milestones.map((m) => `<div>Ngày ${m.day} (${daysToHours(m.day)} giờ): ${badge(v, m.ranking[0]!.player, 20)} <b>${esc(v.players[m.ranking[0]!.player]!.name)}</b> dẫn đầu với ${xu(m.ranking[0]!.assets)}</div>`).join('')}` : ''}
       <div class="row"><button class="good grow" data-do="exit">Về màn hình chính</button><button data-do="endclose">Xem lại thành phố</button></div></div></div>`
@@ -142,6 +165,10 @@ export function modals(v: ClientView): string {
   return ''
 }
 
+function newsModal() {
+  const days = [...new Set(S.news.map((n) => n.day))].sort((a, b) => b - a)
+  return `<div class="veil"><div class="modal"><div class="row sp"><h2>Tin trong phố</h2><button class="ghost" data-do="modal" data-k="" aria-label="Đóng">✕</button></div>${days.length ? days.map((d) => `<div class="b">Ngày ${d}</div>${S.news.filter((n) => n.day === d).reverse().map((n) => `<div class="line small">${esc(n.text)}</div>`).join('')}`).join('') : '<div class="soft">Chưa có tin nào.</div>'}</div></div>`
+}
 export function settingsModal(online: boolean) {
   if (S.modal === 'huongdan') return guideModal()
   const s = S.settings
@@ -164,13 +191,18 @@ function guideModal() {
     ${li('Món ăn.', 'Mỗi nhà hàng theo một hướng ẩm thực với 100 món, học dần bằng xu. Món đã học dùng chung cho mọi quán cùng hướng. Món trung lưu mở từ cấp 8, món sang trọng mở khi quán được công nhận.')}
     ${li('Cấp quán và Sao Bếp Vàng.', 'Phục vụ khách thì quán lên cấp, tối đa cấp 20. Đủ cấp 15 và danh tiếng 4,0 thì mời nhà phê bình đến công nhận. Sau đó lên cấp 20, mở rộng hết phòng và có đủ xu thì lên Sao Bếp Vàng, tối đa 10 sao.')}
     ${li('Nhân viên và đập thẻ.', 'Bậc từ C, B, A, S, SS, SSS đến SSS+. Mỗi bậc có 5 sao, lên sao bằng xu. Đủ 5 sao thì đập thẻ để lên bậc: thất bại chỉ mất xu và lần sau tỉ lệ cao hơn. Nâng cấp xong thì lương hợp lý cũng tăng.')}
-    ${li('Cửa hàng và sắp xếp.', 'Mua bàn, ghế, bếp để đón được nhiều khách hơn; mua đồ trang trí cho đẹp. Bấm Sắp xếp để tự kéo đồ đến chỗ mình thích. Đá quý chỉ kiếm được trong ván và chỉ để trang trí.')}
+    ${li('Cửa hàng và sắp xếp.', 'Mua bàn, ghế, bếp để đón được nhiều khách hơn; mua đồ trang trí cho đẹp. Bấm Sắp xếp để tự kéo đồ đến chỗ mình thích.')}
+    ${li('Mở dần theo cấp.', 'Cửa hàng, bản đồ, nâng sao, mở thêm quán, khu đặc biệt và thâu tóm mở lần lượt khi nhà hàng đầu tiên lên cấp. Máy cũng theo đúng mốc đó. Muốn có đủ ngay thì chọn Mở hết từ đầu lúc tạo ván.')}
+    ${li('Mục tiêu.', 'Thẻ ở góc trên bên trái luôn chỉ một việc đáng làm nhất lúc này. Bấm vào để mở đúng chỗ, làm xong có thưởng xu.')}
+    ${li('Cấp nhà đầu tư và kim cương.', 'Phục vụ khách, mở quán, học món, nâng nhân viên đều cho điểm. Lên cấp thì nhận kim cương. Kim cương chỉ mua đồ làm đẹp, không đổi được ra xu và không làm quán mạnh hơn.')}
+    ${li('Khách quen.', 'Có 24 vị khách có tên và món ruột riêng. Phục vụ tốt nhiều lần thì họ ghé thường hơn, rủ bạn, kể chuyện và tặng quà kỷ niệm. Xem sổ khách quen ở nút cấp trên thanh trên cùng.')}
     ${li('Đọc điểm nghẽn.', 'Báo cáo cho biết khách bỏ về vì bếp, bàn, dọn bàn hay phục vụ. Sửa đúng chỗ đó trước.')}
-    ${li('Đất đai.', `Ngoại ô và khu phố: mua lô kề với đất mình, nhiều người cùng muốn thì đấu giá. Trung tâm, khu hành chính, khu nhà giàu: chỉ bán qua phiên đấu giá ${CONFIG.auction.everyDays} ngày một lần, ai cũng dự được, nhưng phải đủ điều kiện mới xây được. Muốn lô của đối thủ thì đề nghị thâu tóm với giá gấp đôi.`)}
+    ${li('Đất đai.', `Ngoại ô và khu phố: mua lô kề với đất mình, nhiều người cùng muốn thì đấu giá. Trung tâm, khu hành chính, khu nhà giàu: chỉ bán qua phiên đấu giá ${CONFIG.auction.everyDays} ngày một lần, ai cũng dự được, nhưng phải đủ điều kiện mới xây được. Muốn lô của đối thủ thì đề nghị thâu tóm với giá gấp đôi; mỗi chủ đất chỉ nhận một đề nghị mỗi ${CONFIG.takeover.targetDays} ngày.`)}
+    ${li('Nhà đầu tư nhỏ.', `Họ có tối đa ${CONFIG.small.maxShops} quán và không tranh ngôi đầu. Quán của họ kề đất bạn thì hỏi mua lại được, mỗi ${CONFIG.small.cooldownDays} ngày một quán, giữ nguyên cấp, đồ đạc và nhân viên. Quán đang khó khăn thì đòi giá mềm hơn.`)}
     ${li('Mỗi khu một kiểu khách.', 'Khu sinh viên đông mà ít tiền, khu nhà giàu vắng mà tiêu nhiều. Mở Bản đồ, bấm các lớp Mật độ, Thu nhập, Giá đất để so từng lô. Tin quy hoạch báo trước chỗ sắp đông lên hoặc vắng đi, nhưng dự án có thể bị hủy.')}
     ${li('Khách đi nhiều quán.', `Khách ăn xong còn đói và còn tiền thì đi tiếp, nhiều nhất ${CONFIG.trip.maxStops} quán. Mở quán món phụ gần quán chính để giữ khách trong chuỗi của mình.`)}
     ${li('Ngân hàng.', `Thế chấp đất để vay, vay nhiều thì lãi thấp. Lãi trừ mỗi ${CONFIG.bank.monthDays} ngày. Thiếu tiền lãi quá ${CONFIG.bank.graceDays} ngày thì ngân hàng bán đấu giá đất của bạn.`)}
     ${li('Xem quán và bản đồ.', 'Cuộn hoặc chụm hai ngón để phóng to. Kéo để xoay; đã phóng to thì kéo để dời khung nhìn, còn xoay bằng chuột phải hoặc hai nút xoay ở góc màn hình.')}
-    ${li('Thắng thua.', `Hết giờ, ai có tổng tài sản cao nhất thì thắng. Chiếm ${pct(CONFIG.win.landShare[4]!)} số lô là thắng ngay. Số dư âm ${CONFIG.bankruptcy.days} ngày liên tiếp là phá sản.`)}
+    ${li('Thắng thua.', `Hết giờ, ai có tổng tài sản cao nhất thì thắng. Chiếm ${S.view ? `${S.view.lotsToWin} lô` : `${pct(landShare(4))} số lô (ít hơn khi có 5, 6 đối thủ)`} là thắng ngay. Số dư âm ${CONFIG.bankruptcy.days} ngày liên tiếp là phá sản.`)}
     <button class="good" data-do="modal" data-k="">Đã hiểu</button></div></div>`
 }

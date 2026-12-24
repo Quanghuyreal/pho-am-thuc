@@ -5,7 +5,7 @@ import { RARITY_STYLES } from '../theme.ts'
 import { canvasTexture } from './kit.ts'
 
 const TITLE = "'Baloo 2', sans-serif"
-export type Bubble = 'vui' | 'yeu' | 'cho' | 'gian' | 'tien' | 'doi'
+export type Bubble = 'vui' | 'yeu' | 'cho' | 'gian' | 'tien' | 'doi' | 'quen'
 const heart = (c: CanvasRenderingContext2D, x: number, y: number, s: number) => {
   c.beginPath()
   c.moveTo(x, y + s)
@@ -51,7 +51,13 @@ export const bubbleMat = (kind: Bubble) =>
       c.lineTo(78, 92)
       c.stroke()
       c.fill()
-      if (kind === 'yeu') {
+      if (kind === 'quen') {
+        // khách quen: trái tim có ngôi sao
+        c.fillStyle = '#c02672'
+        heart(c, 64, 52, 29)
+        c.fillStyle = '#ffd96b'
+        star(c, 64, 50, 14)
+      } else if (kind === 'yeu') {
         c.fillStyle = '#d9432f'
         heart(c, 64, 52, 27)
       } else if (kind === 'tien') {

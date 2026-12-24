@@ -26,12 +26,15 @@ export const COLORS = {
   bronze: '#B87333',
 } as const
 
-/** Bốn màu người chơi, mỗi người kèm một biểu tượng để người mù màu phân biệt */
+/** Sáu màu đối thủ chính, mỗi người kèm một biểu tượng để người mù màu phân biệt; màu thứ bảy dùng chung cho nhà đầu tư nhỏ */
 export const PLAYER_STYLES = [
   { name: 'Xanh dương', color: '#2F6FD0', soft: '#CFE0FA', icon: 'nonla', iconName: 'Nón lá' },
   { name: 'Tím', color: '#8445B8', soft: '#E6D5F3', icon: 'sen', iconName: 'Hoa sen' },
   { name: 'Cam', color: '#BD5200', soft: '#FFDDBE', icon: 'trong', iconName: 'Trống đồng' },
   { name: 'Xanh ngọc', color: '#0B7F7C', soft: '#C4ECE8', icon: 'ca', iconName: 'Cá chép' },
+  { name: 'Hồng sẫm', color: '#C02672', soft: '#F9D3E4', icon: 'denlong', iconName: 'Đèn lồng' },
+  { name: 'Xanh ô liu', color: '#5D7210', soft: '#E3EBBE', icon: 'la', iconName: 'Lá chuối' },
+  { name: 'Xám nâu', color: '#6F665E', soft: '#E6DFD6', icon: 'quay', iconName: 'Quầy nhỏ' },
 ] as const
 
 /** Độ hiếm nhân viên C, B, A, S, SS, SSS, SSS+: luôn đi kèm chữ, không chỉ dựa vào màu. [nền nhãn, chữ] */

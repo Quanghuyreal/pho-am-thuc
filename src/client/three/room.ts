@@ -7,10 +7,11 @@ import type { Customer, Placed, Zone } from '../../shared/types.ts'
 import type { BranchView, PublicStaff } from '../../shared/view.ts'
 import { PLAYER_STYLES, RARITY_STYLES, ZONE_COLORS } from '../theme.ts'
 import { dirtyKit, dishKit } from './food.ts'
+import { facadeStyle, gate, Rain, signStyle, signTexture, signTrim, umbrella, umbrellaColor, wetGround } from './decor.ts'
 import { at, CLEAR, FLAT, free, GLOW, Kit, MAT, Pool } from './kit.ts'
 import { sceneLayout, type P2, type RoomLayout, type Seat } from './layout.ts'
 import { Marks, bubbleMat, dropMarks, tagKey, tagMat, textMat, type Bubble } from './marks.ts'
-import { Body, type CharKind, type Face, type Pose } from './people.ts'
+import { Body, lookOf, type CharKind, type Face, type Pose } from './people.ts'
 import * as P from './props.ts'
 import { pick, project, Rig, type Point, type QUALITY, type View } from './stage.ts'
 
@@ -56,6 +57,11 @@ export class RoomScene implements View {
   lamps: [number, number, number, number][] = []
   reduceMotion = false
   showTags = true
+  /** mưa bão: giọt mưa, đường ướt, khách cầm ô */
+  rain = false
+  private drops = new Rain(420)
+  private wet: THREE.Object3D | null = null
+  onPay: () => void = () => {}
   onStaffClick: (id: number) => void = () => {}
   onEditSelect: (id: number | null) => void = () => {}
   onEditMove: (id: number, x: number, y: number) => void = () => {}
@@ -91,7 +97,7 @@ export class RoomScene implements View {
   private smoke: { x: number; y: number; z: number; t: number; s: number }[] = []
 
   constructor() {
-    this.root.add(this.shell, this.things.root, this.folk.root, this.flat.root, this.marks.root)
+    this.root.add(this.shell, this.things.root, this.folk.root, this.flat.root, this.marks.root, this.drops.root)
     this.rig.max = 4.5
   }
 
@@ -129,7 +135,7 @@ export class RoomScene implements View {
     const size = roomSize(v)
     const wallItems = items.filter((i) => i.on && groupOf(i.t) === 'tuong')
     const windows = [0, 1].map((w) => wallItems.filter((i) => i.y === w).map((i) => i.x).sort((a, b) => a - b).join('.')).join('/')
-    const key = [v.id, size, v.zone, v.floor, v.wall, v.name, v.kind, v.stars, v.recognized, v.welcome, ownerColor, this.edit ? 'e' : windows].join('|')
+    const key = [v.id, size, v.zone, v.floor, v.wall, v.name, v.kind, v.stars, v.recognized, v.welcome, v.sign, v.facade, ownerColor, this.edit ? 'e' : windows].join('|')
     if (key !== this.staticKey) {
       this.staticKey = key
       this.itemKey = ''
@@ -245,8 +251,19 @@ export class RoomScene implements View {
       if (face === 0 || face === 2) {
         const len = Math.min(n * 0.62, 6.4)
         const tall = len * (224 / 1024)
+        const st = signStyle(v.sign)
         w.add(new Kit().box(len + 0.14, tall + 0.14, 0.1, v.recognized ? '#e0a92e' : P.C.woodD, 0, H + 0.1, -0.02).mesh())
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(len, tall), new THREE.MeshLambertMaterial({ map: P.signTexture(v.name, a, v.recognized ? '#f7c65b' : b, PLAYER_STYLES[this.color]?.color ?? '#2F6FD0') }))
+        if (st) {
+          const [tb, tg] = [new Kit(), new Kit()]
+          signTrim(tb, tg, st, len, tall)
+          for (const [k2, mat] of [[tb, undefined], [tg, GLOW]] as const)
+            if (k2.parts.length) {
+              const t = k2.mesh(mat, false)
+              t.position.y = H + 0.1
+              w.add(t)
+            }
+        }
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(len, tall), new THREE.MeshLambertMaterial({ map: signTexture(v.name, a, v.recognized ? '#f7c65b' : b, PLAYER_STYLES[this.color]?.color ?? '#2F6FD0', st) }))
         m.material.emissive.set('#ffffff')
         m.material.emissiveMap = m.material.map
         m.material.emissiveIntensity = 0.22
@@ -285,6 +302,18 @@ export class RoomScene implements View {
     board.scale.setScalar(1.15)
     g.add(board)
     this.board = board
+    const face = facadeStyle(v.facade)
+    if (face) {
+      const m = gate(face).mesh()
+      m.position.set(h - 0.45, -0.23, h + 0.62)
+      g.add(m)
+    }
+    const [rw, y] = [n + W * 2 - 0.3, -0.222]
+    this.wet = wetGround(
+      [{ x: 0, z: h + W / 2 + 0.14, w: rw, d: W - 0.45, y }, { x: 0, z: -h - W / 2 - 0.14, w: rw, d: W - 0.45, y }, { x: h + W / 2 + 0.14, z: 0, w: W - 0.45, d: n + 0.7, y }, { x: -h - W / 2 - 0.14, z: 0, w: W - 0.45, d: n + 0.7, y }, { x: 0, z: h + W + road / 2 - 0.05, w: n + W * 2 - 0.1, d: road - 0.1, y: -0.325 }],
+      Array.from({ length: 5 }, (_, i) => ({ x: -h + (i + 0.4) * (n / 5), z: h + W + 0.7 + ((i * 7) % 5) * 0.55, r: 0.32 + (i % 3) * 0.14, y: -0.318 })).concat([{ x: -h * 0.4, z: h + 1.3, r: 0.3, y: y + 0.006 }, { x: h * 0.35, z: h + 1.75, r: 0.24, y: y + 0.006 }]),
+    )
+    g.add(this.wet)
     this.buildStreet(v.zone, a)
   }
 
@@ -390,8 +419,8 @@ export class RoomScene implements View {
     this.leavers = []
     this.staff.clear()
   }
-  private actor(kind: CharKind, look: number, x: number, y: number): Actor {
-    return { b: new Body(kind, look), x, y, path: [] }
+  private actor(kind: CharKind, look: number, x: number, y: number, uniform = ''): Actor {
+    return { b: new Body(kind, look, uniform), x, y, path: [] }
   }
   private syncCustomers(v: BranchView) {
     const L = this.L!
@@ -431,7 +460,7 @@ export class RoomScene implements View {
       const low = c.patience / c.maxPatience
       const face: Face = c.state === 'eat' ? 'vui' : low < 0.22 ? 'gian' : low < 0.5 ? 'met' : 'thuong'
       for (const a of g.members) a.b.mood = face
-      g.bubble = c.state === 'eat' ? '' : c.state === 'pay' ? 'tien' : low < 0.22 ? 'gian' : low < 0.45 ? 'cho' : ''
+      g.bubble = c.state === 'eat' ? (c.reg !== undefined ? 'quen' : '') : c.state === 'pay' ? 'tien' : low < 0.22 ? 'gian' : low < 0.45 ? 'cho' : c.reg !== undefined && c.state !== 'queue' ? 'quen' : ''
       g.data = c
     }
     for (const [id, g] of this.groups) {
@@ -467,6 +496,7 @@ export class RoomScene implements View {
       const y = n + 1.4 + (m % 2) * 0.45
       a.path = [...(a.y < n ? [...L.route(a, L.door), { x: L.door.x, y: n + 0.35 }] : []), { x: L.door.x + (out < 0 ? -0.4 : 0.4), y }, { x: out, y }]
     })
+    if (paid) this.onPay()
     if (paid) this.pay(L.counter.x + (L.counter.r & 1 ? 0.5 : 1), L.counter.y + (L.counter.r & 1 ? 1 : 0.5), g.data.price * g.data.size)
     this.leavers.push(g)
   }
@@ -548,9 +578,10 @@ export class RoomScene implements View {
         : near(L.tables[L.tables.length - 1 - (index % T)]?.spot ?? L.door, 1)
       let a = this.staff.get(s.id)
       if (!a) {
-        a = Object.assign(this.actor(s.role, s.look, home.x, home.y), { data: s, from: home, taskKey: '', prog: 0, home, index, way: null, pickAt: 1 })
+        a = Object.assign(this.actor(s.role, s.look, home.x, home.y, v.uniform), { data: s, from: home, taskKey: '', prog: 0, home, index, way: null, pickAt: 1 })
         this.staff.set(s.id, a)
       }
+      a.b.look = lookOf(s.role, s.look, v.uniform)
       a.home = home
       a.index = index
       const key = s.task ? `${s.task.kind}:${s.task.target}` : ''
@@ -595,6 +626,8 @@ export class RoomScene implements View {
         this.drawFood(v)
       }
       this.street(dt, real)
+      this.drops.frame(this.rain && !this.edit, this.reduceMotion, Math.min(real, 0.1), 0, 1, this.n / 2 + 3.4, this.n / 2 + 0.3, -0.23, 1, this.q?.crowd ? Math.min(1, 0.4 + this.q.crowd * 0.6) : 1)
+      if (this.wet) this.wet.visible = this.rain
       this.effects(real)
     }
     f.end()
@@ -628,6 +661,12 @@ export class RoomScene implements View {
     a.b.y = a.y > this.n || a.x < 0 || a.x > this.n ? -0.23 : 0
     a.b.draw(this.folk, pose, real, this.t, beat, this.reduceMotion)
   }
+  /** Khách đứng ngoài trời mưa thì giơ ô */
+  private shelter(a: Actor, id: number) {
+    if (!this.rain || a.y < this.n + 0.1 || a.b.size < 0.3) return
+    const c = umbrellaColor(id)
+    this.folk.put(`o:${c}`, umbrella(c), at(a.b.x, a.b.y, a.b.z, a.b.face, a.b.size * a.b.look.scale, M))
+  }
   private moveGroup(g: Group, dt: number, real: number) {
     let moving = false
     for (const a of g.members) {
@@ -638,6 +677,7 @@ export class RoomScene implements View {
       a.b.size = a.y > this.n ? Math.min(1, Math.max(0.05, edge / 0.5)) : 1
       if (!w && a.seat) a.b.turn(SIT[a.seat.dir], real)
       this.draw(a, w ? 'di' : g.seated && !g.leaving ? (g.data.state === 'eat' ? 'an' : 'ngoi') : 'dung', real)
+      this.shelter(a, g.data.id)
     }
     const a = g.members[0]!
     if (g.bubble) this.marks.put(bubbleMat(g.bubble), this.X(a.x), a.b.y + (a.seat && !moving ? 1.5 : 1.42) + (this.reduceMotion ? 0 : Math.sin(this.t * 4 + g.data.id) * 0.03), this.X(a.y), 0.55, 0.55)
@@ -795,6 +835,7 @@ export class RoomScene implements View {
       t.b.draw(this.folk, 'ngoi', 1, this.t, 0, true)
     }
     for (const w of this.walkers) this.draw(w.a, 'dung', real)
+    if (this.rain && this.walkers[0]) this.shelter({ ...this.walkers[0].a, y: n + 1 }, 1)
   }
 
   // ---------- sắp xếp ----------
