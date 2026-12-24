@@ -43,7 +43,7 @@ export const SCALE_STATS = {
   phu: { price: [14, 28], time: [2.4, 4.4], learn: [60, 260] },
 } as const
 
-const COOK: Record<string, CookKind> = { to: 'nuoc', noi: 'nuoc', lau: 'nuoc', thoto: 'nuoc', xien: 'nuong', vi: 'nuong', chao: 'nuong', banh: 'bot', banhmi: 'bot', cuon: 'bot', pizza: 'bot' }
+const COOK: Record<string, CookKind> = { to: 'nuoc', noi: 'nuoc', lau: 'nuoc', thoto: 'nuoc', tagine: 'nuoc', xien: 'nuong', vi: 'nuong', chao: 'nuong', banh: 'bot', banhmi: 'bot', cuon: 'bot', pizza: 'bot' }
 
 export const slug = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 

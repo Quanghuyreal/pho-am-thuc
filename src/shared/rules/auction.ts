@@ -14,7 +14,7 @@ export function openAuction(state: GameState, lot: number, source: Auction['sour
   const first = source === 'empty' ? participants[0]! : null
   const a: Auction = { id: state.nextId++, lot, source, startPrice: start, price: start, leader: first, participants: [...participants], maxBids: {}, endsIn: CONFIG.auction.seconds, log: first === null ? [] : [{ player: first, amount: start }] }
   state.auctions.push(a)
-  notify(state, null, `Đấu giá lô ${ZONE_NAMES[l.zone]} (${l.x + 1}, ${l.y + 1}), giá khởi điểm ${xu(start)}.`)
+  if (source !== 'special') notify(state, null, `Đấu giá lô ${ZONE_NAMES[l.zone]} (${l.x + 1}, ${l.y + 1}), giá khởi điểm ${xu(start)}.`)
   return a
 }
 
@@ -146,6 +146,8 @@ export function announceSession(state: GameState) {
 export function openSession(state: GameState) {
   if (state.day < state.schedule.day) return
   const people = state.players.filter((p) => !p.bankrupt).map((p) => p.id)
-  for (const id of state.schedule.lots) if (state.lots[id]!.owner === null) openAuction(state, id, 'special', people)
+  const open = state.schedule.lots.filter((id) => state.lots[id]!.owner === null)
+  for (const id of open) openAuction(state, id, 'special', people)
+  if (open.length) notify(state, null, `Phiên đấu giá khu đặc biệt bắt đầu, ${open.length} lô cùng lên sàn.`)
   planSession(state, state.day + A.everyDays)
 }

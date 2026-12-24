@@ -119,6 +119,7 @@ function render(force = false) {
     $('nav').classList.toggle('shift', !!S.panel)
     $('nav').classList.toggle('hide', !!S.edit)
     $('eventbar').classList.toggle('hide', !!S.edit)
+    $('eventbar').classList.toggle('slim', !!S.panel)
     if (S.panel) morph($('panel'), PANELS[S.panel](v), force)
     $('weather').className = v.event?.type === 'muaBao' ? 'rain' : v.event?.type === 'leHoi' ? 'flags' : ''
     const popup = S.skillFor !== null ? skillModal(v) : S.smash ? smashModal(v) : ''

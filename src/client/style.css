@@ -232,8 +232,8 @@ select { min-width: 0; text-overflow: ellipsis; }
 .odds > div { background: var(--c-paper); border: 2px solid var(--c-line); border-radius: var(--r-m); padding: 6px; display: flex; flex-direction: column; justify-content: space-between; }
 .odds b { font: 800 21px/1.2 var(--f-title); }
 .woodboard .warn { color: var(--c-ink); margin: 8px 0; }
-.woodboard .lots { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 10px; padding-bottom: 4px; }
-.woodboard .lots button { flex-direction: column; gap: 0; flex: none; padding: 5px 10px; }
+.woodboard .lots { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-bottom: 10px; }
+.woodboard .lots button { flex-direction: column; gap: 0; padding: 5px 8px; min-width: 0; }
 .woodboard { max-height: calc(100vh - var(--z-topbar) - 24px); overflow: auto; }
 
 /* ---------- sổ thu chi ---------- */
@@ -304,6 +304,10 @@ select { min-width: 0; text-overflow: ellipsis; }
   #panel header { padding-top: 4px; padding-bottom: 4px; }
   #panel .body { padding: 10px; }
   #eventbar { max-width: 250px; }
+  #eventbar.slim .desc { display: none; }
+  #eventbar.slim { max-width: 200px; }
+  .modal.smash { width: min(720px, 96vw); display: grid; grid-template-columns: 210px 1fr; align-items: center; }
+  .modal.smash > .row:first-child { grid-column: 1 / -1; }
   .stat .lb { display: none; }
   .stat b { font-size: 17px; }
   .homebox { padding: 14px 18px; gap: 10px; }
@@ -324,7 +328,7 @@ select { min-width: 0; text-overflow: ellipsis; }
 #over, #front { position: absolute; inset: 0; }
 #weather { position: absolute; inset: var(--z-topbar) 0 0 0; }
 #weather.rain { background: rgba(70, 90, 130, .2); overflow: hidden; }
-#weather.rain::before { content: ''; position: absolute; inset: -140px 0 0 0; background: repeating-linear-gradient(100deg, transparent 0 26px, rgba(225, 238, 250, .6) 26px 27.5px, transparent 27.5px 47px); mask-image: repeating-linear-gradient(10deg, #000 0 30px, transparent 30px 60px); animation: rain .22s linear infinite; }
+#weather.rain::before { content: ''; will-change: transform; position: absolute; inset: -140px 0 0 0; background: repeating-linear-gradient(100deg, transparent 0 26px, rgba(225, 238, 250, .6) 26px 27.5px, transparent 27.5px 47px); mask-image: repeating-linear-gradient(10deg, #000 0 30px, transparent 30px 60px); animation: rain .22s linear infinite; }
 #game > #eventbar { z-index: 3; }
 @keyframes rain { to { transform: translate(-10.6px, 60px); } }
 #weather.flags::before { content: ''; position: absolute; left: 0; right: 0; top: 12px; height: 26px;

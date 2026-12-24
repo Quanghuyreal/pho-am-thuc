@@ -63,7 +63,7 @@ Cơm lật ngược|Maqluba|Palestine|noi|com,catim,ga
 Couscous cá|Couscous au poisson|Tunisia|noi|luami,ca,ot
 Cơm cá Senegal|Thieboudienne|Senegal|dia|com,ca,carot
 Cơm gà quả mọng|Zereshk polo|Iran|dia|com,ga,luu
-Gà hầm chanh muối|Tajine djaj|Maroc|noi|ga,chanh,oliu
+Gà hầm chanh muối|Tajine djaj|Maroc|tagine|ga,chanh,oliu
 Thịt xiên băm Ba Tư|Koobideh|Iran|xien|bo,com,cachua
 Thịt xiên Adana|Adana kebap|Thổ Nhĩ Kỳ|xien|cuu,ot,hanh
 Thịt hầm rau thơm|Ghormeh sabzi|Iran|noi|cuu,rau,dau
@@ -76,7 +76,7 @@ Thịt nướng than Kenya|Nyama choma|Kenya|vi|cuu,cachua,muoi
 Cơm thịt Ả Rập|Kabsa|Ả Rập Xê Út|khay|com,cuu,hatdieu
 Bồ câu nhồi lúa|Hamam mahshi|Ai Cập|dia|ga,luami,la
 Bánh nướng gà hạnh nhân|Pastilla|Maroc|banh|ga,hatdieu,bot
-Cừu hầm mận khô|Tajine barkouk|Maroc|noi|cuu,man,me`,
+Cừu hầm mận khô|Tajine barkouk|Maroc|tagine|cuu,man,me`,
   sangTrong: `
 Bò sống bơ cay|Kitfo|Ethiopia|dia|bo,ot,bo_sua
 Cá chép nướng Baghdad|Masgouf|Iraq|vi|ca,chanh,cachua

@@ -22,11 +22,14 @@ const levels = (cur: AiLevel, attr: (l: AiLevel) => string) => (Object.keys(CONF
 
 /** Ba món tiêu biểu để người chơi hình dung từng hướng */
 const SAMPLE: Record<Cuisine, [string, string[]]> = {
-  chauA: ['Phở, bún, cơm, mì, dim sum', []], chauAu: ['Mì Ý, bánh nướng, thịt hầm, phô mai', []], chauMy: ['Bánh mì kẹp, thịt nướng, taco, gà rán', []], trungDong: ['Kebab, cơm thập cẩm, bánh dẹt, món hầm', []],
+  chauA: ['Phở, bún, cơm, mì, dim sum', ['Phở bò', 'Cơm tấm sườn', 'Sushi thượng hạng']],
+  chauAu: ['Mì Ý, bánh nướng, thịt hầm, phô mai', ['Mì Ý sốt cà chua', 'Mì lá nướng', 'Súp củ dền']],
+  chauMy: ['Bánh mì kẹp, thịt nướng, taco, gà rán', ['Bánh mì kẹp bò phô mai', 'Bánh taco heo nướng', 'Ngô nướng đường phố']],
+  trungDong: ['Kebab, cơm thập cẩm, bánh dẹt, món hầm', ['Thịt xiên Adana', 'Gà hầm chanh muối', 'Bánh mì cỏ xạ hương']],
 }
-for (const c of CUISINES) SAMPLE[c][1] = Object.keys(DISH).filter((id) => DISH[id]!.cuisine === c).filter((_, i) => i === 0 || i === 45 || i === 80)
+const sample = (c: Cuisine) => Object.values(DISH).filter((d) => d.cuisine === c && SAMPLE[c][1].includes(d.name))
 export function cuisinePicker(cur: Cuisine, doit = 'cuisine') {
-  return `<div class="col"><div class="b">Hướng ẩm thực của quán</div><div class="cuisines">${CUISINES.map((c) => `<button class="${cur === c ? 'on' : ''}" data-do="${doit}" data-k="${c}" aria-pressed="${cur === c}"><span class="row">${SAMPLE[c][1].map((id) => dishPic(DISH[id]!, 44)).join('')}</span><b>${CUISINE_NAMES[c]}</b><span class="small">${SAMPLE[c][0]}</span></button>`).join('')}</div></div>`
+  return `<div class="col"><div class="b">Hướng ẩm thực của quán</div><div class="cuisines">${CUISINES.map((c) => `<button class="${cur === c ? 'on' : ''}" data-do="${doit}" data-k="${c}" aria-pressed="${cur === c}"><span class="row">${sample(c).map((d) => dishPic(d, 44)).join('')}</span><b>${CUISINE_NAMES[c]}</b><span class="small">${SAMPLE[c][0]}</span></button>`).join('')}</div></div>`
 }
 
 export function homeScreen(): string {

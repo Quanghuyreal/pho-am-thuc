@@ -106,13 +106,13 @@ export function smashModal(v: ClientView): string {
   const word = m.phase === 'ok' ? `<div class="big plus">Lên bậc ${RARITY[s.rarity]}!</div><div>Dùng ${xu(m.result!.spent)} sau ${m.result!.tries} lần đập. ${s.slots > s.skills.length ? 'Có thêm ô skill mới.' : ''} Lương hợp lý giờ là ${num(s.fair)} xu.</div>` : m.phase === 'hong' ? `<div class="big minus">Chưa thành công</div><div>Đã dùng ${xu(m.result!.spent)} sau ${m.result!.tries} lần đập. Thẻ vẫn nguyên, lần sau tỉ lệ cao hơn.</div>` : ''
   return `<div class="veil"><div class="modal smash" ${hitting ? 'data-do="skipsmash"' : ''}><div class="row sp"><h2>Đập thẻ</h2><button class="ghost" data-do="closesmash" aria-label="Đóng">✕</button></div>
     <div class="anvil ${m.phase}"><div class="bigcard card r${shown}">${portrait(s.role, s.look, m.phase === 'ok' ? 'vui' : 'thuong', 116)}<div class="row sp">${rarityTag(shown)}${stars(star)}</div><div class="b">${esc(s.name)}</div><i class="crack"></i></div><span class="rays"></span><span class="hammer">${ICON.bua}</span></div>
-    ${hitting ? '<div class="center">Đang đập... <button data-do="skipsmash">Bỏ qua cảnh này</button></div>' : `<div class="center">${word}</div>${ready ? `
+    <div class="col">${hitting ? '<div class="center">Đang đập... <button data-do="skipsmash">Bỏ qua cảnh này</button></div>' : `<div class="center">${word}</div>${ready ? `
       <div class="odds"><div><span class="small">Tỉ lệ lần này</span><b>${pct(s.rate)}</b></div><div><span class="small">Nếu thất bại, lần sau</span><b>${pct(s.nextRate)}</b></div><div><span class="small">Giá một lần</span><b>${num(cost)} xu</b></div></div>
       <div class="small soft">Thành công: bậc ${RARITY[s.rarity]} thành ${RARITY[s.rarity + 1]}, về 1 sao, tốc độ x${dec(staffSpeed(s), 2)} thành x${dec(staffSpeed(up), 2)}, lương hợp lý ${num(s.fair)} thành ${num(fairWageOf(up))} xu. Thất bại chỉ mất xu.</div>
       <button class="main" ${free(v) >= cost ? '' : 'disabled'} data-do="hit" data-n="1">Đập một lần, ${xu(cost)}</button>
       <div class="row wrap"><span class="grow">Đập liên tiếp, dừng khi thành công hoặc hết</span>${stepper('budget', s.id, num(budget))}</div>
       <button class="gold" ${free(v) >= budget ? '' : 'disabled'} data-do="hit" data-budget="${budget}">Đập liên tiếp, tối đa ${xu(budget)}</button>
-      <div class="small soft">Bạn đang có ${xu(free(v))}.</div>` : `<div class="row">${s.slots > s.skills.length ? `<button class="good grow" data-do="skill" data-id="${s.id}">Chọn skill mới</button>` : ''}<button class="grow" data-do="closesmash">Xong</button></div>`}`}</div></div>`
+      <div class="small soft">Bạn đang có ${xu(free(v))}.</div>` : `<div class="row">${s.slots > s.skills.length ? `<button class="good grow" data-do="skill" data-id="${s.id}">Chọn skill mới</button>` : ''}<button class="grow" data-do="closesmash">Xong</button></div>`}`}</div></div></div>`
 }
 
 export function skillModal(v: ClientView): string {

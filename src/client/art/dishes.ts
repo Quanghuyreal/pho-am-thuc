@@ -96,6 +96,8 @@ function mold(d: Dish): Mold {
     case 'vi':
       return { back: ellipse(32, 33, 28, 12, '#4B4244', INK, 2) + path('M10 29H54M7 34H57M11 39H53', 'none', '#8E8486', 1.800) + path('M18 46q2 -5 4 0M32 48q2 -5 4 0M44 46q2 -5 4 0', '#F2A922', '#D9432F', 1.600), at: onPlate }
     case 'thoto':
+      return { back: ellipse(32, 26, 25, 9.5, '#A9562F', INK, 2) + ellipse(32, 26.5, 21, 7, '#E3A12B', null) + path('M18 25q4 -3 8 0M36 30q4 -3 8 0M30 22q3 -2 6 0', 'none', '#F8D78A', 1.8), at: [[23, 26], [41, 26], [32, 29], [32, 22]], s: 0.85, front: path('M7 27Q8 46 22 47h20Q56 46 57 27Q54 35.5 32 35.5Q10 35.5 7 27z', '#C96F3F', INK, 2) + path('M7 30H2v6h6M57 30h5v6h-6', 'none', INK, 2.4) + path('M13 40Q32 47 51 40', 'none', '#EBA877', 1.8) }
+    case 'tagine':
       return { back: ellipse(32, 38, 27, 8.500, '#A9562F', INK, 2) + ellipse(32, 36, 22, 6, '#E3A12B', null), at: [[24, 34], [40, 34], [32, 38]], front: path('M22 27Q29 22 30 8h4Q35 22 42 27Q50 30 51 33Q32 38 13 33Q14 30 22 27z', '#C96F3F', INK, 2, 'opacity=".96"') + path('M25 27Q31 22 32 13', 'none', '#EBA877', 2) + circle(32, 7, 3, '#C96F3F', INK, 1.700), s: 0.85 }
     case 'ly': {
       const c = liquid(d)

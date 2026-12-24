@@ -49,9 +49,9 @@ export function eventBar(v: ClientView): string {
   const L = S.live!
   let s = ''
   const E = CONFIG.events.defs
-  if (L.room.paused) s += '<div class="chip now b">Đang tạm dừng. Bấm nút ▶ ở thanh trên để chơi tiếp.</div>'
-  if (v.event) s += `<div class="chip now"><b>${E[v.event.type].name}</b> đến hết ngày ${v.event.endDay}. ${E[v.event.type].desc}</div>`
-  if (v.forecast) s += `<div class="chip"><b>Ngày mai: ${E[v.forecast.type].name}.</b> ${E[v.forecast.type].desc}</div>`
+  if (L.room.paused) s += '<div class="chip now b">Đang tạm dừng. <span class="desc">Bấm nút ▶ ở thanh trên để chơi tiếp.</span></div>'
+  if (v.event) s += `<div class="chip now"><b>${E[v.event.type].name}</b> đến hết ngày ${v.event.endDay}. <span class="desc">${E[v.event.type].desc}</span></div>`
+  if (v.forecast) s += `<div class="chip"><b>Ngày mai: ${E[v.forecast.type].name}.</b> <span class="desc">${E[v.forecast.type].desc}</span></div>`
   for (const r of L.landRequests) {
     const l = v.lots[r.lot]!
     const near = touches(v, l)
