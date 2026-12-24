@@ -756,9 +756,13 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
   stafftab: (d) => ((S.staffTab = d.k as typeof S.staffTab), (S.more = 12), toTop()),
   hire: async (d) => {
     const c = S.view!.market.find((x) => x.id === Number(d.id))
-    if (c && (await doAct({ type: 'hire', candidate: c.id, branch: current(S.view!)!.id, wage: Number(d.wage) }))) delete S.wageEdit[c.id]
+    const b = current(S.view!)
+    if (c && b && (await doAct({ type: 'hire', candidate: c.id, branch: b.id, wage: Number(d.wage) }))) delete S.wageEdit[c.id]
   },
-  poach: (d) => doAct({ type: 'poach', staff: Number(d.id), branch: current(S.view!)!.id, wage: Number(d.wage) }),
+  poach: async (d) => {
+    const b = current(S.view!)
+    if (b) await doAct({ type: 'poach', staff: Number(d.id), branch: b.id, wage: Number(d.wage) })
+  },
   editname: () => (S.renaming = true),
   rename: async (d) => {
     const name = (document.getElementById('rename') as HTMLInputElement).value

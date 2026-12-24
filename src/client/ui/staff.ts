@@ -55,6 +55,7 @@ export function staffPanel(v: ClientView): string {
   const ok = (s: { role: Role; rarity: number; star: number }) => (S.roleFilter === 'all' || S.roleFilter === s.role) && (S.rarityFilter === 'all' || Number(S.rarityFilter) === s.rarity) && (S.starFilter === 'all' || Number(S.starFilter) === s.star)
   const filters = `<div class="filters">${select('roleFilter', 'Lọc theo vị trí', S.roleFilter, roles)}${select('rarityFilter', 'Lọc theo độ hiếm', S.rarityFilter, rarities)}${select('starFilter', 'Lọc theo sao', S.starFilter, starList)}${S.staffTab === 'doi' ? select('staffSort', 'Sắp xếp', S.staffSort, sorts) : ''}</div>`
   const b = current(v)
+  const dest = b ? `Người mời về sẽ làm ở <b>${esc(b.name)}</b>.` : '<b>Bạn chưa có quán nào.</b> Hãy xây quán trên đất của bạn ở Bản đồ trước, rồi mới mời người được.'
   let body = ''
   if (S.staffTab === 'doi') {
     const all = v.me.staff.filter((s) => ok(s) && (v.branches.length < 2 || S.branchFilter === 'tatca' || s.branchId === b?.id))
@@ -63,7 +64,7 @@ export function staffPanel(v: ClientView): string {
     body = `${v.branches.length > 1 ? tabs('branchfilter', S.branchFilter, [['quan', 'Ở một quán'], ['tatca', 'Ở mọi quán']]) + (S.branchFilter === 'quan' ? branchTabs(v) : '') : ''}<div class="small soft">Tổng lương ${xu(v.me.wages)} mỗi ngày${v.day < v.me.wageStart ? `, <b>được miễn tới hết ngày ${v.me.wageStart - 1}</b>` : ''}.${b ? ` ${esc(b.name)}: ${v.me.staff.filter((s) => s.branchId === b.id).length}/${b.staffCap} chỗ.` : ''}</div>${mine(v, all)}`
     if (!all.length) body += '<div class="tip">Chưa có ai khớp bộ lọc. Sang Chợ việc để tuyển thêm.</div>'
   } else if (S.staffTab === 'cho') {
-    body = branchTabs(v) + `<div class="tip small">Chợ dùng chung cho mọi người chơi, mỗi ngày làm mới một lần. Ai trả lương cao hơn sẽ được. Người mời về sẽ làm ở ${esc(b?.name ?? 'quán đang chọn')}.</div>`
+    body = branchTabs(v) + `<div class="tip small">Chợ dùng chung cho mọi người chơi, mỗi ngày làm mới một lần. Ai trả lương cao hơn sẽ được. ${dest}</div>`
     body += v.market
       .filter(ok)
       .slice(0, S.more)
@@ -71,7 +72,7 @@ export function staffPanel(v: ClientView): string {
         const wage = S.wageEdit[c.id] ?? c.myOffer ?? Math.max(c.ask, c.fair)
         const rivals = c.rivals ? `<span class="minus small">${c.rivals} chủ quán khác đang mời</span>` : '<span class="small soft">Chưa ai mời</span>'
         const foot = `<div class="row sp" style="margin-top:8px"><span>${rivals}${c.endsIn !== null ? `<br><span class="small">Chọn quán sau ${Math.ceil(c.endsIn)} giây</span>` : ''}</span>${stepper('wage', c.id, num(wage))}</div>
-        <div class="row" style="margin-top:8px"><button class="good grow" data-do="hire" data-id="${c.id}" data-wage="${wage}">${c.myOffer !== null ? `Đã mời ${num(c.myOffer)} xu${wage !== c.myOffer ? ', đổi giá' : ''}` : `Mời với lương ${num(wage)} xu`}</button>${c.myOffer !== null ? `<button ${act({ type: 'cancelHire', candidate: c.id })}>Rút lại</button>` : ''}</div>`
+        <div class="row" style="margin-top:8px"><button class="good grow" ${b ? '' : 'disabled'} data-do="hire" data-id="${c.id}" data-wage="${wage}">${c.myOffer !== null ? `Đã mời ${num(c.myOffer)} xu${wage !== c.myOffer ? ', đổi giá' : ''}` : `Mời với lương ${num(wage)} xu`}</button>${c.myOffer !== null ? `<button ${act({ type: 'cancelHire', candidate: c.id })}>Rút lại</button>` : ''}</div>`
         return staffCard({ ...c, wage: c.ask, wageLabel: 'Muốn ít nhất', mood: null }, foot)
       })
       .join('')
@@ -79,7 +80,7 @@ export function staffPanel(v: ClientView): string {
     if (!total) body += '<div class="box">Hôm nay chợ không có ai đúng bộ lọc này. Chợ có người mới mỗi sáng.</div>'
     if (total > S.more) body += `<button data-do="more">Xem thêm (còn ${total - S.more})</button>`
   } else {
-    body = branchTabs(v) + `<div class="tip small">Nhân viên đang chán nản ở quán đối thủ. Cuối ngày họ sẽ sang nếu chủ cũ không kịp tăng lương. Người từ bậc S trở lên thì phải bồi thường cho chủ cũ một nửa số xu đã đầu tư. Người mời về sẽ làm ở <b>${esc(b?.name ?? 'quán đang chọn')}</b>.</div>`
+    body = branchTabs(v) + `<div class="tip small">Nhân viên đang chán nản ở quán đối thủ. Cuối ngày họ sẽ sang nếu chủ cũ không kịp tăng lương. Người từ bậc S trở lên thì phải bồi thường cho chủ cũ một nửa số xu đã đầu tư. ${dest}</div>`
     body += v.poachable
       .filter(ok)
       .slice(0, S.more)

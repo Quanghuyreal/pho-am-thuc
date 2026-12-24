@@ -102,6 +102,31 @@ describe('khóa, chọn quán và số tiền', () => {
       expect(html).toContain(`Mời về ${b.name}`)
     }
   })
+  it('không còn quán nào: nút mời khóa kèm lời nhắc, vẫn rút lại được lời mời cũ', () => {
+    const s = game(2)
+    Object.assign(s.players[1]!.staff[0]!, { mood: 5 })
+    const v = show(s)
+    v.market[0]!.myOffer = v.market[0]!.ask
+    v.branches = []
+    S.staffTab = 'cho'
+    const market = PANELS.nhansu(v)
+    const hire = market.match(/<button[^>]*data-do="hire"[^>]*>/g)!
+    expect(hire.length).toBeGreaterThan(0)
+    for (const x of hire) expect(x).toMatch(/ disabled /)
+    expect(market.match(/<button[^>]*>Rút lại</)![0]).not.toContain('disabled')
+    S.staffTab = 'moi'
+    const poach = PANELS.nhansu(v)
+    expect(poach.match(/<button[^>]*data-do="poach"[^>]*>/)![0]).toMatch(/ disabled /)
+    for (const html of [market, poach]) {
+      expect(html).toContain('Bạn chưa có quán nào.')
+      expect(html).not.toContain('Người mời về sẽ làm ở')
+    }
+    // các bảng khác cũng mở được
+    for (const k of Object.keys(PANELS) as (keyof typeof PANELS)[]) expect(PANELS[k](v), k).not.toMatch(/undefined|NaN/)
+    S.staffTab = 'cho'
+    s.players[0]!.cash = 5000
+    expect(PANELS.nhansu(show(s)).match(/<button[^>]*data-do="hire"[^>]*>/)![0]).not.toContain('disabled')
+  })
   it('LOI-05: thanh kéo tiền vay tới đúng hạn mức, nhãn và nút khớp con trượt', () => {
     for (const limit of [CONFIG.bank.minLoan, 51, 60, 68, 100, 2000, 2001, 2013, 48765]) {
       const n = loanNotches(limit)
