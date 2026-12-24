@@ -22,6 +22,8 @@ export interface Conn {
   room: Room | null
   seat: number
   focus: number | null
+  /** đang mở bản đồ nên cần biết khách đi lại giữa các quán */
+  map: boolean
   /** cần gửi lại toàn cảnh ngay vì vừa có thay đổi */
   dirty: boolean
 }
@@ -263,6 +265,7 @@ export class Room {
     const full = now - this.lastView >= 1000
     if (full) this.lastView = now
     const room = this.info()
+    const lotOf = new Map(s.branches.map((b) => [b.id, b.lot]))
     for (const c of this.conns) {
       const p = s.players[c.seat]!
       if (full || c.dirty) {
@@ -272,6 +275,7 @@ export class Room {
       if (c.focus === null || !s.branches.some((b) => b.id === c.focus)) c.focus = s.branches.find((b) => b.owner === c.seat)?.id ?? s.branches[0]?.id ?? null
       const live: Live = {
         day: s.day, phase: s.phase, phaseTime: s.phaseTime, status: s.status, cash: p.cash, gems: p.gems, reputation: reputationOf(s, p), event: s.event, branch: c.focus === null ? null : branchView(s, c.focus), room,
+        walkers: c.map ? s.walkers.slice(0, 80).filter((w) => lotOf.has(w.from) && lotOf.has(w.to)).map((w) => ({ id: w.id, type: w.type, look: w.look, from: lotOf.get(w.from)!, to: lotOf.get(w.to)!, t: Math.round(w.t * 10) / 10, dur: w.dur, quit: w.quit })) : [],
         ...this.hot(c.seat),
       }
       c.socket.emit('live', live)

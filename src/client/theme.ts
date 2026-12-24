@@ -1,4 +1,4 @@
-/** Toàn bộ màu, chữ, khoảng cách của game. CSS và Phaser đều lấy từ đây. */
+/** Toàn bộ màu, chữ, khoảng cách của game. CSS và cảnh 3D đều lấy từ đây. */
 
 export const COLORS = {
   cream: '#FFF6E5',
@@ -41,6 +41,7 @@ export const RARITY_STYLES = [
 
 export const ZONE_COLORS = {
   ngoaiO: { ground: '#A9CF7F', groundDark: '#8FB967' },
+  sinhVien: { ground: '#E6D3B8', groundDark: '#CDB48F' },
   khuPho: { ground: '#E9CFA0', groundDark: '#D6B680' },
   hanhChinh: { ground: '#C3D3DE', groundDark: '#A2B7C6' },
   nhaGiau: { ground: '#CBE0B4', groundDark: '#E0A100' },

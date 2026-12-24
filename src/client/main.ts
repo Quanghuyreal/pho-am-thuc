@@ -1,4 +1,3 @@
-import Phaser from 'phaser'
 import './style.css'
 import { CONFIG } from '../shared/config.ts'
 import { DISH, type Cuisine } from '../shared/data/dishes.ts'
@@ -6,17 +5,21 @@ import type { LobbyView, Live, SavedGame, VoteKind } from '../shared/protocol.ts
 import { arrange, groupOf, placeLoose, roomSize } from '../shared/rules/layout.ts'
 import { cityHour } from '../shared/rules/pace.ts'
 import { enhanceCost } from '../shared/rules/staff.ts'
-import type { Action } from '../shared/types.ts'
+import type { Action, Rotation } from '../shared/types.ts'
 import type { BranchView, ClientView } from '../shared/view.ts'
-import { initTextures } from './art/textures.ts'
 import { play, setAudio, setScene, unlockAudio } from './audio.ts'
 import { act, send, socket } from './net.ts'
-import { MapScene } from './scenes/MapScene.ts'
-import { RestaurantScene } from './scenes/RestaurantScene.ts'
 import { S, saveSettings, type PanelId } from './state.ts'
-import { applyTheme, FONTS, SIZE } from './theme.ts'
+import { applyTheme, FONTS, PLAYER_STYLES, RARITY_STYLES, SIZE } from './theme.ts'
 import { demoBranch } from './demo.ts'
+import { CityScene } from './three/city.ts'
+import { FxScene, type FxPlay } from './three/fx.ts'
+import { RoomScene } from './three/room.ts'
+import { QUALITY_NAMES, Stage, webglOk } from './three/stage.ts'
+import { setOnShot, shootNext } from './three/thumbs.ts'
 import { esc, morph } from './ui/html.ts'
+import { ICON } from './ui/icons.ts'
+import { bankState } from './ui/bank.ts'
 import { arrangeBar } from './ui/arrange.ts'
 import { homeScreen, lobbyScreen } from './ui/home.ts'
 import { auctionBoard, eventBar, modals, navBar, settingsModal, topBar } from './ui/overlays.ts'
@@ -26,48 +29,81 @@ import { coach, TUTORIAL } from './ui/tutorial.ts'
 
 applyTheme()
 const ui = document.getElementById('ui')!
-ui.innerHTML = '<div id="game" class="hide"><div id="top"></div><div id="eventbar"></div><div id="weather"></div><div id="panel" class="hide"></div><div id="nav"></div></div><div id="toasts" aria-live="polite"></div><div id="over"></div><div id="front"></div>'
+ui.innerHTML = '<div id="game" class="hide"><div id="top"></div><div id="eventbar"></div><div id="weather"></div><div id="panel" class="hide"></div><div id="nav"></div><div id="cam"></div></div><div id="toasts" aria-live="polite"></div><div id="over"></div><div id="front"></div><button id="fxskip" data-do="skipfx">Bỏ qua</button><div id="loading" class="hide"><h1>Phố Ẩm Thực</h1><div class="b" id="loadtext">Đang dựng thành phố...</div><div class="bar" role="progressbar" aria-label="Tiến độ dựng thành phố"><i id="loadbar"></i></div></div>'
 const $ = (id: string) => document.getElementById(id)!
 
-// ---------- sân khấu Phaser ----------
+// ---------- sân khấu 3D ----------
 
-const quan = new RestaurantScene()
-const bando = new MapScene()
-let ready = false
-await Promise.all([document.fonts.load(`700 20px ${FONTS.title}`, 'Phở Ẩm Thực'), document.fonts.load(`700 16px ${FONTS.body}`, 'Khu phố')]).catch(() => {})
-const dpr = Math.min(window.devicePixelRatio || 1, 2)
-const phaser = new Phaser.Game({
-  type: Phaser.AUTO, parent: 'stage', banner: false, backgroundColor: '#F6D9A8', disableContextMenu: true,
-  audio: { noAudio: true },
-  scale: { mode: Phaser.Scale.NONE, width: innerWidth * dpr, height: innerHeight * dpr, zoom: 1 / dpr },
+if (!webglOk()) {
+  $('front').innerHTML = `<div class="nogl"><h1>Phố Ẩm Thực</h1><div class="box"><h2>Trình duyệt chưa mở được đồ họa 3D</h2><p>Game cần WebGL 2 để vẽ quán và thành phố. Hãy thử lần lượt:</p><ol><li>Mở game bằng Chrome, Edge hoặc Firefox bản mới.</li><li>Bật "Dùng tính năng tăng tốc đồ họa" (tăng tốc phần cứng) trong phần cài đặt của trình duyệt rồi mở lại.</li><li>Cập nhật trình điều khiển card màn hình.</li></ol><button class="main" onclick="location.reload()">Thử lại</button></div></div>`
+  throw new Error('Không mở được WebGL 2')
+}
+await Promise.all([document.fonts.load(`800 20px ${FONTS.title}`, 'Phở Ẩm Thực'), document.fonts.load(`700 20px ${FONTS.title}`, 'Phở Ẩm Thực'), document.fonts.load(`700 16px ${FONTS.body}`, 'Khu phố')]).catch(() => {})
+const stage = new Stage($('stage'))
+const quan = new RoomScene()
+const bando = new CityScene()
+stage.add(quan)
+stage.add(bando)
+const fx = new FxScene()
+stage.add(fx)
+fx.onHit = () => play('dap')
+stage.extra = shootNext
+let shots: ReturnType<typeof setTimeout> | undefined
+setOnShot(() => {
+  // gom nhiều ảnh vừa chụp vào một lần vẽ giao diện
+  clearTimeout(shots)
+  shots = setTimeout(render, 60)
 })
-phaser.events.once('ready', () => {
-  initTextures(phaser.textures)
-  phaser.registry.set('dpr', dpr)
-  phaser.scene.add('map', bando, true)
-  phaser.scene.add('restaurant', quan, true)
-  ready = true
-  showScene()
-  render()
-})
-addEventListener('resize', () => {
-  phaser.scale.resize(innerWidth * dpr, innerHeight * dpr)
-  phaser.scale.setZoom(1 / dpr)
-  insets()
-})
-if (import.meta.env.DEV) Object.assign(window, { S, quan, bando, phaser })
+stage.onQuality = (q) => {
+  S.quality = q
+  if (stage.auto) toast(`Máy đang chậm, đồ họa tự hạ xuống mức ${QUALITY_NAMES[q]}. Đổi lại trong Cài đặt.`)
+}
+addEventListener('resize', () => insets())
+if (import.meta.env.DEV) Object.assign(window, { S, quan, bando, stage, fx, showFx })
 
-function showScene() {
-  if (!ready) return
-  const map = S.screen === 'game' && S.panel === 'bando'
-  phaser.scene[map ? 'wake' : 'sleep']('map')
-  phaser.scene[map ? 'sleep' : 'wake']('restaurant')
+/** Chiếu một cảnh 3D ngắn rồi trở lại chỗ cũ; giảm chuyển động thì bỏ qua luôn */
+function showFx(p: FxPlay, done: () => void = () => {}) {
+  if (S.settings.still || document.hidden || S.edit || stage.view === null) return done()
+  document.body.classList.add('fx')
+  stage.show(fx)
+  fx.play(p, () => {
+    document.body.classList.remove('fx')
+    showScene()
+    done()
+  })
+}
+function showScene(fade = 0) {
+  if (fx.on) return
+  stage.show(S.screen === 'game' && S.panel === 'bando' ? bando : quan, fade)
   insets()
 }
+/** Dựng sẵn cả thành phố lúc vào ván, để mở bản đồ là có ngay */
+async function buildCity(v: ClientView) {
+  $('loading').classList.remove('hide')
+  await bando.prepare(v, (f) => {
+    $('loadbar').style.width = `${Math.round(f * 100)}%`
+    $('loadtext').textContent = f < 1 ? `Đang dựng thành phố, ${Math.round(f * 100)}%` : 'Sắp xong...'
+  })
+  // vẽ thử hai khung để card đồ họa nạp sẵn
+  stage.view = bando
+  await new Promise((r) => setTimeout(r, 120))
+  stage.view = null
+  bando.look(v.branches[0]?.lot ?? null)
+  showScene()
+  $('loading').classList.add('hide')
+}
+/** Từ bản đồ bay vào một quán */
+let diving = 0
+function flyTo(lot: number) {
+  if (S.settings.still || stage.view !== bando) return showScene()
+  bando.dive(lot)
+  const me = ++diving
+  setTimeout(() => me === diving && showScene(200), 380)
+}
 function insets() {
-  if (!ready) return
   const game = S.screen === 'game'
   const small = innerHeight <= 500
+  bando.reduceMotion = S.settings.still
   const bar = S.edit ? (document.querySelector('.arrange') as HTMLElement | null) : null
   const right = bar && small ? bar.offsetWidth : game && S.panel ? $('panel').offsetWidth : 0
   const bottom = bar ? (small ? 6 : bar.offsetHeight + 14) : small ? 52 : 78
@@ -114,6 +150,7 @@ function render(force = false) {
     const v = S.view!
     morph($('top'), topBar(v))
     morph($('nav'), navBar(v))
+    morph($('cam'), camBar())
     morph($('eventbar'), eventBar(v))
     $('panel').classList.toggle('hide', !S.panel)
     $('nav').classList.toggle('shift', !!S.panel)
@@ -131,13 +168,25 @@ function render(force = false) {
   }
 }
 
+const camBar = () => ([['xoaytrai', 'Xoay trái'], ['xoayphai', 'Xoay phải'], ['tru', 'Thu nhỏ'], ['cong', 'Phóng to']] as const).map(([k, t]) => `<button data-do="cam" data-k="${k}" aria-label="${t}" title="${t}">${ICON[k]}</button>`).join('')
+
 function openPanel(p: PanelId | null, auto = false) {
   const was = S.panel
   S.panel = p
   S.autoOpened = auto
   S.confirm = ''
   S.more = 12
-  if (p === 'bando' || was === 'bando') showScene()
+  if (p === 'bando' && was !== 'bando') {
+    diving++
+    void send('focus', { map: true })
+    const lot = S.live?.branch?.lot
+    if (lot !== undefined && !S.settings.still) bando.dive(lot, true)
+    showScene(S.settings.still ? 0 : 160)
+  } else if (was === 'bando' && p !== 'bando') {
+    void send('focus', { map: false })
+    const lot = S.view?.lots.find((l) => l.branchId !== null && l.branchId === S.focus)?.id
+    lot === undefined ? showScene() : flyTo(lot)
+  }
   render()
   insets()
   if (was !== p) $('panel').querySelector('.body')?.scrollTo(0, 0)
@@ -186,7 +235,6 @@ function stopEdit() {
 
 // ---------- đập thẻ ----------
 
-let smashTimer: ReturnType<typeof setTimeout> | undefined
 async function hitCard(budget: number | undefined) {
   const m = S.smash!
   const s = S.view!.me.staff.find((x) => x.id === m.id)
@@ -201,12 +249,11 @@ async function hitCard(budget: number | undefined) {
     return render()
   }
   m.result = r.enhance
-  if (S.settings.still) return endSmash()
-  for (const t of [250, 620, 990]) setTimeout(() => S.smash?.phase === 'dap' && play('dap'), t)
-  smashTimer = setTimeout(endSmash, 1250)
+  const color = (n: number) => RARITY_STYLES[n]![0]
+  const was = m.from!
+  showFx({ kind: 'dap', from: color(was.rarity), to: color(Math.min(RARITY_STYLES.length - 1, was.rarity + 1)), star: was.star, win: r.enhance.success }, endSmash)
 }
 function endSmash() {
-  clearTimeout(smashTimer)
   const m = S.smash
   if (m?.phase !== 'dap' || !m.result) return
   m.phase = m.result.success ? 'ok' : 'hong'
@@ -247,9 +294,9 @@ socket.on('view', (v: ClientView) => {
     seenNotice = v.notices[v.notices.length - 1]?.id ?? 0
     S.tut = S.settings.tutorialDone || v.day > 1 ? -1 : 0
     lookAt(S.branch)
-    bando.look(v.branches[0]?.lot ?? null)
     S.panel = null
     showScene()
+    void buildCity(v)
   }
   if (!v.branches.some((b) => b.id === S.branch)) {
     S.branch = v.branches[0]?.id ?? null
@@ -263,7 +310,9 @@ socket.on('view', (v: ClientView) => {
     toast(n.text, n.tone)
     if (/lên cấp|Sao Bếp Vàng|công nhận/.test(n.text) && n.tone === 'tot') {
       play('lencap')
-      quan.confetti()
+      const b = v.branches.find((x) => x.stars > (old?.branches.find((y) => y.id === x.id)?.stars ?? x.stars))
+      if (b && !v.auctions.some((a) => a.participants.includes(v.you))) showFx({ kind: 'sao', shop: b.kind, stars: b.stars }, () => bando.burst(b.lot))
+      else quan.confetti()
     } else if (n.tone === 'xau') play('loi')
   }
   if (old && !first) {
@@ -287,7 +336,8 @@ socket.on('live', (l: Live) => {
   S.live = l
   const hour = cityHour(l)
   quan.setClock({ hour, open: l.phase === 'open', speed: l.status === 'playing' ? l.room.running : 0 })
-  bando.setHour(hour)
+  bando.setWalkers(l.walkers, l.status === 'playing' ? l.room.running : 0)
+  stage.hour = hour
   if (l.branch) quan.apply(l.branch, S.view.players[l.branch.owner]!.color)
   for (const a of l.auctions) {
     const b = auctionsBefore.get(a.id)
@@ -307,7 +357,10 @@ socket.on('live', (l: Live) => {
       setTimeout(() => {
         if (S.view?.lots[a.lot]?.owner === S.view?.you) {
           play('thang')
-          ;(S.panel === 'bando' ? domConfetti : () => quan.confetti())()
+          const v = S.view!
+          // còn phiên khác đang chạy thì không che màn hình
+          if (S.live?.auctions.some((x) => x.participants.includes(v.you)) || S.smash) S.panel === 'bando' ? bando.burst(a.lot) : quan.confetti()
+          else showFx({ kind: 'dat', color: PLAYER_STYLES[v.players[v.you]!.color]!.color }, () => bando.burst(a.lot))
         }
       }, 700)
     }
@@ -316,17 +369,6 @@ socket.on('live', (l: Live) => {
   setScene({ playing: l.room.running > 0 && l.phase === 'open' && S.panel !== 'bando', cooking: cooks, busy: Math.min(1, (l.branch?.customers.length ?? 0) / 10), auction: mine })
   render()
 })
-
-function domConfetti() {
-  if (S.settings.still) return
-  const cs = ['#D9432F', '#F2A922', '#4C8C4A', '#4E8FCB', '#E3508F']
-  for (let i = 0; i < 60; i++) {
-    const e = document.createElement('i')
-    e.style.cssText = `position:fixed;top:-20px;left:${Math.random() * 100}vw;width:9px;height:14px;background:${cs[i % 5]};z-index:60;pointer-events:none`
-    document.body.append(e)
-    e.animate([{ transform: 'none' }, { transform: `translate(${Math.random() * 200 - 100}px, 110vh) rotate(${Math.random() * 900}deg)` }], { duration: 1500 + Math.random() * 1400 }).onfinish = () => e.remove()
-  }
-}
 
 socket.on('lobby', (l: LobbyView) => {
   S.lobby = l
@@ -378,7 +420,8 @@ function goHome() {
 let demo: BranchView | null = null
 function startDemo() {
   demo = demoBranch()
-  quan.setClock({ hour: 18.6, open: true, speed: 1 })
+  quan.setClock({ hour: 18.2, open: true, speed: 1 })
+  stage.hour = 18.2
   quan.apply(demo, 0)
 }
 
@@ -460,6 +503,35 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
   shopfilter: (d) => (S.shopFilter = d.k as typeof S.shopFilter),
   pickall: (d) => (S.picked = S.picked.length ? [] : d.ids!.split(',').filter(Boolean).map(Number)),
   lot: (d) => bando.onSelect(Number(d.id)),
+  gotolot: (d) => {
+    if (S.panel !== 'bando') openPanel('bando')
+    bando.onSelect(Number(d.id))
+    bando.look(Number(d.id))
+  },
+  layer: (d) => ((S.layer = (d.k || null) as typeof S.layer), bando.setLayer(S.layer)),
+  cam: (d) => {
+    const r = (stage.view ?? quan).rig
+    if (d.k === 'cong' || d.k === 'tru') r.zoom(d.k === 'cong' ? 1.35 : 1 / 1.35)
+    else r.turn(d.k === 'xoaytrai' ? -1 : 1)
+  },
+  quality: (d) => {
+    S.settings.quality = d.k as typeof S.settings.quality
+    stage.auto = true
+    saveSettings()
+    applySettings()
+  },
+  bankmode: (d) => {
+    S.bank = { ...S.bank, mode: d.k as 'vay', loan: null, lots: d.k === 'gop' ? S.view!.me.loans.flatMap((l) => l.lots) : [], merge: d.k === 'gop' ? S.view!.me.loans.map((l) => l.id) : [] }
+  },
+  bankswap: (d) => {
+    const l = S.view!.me.loans.find((x) => x.id === Number(d.id))!
+    S.bank = { ...S.bank, mode: 'doi', loan: l.id, lots: [...l.lots] }
+  },
+  bankall: () => {
+    const { list, lots } = bankState(S.view!)
+    S.bank.lots = lots.length === list.length ? [] : list.map((l) => l.id)
+    S.confirm = ''
+  },
   mapview: (d) => bando.look(d.k === 'nha' ? (S.view!.branches.find((b) => b.id === S.branch)?.lot ?? null) : null),
   kind: (d) => (S.kind = d.k as typeof S.kind),
   more: () => (S.more += 12),
@@ -479,7 +551,8 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
   // đập thẻ và skill
   smash: (d) => (S.smash = { id: Number(d.id), phase: 'san', result: null, budget: 0, from: null }),
   hit: (d) => hitCard(d.budget ? Number(d.budget) : undefined),
-  skipsmash: () => endSmash(),
+  skipfx: () => fx.finish(),
+  skipsmash: () => (fx.on ? fx.finish() : endSmash()),
   closesmash: () => (endSmash(), (S.smash = null)),
   skill: (d) => (S.skillFor = Number(d.id)),
   closeskill: () => (S.skillFor = null),
@@ -492,7 +565,7 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
   arrange: () => startEdit(),
   editrotate: () => {
     const it = S.edit!.items.find((i) => i.id === S.edit!.sel)
-    if (it) it.r = it.r ? 0 : 1
+    if (it) it.r = ((it.r + 1) % 4) as Rotation
     editChanged()
   },
   editstore: () => {
@@ -626,7 +699,6 @@ async function priceStep(id: string, d: number) {
 function step(what: string, id: string, d: number) {
   const v = S.view!
   if (what === 'price') return priceStep(id, d)
-  if (what === 'loan') return (S.loan = Math.min(50000, Math.max(100, S.loan + d * (S.loan >= 5000 ? 1000 : S.loan + d * 500 > 0 ? 500 : 100))))
   if (what === 'bulkMul') return (S.bulkMul = Math.min(1.5, Math.max(0.7, Math.round((S.bulkMul + d * 0.05) * 20) / 20)))
   if (what === 'budget') {
     const s = v.me.staff.find((x) => x.id === S.smash?.id)
@@ -674,6 +746,11 @@ ui.addEventListener('input', (e) => {
   const d = el.dataset
   if (d.do === 'form') S.form[d.k as 'name'] = d.k === 'code' ? el.value.toUpperCase() : el.value
   else if (d.do === 'maxbid') S.maxBid = el.value
+  else if (d.do === 'bankamount') {
+    S.bank.amount = Number(el.value)
+    S.confirm = ''
+    render()
+  }
   else if (d.do === 'dishq') {
     S.dishQuery = el.value
     S.more = 12
@@ -698,6 +775,12 @@ ui.addEventListener('change', (e) => {
     applySettings()
   } else if (d.do === 'bot') S.form.bots[Number(d.i)]!.on = el.checked
   else if (d.do === 'dishq') return
+  else if (d.do === 'banklot' || d.do === 'bankmerge') {
+    const k = d.do === 'banklot' ? 'lots' : 'merge'
+    const id = Number(d.id)
+    S.bank[k] = el.checked ? [...S.bank[k], id] : S.bank[k].filter((x) => x !== id)
+    S.confirm = ''
+  }
   else if (d.do === 'pick') S.picked = el.checked ? [...S.picked, Number(d.id)] : S.picked.filter((x) => x !== Number(d.id))
   else if (d.do === 'branchsel') pickBranch(Number(el.value))
   else if (d.do === 'pickset') {
@@ -731,9 +814,14 @@ addEventListener('keydown', (e) => {
 function applySettings() {
   setAudio(S.settings)
   quan.reduceMotion = bando.reduceMotion = S.settings.still
+  quan.showTags = S.settings.tags
+  const q = S.settings.quality
+  if (q === 'auto') stage.setQuality(stage.auto ? stage.quality : 'vua', true)
+  else stage.setQuality(q, false)
 }
 applySettings()
 startDemo()
+showScene()
 render()
 // kết nối sau khi mọi trình nghe đã sẵn sàng, nếu không sẽ lỡ sự kiện đầu tiên
 socket.connect()

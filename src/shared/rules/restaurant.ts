@@ -1,7 +1,8 @@
 import { CONFIG } from '../config.ts'
 import { DISH, isSnack } from '../data/dishes.ts'
 import type { FxKey } from '../data/skills.ts'
-import type { Branch, Customer, CustomerType, DayStats, GameState, LostReason, Player, Staff, Task, Zone } from '../types.ts'
+import type { Branch, Customer, CustomerType, DayStats, GameState, LostReason, Player, Staff, Task, Trip, Walker, Zone } from '../types.ts'
+import { fairPrice, menuFit, mixOf, takeawayIncome, taste, tierOf } from './city.ts'
 import { eventEffects } from './events.ts'
 import { dropIndex, extrasOf, hasSchool, indexKey, staffOf, type Extras } from './land.ts'
 import { seating, stoveSpeeds } from './layout.ts'
@@ -18,7 +19,7 @@ const ZONES = Object.keys(CONFIG.zones) as Zone[]
 
 export const emptyStats = (): DayStats => ({
   served: 0, groups: 0, revenue: 0, takeaway: 0, ingredients: 0, wages: 0, upkeep: 0, tax: 0, interest: 0, other: 0,
-  lost: { ban: 0, don: 0, goiMon: 0, bep: 0, bung: 0, thuNgan: 0 }, dishes: {}, sat: 0,
+  lost: { ban: 0, don: 0, goiMon: 0, bep: 0, bung: 0, thuNgan: 0 }, dishes: {}, sat: 0, tripIn: {}, tripOut: {}, tripKept: 0,
 })
 
 interface Worker {
@@ -50,18 +51,30 @@ interface BranchCache {
   /** số nhóm khách mỗi ngày theo loại khách */
   rate: number[]
   total: number
+  /** thu nhập trung bình của khách đến quán, theo loại khách */
+  income: number[]
+  /** độ hợp thực đơn và giá theo [loại khách x mức thu nhập] */
+  fit: Float64Array
+  tier: number
+  /** sức hút lúc này, đã tính bàn trống; 0 = không nhận thêm khách */
+  pull: number
+  free: boolean
+  cheapest: number
 }
 interface Cache {
   slot: number
   key: object
   built: number
   list: BranchCache[]
+  /** các ô phố đông thêm nhờ nhiều loại quán gần nhau */
+  bonus: Float64Array
 }
 const caches = new WeakMap<GameState, Cache>()
 /** Giá, thực đơn, đồ đạc đổi nhưng đất và nhân sự thì không */
 export const dropShops = (state: GameState) => void caches.delete(state)
 export function dropCache(state: GameState) {
   caches.delete(state)
+  cityCells.delete(state)
   dropIndex(state)
 }
 
@@ -82,15 +95,38 @@ const DECAY: Float64Array[] = Array.from({ length: N * N }, (_, id) => {
   const y = Math.floor(id / N)
   return Float64Array.from({ length: G * G }, (_, c) => Math.exp(-(Math.abs((c % G) * 2 + 0.5 - x) + Math.abs(Math.floor(c / G) * 2 + 0.5 - y)) / D.distanceDecay))
 })
-const zoneCells = new WeakMap<GameState['lots'], number[][]>()
-function cellsOf(state: GameState) {
-  let z = zoneCells.get(state.lots)
-  if (!z) {
-    z = Array.from({ length: G * G }, () => ZONES.map(() => 0))
-    for (const l of state.lots) z[Math.floor(l.y / 2) * G + Math.floor(l.x / 2)]![ZONES.indexOf(l.zone)]!++
-    zoneCells.set(state.lots, z)
+/** Mức thu nhập làm tròn tới chục, để tính trước độ hợp thực đơn */
+const LEVELS = 10
+const levelOf = (income: number) => Math.min(LEVELS - 1, Math.max(0, Math.round(income / 10) - 1))
+interface Cell {
+  /** khách mỗi ngày của ô: [khu, loại khách] */
+  need: { zone: number; mix: number[] }[]
+  income: number
+  level: number
+}
+const cityCells = new WeakMap<GameState, { day: number; cells: Cell[] }>()
+/** Khi mật độ, thu nhập đổi giữa ngày (chỉ xảy ra trong kiểm thử) thì gọi dropCache */
+function cellsOf(state: GameState): Cell[] {
+  const old = cityCells.get(state)
+  if (old && old.day === state.day) return old.cells
+  const cells: Cell[] = Array.from({ length: G * G }, () => ({ need: [], income: 0, level: 0 }))
+  const sum = cells.map(() => 0)
+  for (const l of state.lots) {
+    const i = Math.floor(l.y / 2) * G + Math.floor(l.x / 2)
+    const c = cells[i]!
+    const zone = ZONES.indexOf(l.zone)
+    let n = c.need.find((x) => x.zone === zone)
+    if (!n) c.need.push((n = { zone, mix: TYPES.map(() => 0) }))
+    mixOf(l).forEach((m, t) => (n.mix[t]! += m * l.density))
+    c.income += l.income * l.density
+    sum[i]! += l.density
   }
-  return z
+  cells.forEach((c, i) => {
+    c.income /= sum[i]!
+    c.level = levelOf(c.income)
+  })
+  cityCells.set(state, { day: state.day, cells })
+  return cells
 }
 
 export function dayCurve(kind: keyof typeof D.curves, phaseTime: number) {
@@ -108,6 +144,16 @@ function ownAll(s: Staff): Worker['fx'] {
   for (const k of ['cook', 'cookNuoc', 'cookNuong', 'cookBot', 'cookBig', 'cost', 'quality', 'take', 'serve', 'clean', 'cleanBig', 'pay', 'payBig', 'sub'] as FxKey[]) fx[k] = ownFx(s, k)
   ownMemo.set(s.skills, { n: s.skills.length, fx })
   return fx
+}
+function fitTable(b: Branch, price: number) {
+  const out = new Float64Array(TYPES.length * LEVELS)
+  TYPES.forEach((t, i) => {
+    for (let q = 0; q < LEVELS; q++) {
+      const income = (q + 1) * 10
+      out[i * LEVELS + q] = menuFit(b.menu, t, income) * (price / fairPrice(income)) ** -(C.types[t].priceSense * 1.6 * (50 / income) ** CONFIG.city.priceSenseExp)
+    }
+  })
+  return out
 }
 function buildBranch(state: GameState, b: Branch): BranchCache {
   const owner = state.players[b.owner]!
@@ -142,6 +188,7 @@ function buildBranch(state: GameState, b: Branch): BranchCache {
     speedMul: 1 + managerBonus(managers) + fx.lead, kitchenMul: 1 + CONFIG.buildingEffect.kitchenSpeed * Math.min(extras.kitchen, CONFIG.buildingEffect.maxStack),
     patience: 1 + (waiters ? wp / waiters : 0) + fx.patience + seat.comfort, price: priceLevel(owner, b), maxSeats: seat.tables.reduce((m, t) => Math.max(m, t.seats), 0),
     school: hasSchool(state, owner), cleaner, cashier, ready: chef && waiters > 0 && !owner.bankrupt && b.menu.length > 0 && stoves.length > 0 && b.tables.length > 0, rate: [0, 0, 0, 0], total: 0, stale: false,
+    income: [50, 50, 50, 50], fit: fitTable(b, priceLevel(owner, b)), tier: tierOf(b), pull: 0, free: false, cheapest: b.menu.reduce((m, d) => Math.min(m, dishPrice(owner, d, b)), Infinity),
   }
 }
 
@@ -149,59 +196,82 @@ function buildBranch(state: GameState, b: Branch): BranchCache {
 export const fame = (rep: number, level: number, stars: number, menu: number) => (rep / 3) ** D.reputationExp * (1 + D.levelPull * (level - 1)) * (1 + D.starPull * stars) * (1 + D.menuVarietyBonus * (menu - 4))
 
 /** Khách trong thành phố chọn quán theo danh tiếng, khoảng cách, giá và số bàn trống */
-function computeDemand(state: GameState, list: BranchCache[]) {
+function computeDemand(state: GameState, list: BranchCache[], bonus: Float64Array) {
   const ev = eventEffects(state)
   const cells = cellsOf(state)
-  const grow = ev.demand * demandGrowth(state)
-  // nhu cầu của từng khu theo loại khách ở giờ này
-  const zone = ZONES.map((z) => {
-    const Z = CONFIG.zones[z]
-    const base = Z.demand * grow * dayCurve(Z.curve, state.phaseTime) * (z === 'ngoaiO' ? 1 : ev.midDemand)
-    const mix = Z.mix.map((m, i) => m * (TYPES[i] === 'sanhAn' ? ev.gourmet : 1))
-    const sum = mix.reduce((a, m) => a + m, 0)
-    return mix.map((m) => (base * m) / sum)
-  })
-  const need = cells.map((c) => TYPES.map((_, t) => c.reduce((a, n, z) => a + n * zone[z]![t]!, 0)))
-  const util = list.map((c) => {
-    if (!c.ready) return null
+  // khách đi tiếp quán khác cũng tiêu tiền, nên lượt khách đầu giảm bớt để tổng chi tiêu cả phố không đổi
+  const grow = ev.demand * demandGrowth(state) * (CONFIG.trip.on ? state.trips.scale : 1)
+  // nhu cầu theo giờ của từng khu
+  const zone = ZONES.map((z) => grow * dayCurve(CONFIG.zones[z].curve, state.phaseTime) * (z === 'ngoaiO' ? 1 : ev.midDemand))
+  const need = cells.map((c, i) => TYPES.map((t, k) => c.need.reduce((a, n) => a + n.mix[k]! * zone[n.zone]!, 0) * bonus[i]! * (t === 'sanhAn' ? ev.gourmet : 1)))
+  const pull = list.map((c) => {
+    c.pull = 0
+    if (!c.ready) return 0
     const { b } = c
     let queue = 0
     for (const k of b.customers) if (k.state === 'queue') queue++
-    const free = b.tables.some((t) => t.customer === null && !t.dirty)
+    // khách đang trên đường tới cũng sẽ cần bàn
+    let room = 0
+    for (const t of b.tables) if (t.customer === null && !t.dirty) room++
+    for (const w of state.walkers) if (w.to === b.id) room > 0 ? room-- : queue++
+    const free = (c.free = room > 0)
     const avail = free ? 1 : queue >= C.maxQueue ? 0 : D.fullPenalty / (1 + D.queuePenalty * queue * queue)
-    if (!avail) return null
+    if (!avail) return 0
     const l = state.lots[b.lot]!
     let near = 0
     for (const o of list) {
       if (o === c || o.b.kind !== b.kind) continue
       const q = state.lots[o.b.lot]!
-      if (Math.abs(q.x - l.x) + Math.abs(q.y - l.y) <= D.nearDistance) near++
+      if (Math.abs(q.x - l.x) + Math.abs(q.y - l.y) <= D.nearDistance) near += o.tier === c.tier ? 1 : D.otherTierNear
     }
-    const pull =
+    return (c.pull =
       ((fame(b.reputation, b.level, b.stars, b.menu.length) * (1 + CONFIG.buildingEffect.parkingAttract * Math.min(c.extras.parking, CONFIG.buildingEffect.maxStack)) * (1 + c.fx.demand)) /
-        (1 + D.sameKindNear * near)) * avail
-    return TYPES.map((t) => (t === 'giaDinh' && c.maxSeats < C.familySeats ? 0 : pull * c.price ** -(C.types[t].priceSense * 1.6)))
+        (1 + D.sameKindNear * near)) * avail)
   })
   for (const c of list) {
     c.rate = [0, 0, 0, 0]
+    c.income = [0, 0, 0, 0]
     c.total = 0
   }
   for (const snack of [false, true]) {
-    const group = list.map((_, i) => i).filter((i) => util[i] && isSnack(list[i]!.b.kind) === snack)
+    const group = list.filter((c, i) => pull[i] && isSnack(c.b.kind) === snack)
     if (!group.length) continue
-    const decay = group.map((i) => DECAY[list[i]!.b.lot]!)
+    const decay = group.map((c) => DECAY[c.b.lot]!)
     const share = snack ? D.snackShare : 1
     for (let t = 0; t < TYPES.length; t++) {
-      const u = group.map((i) => util[i]![t]!)
-      for (let c = 0; c < cells.length; c++) {
+      const family = TYPES[t] === 'giaDinh'
+      const base = group.map((c) => (family && c.maxSeats < C.familySeats ? 0 : c.pull))
+      const w = new Float64Array(group.length)
+      for (let i = 0; i < cells.length; i++) {
         let sum = D.outside
-        for (let k = 0; k < u.length; k++) sum += u[k]! * decay[k]![c]!
-        const w = (need[c]![t]! * share) / sum
-        for (let k = 0; k < u.length; k++) list[group[k]!]!.rate[t]! += w * u[k]! * decay[k]![c]!
+        const at = t * LEVELS + cells[i]!.level
+        for (let k = 0; k < w.length; k++) sum += w[k] = base[k]! * decay[k]![i]! * group[k]!.fit[at]!
+        const n = (need[i]![t]! * share) / sum
+        for (let k = 0; k < w.length; k++) {
+          const v = n * w[k]!
+          group[k]!.rate[t]! += v
+          group[k]!.income[t]! += v * cells[i]!.income
+        }
       }
     }
   }
-  for (const c of list) c.total = c.rate[0]! + c.rate[1]! + c.rate[2]! + c.rate[3]!
+  for (const c of list) {
+    for (let t = 0; t < TYPES.length; t++) c.income[t] = c.rate[t]! > 0 ? c.income[t]! / c.rate[t]! : 50
+    c.total = c.rate[0]! + c.rate[1]! + c.rate[2]! + c.rate[3]!
+  }
+}
+/** Mỗi ô phố đông thêm chút ít nếu quanh đó có nhiều loại quán */
+function mixBonus(state: GameState, list: BranchCache[]) {
+  const out = new Float64Array(G * G).fill(1)
+  for (let i = 0; i < out.length; i++) {
+    const kinds = new Set<string>()
+    for (const c of list) {
+      const l = state.lots[c.b.lot]!
+      if (c.ready && Math.abs((i % G) * 2 + 0.5 - l.x) + Math.abs(Math.floor(i / G) * 2 + 0.5 - l.y) <= D.nearDistance + 0.5) kinds.add(c.b.kind)
+    }
+    if (kinds.size > 1) out[i] = 1 + Math.min(CONFIG.city.mixMax, CONFIG.city.mixBonus * (kinds.size - 1))
+  }
+  return out
 }
 
 function cacheOf(state: GameState): Cache {
@@ -211,30 +281,105 @@ function cacheOf(state: GameState): Cache {
   if (c && c.key === key)
     for (let i = 0; i < c.list.length; i++) {
       const o = c.list[i]!
-      if (o.stale) c.list[i] = Object.assign(buildBranch(state, o.b), { rate: o.rate, total: o.total })
+      if (o.stale) c.list[i] = Object.assign(buildBranch(state, o.b), { rate: o.rate, total: o.total, income: o.income, pull: o.pull, free: o.free })
     }
   if (c && c.slot === slot && c.key === key) return c
   // phần ít đổi (skill, bếp, giá) giữ lại vài nhịp, chỉ lượng khách là tính lại mỗi 2 giây
   if (c && c.key === key && slot - c.built < 6) c.slot = slot
-  else c = { slot, key, built: slot, list: state.branches.map((b) => buildBranch(state, b)) }
-  if (state.phase === 'open') computeDemand(state, c.list)
+  else {
+    const list = state.branches.map((b) => buildBranch(state, b))
+    c = { slot, key, built: slot, list, bonus: mixBonus(state, list) }
+  }
+  if (state.phase === 'open') computeDemand(state, c.list, c.bonus)
   caches.set(state, c)
   return c
 }
 
-function arrive(state: GameState, c: BranchCache, type: CustomerType) {
+const TR = CONFIG.trip
+/** Độ đói và tiền mang theo của một nhóm vừa ra khỏi nhà */
+function newTrip(state: GameState, type: CustomerType, income: number, snack: boolean): Trip {
+  const H = TR.hunger
+  const tour = state.event?.type === 'duLich' ? TR.tourHunger : 1
+  const [a, b] = TR.budget.range
+  return {
+    hunger: Math.max(15, (H.from + H.span * rnd(state) ** H.exp) * TR.hungerType[type] * tour - (snack ? H.snackLess : 0)), income: Math.round(income), stops: 0, seen: [],
+    budget: Math.round((TR.budget.base + TR.budget.perIncome * income) * (a! + (b! - a!) * rnd(state))),
+  }
+}
+function arrive(state: GameState, c: BranchCache, type: CustomerType, from?: Walker) {
   const def = C.types[type]
   const { b, owner: p } = c
-  const size = Math.min(c.maxSeats, rndInt(state, def.size[0], def.size[1]))
+  const size = from?.size ?? Math.min(c.maxSeats, rndInt(state, def.size[0], def.size[1]))
+  const trip = from?.trip ?? newTrip(state, type, c.income[TYPES.indexOf(type)]!, isSnack(b.kind))
   const weights = b.menu.map((id) => {
     const d = DISH[id]!
-    return d.appeal * def.scale[d.scale] * (dishPrice(p, id, b) / d.price) ** (-1.5 * def.priceSense) * (type === 'khachVoi' ? 5 / d.time : 1)
+    const price = dishPrice(p, id, b)
+    if (price > trip.budget) return 0
+    return d.appeal * def.scale[d.scale] * taste(d.scale, trip.income) * (price / d.price / fairPrice(trip.income)) ** (-1.5 * def.priceSense) * (type === 'khachVoi' ? 5 / d.time : 1)
   })
-  const dish = b.menu[rndWeighted(state, weights)]!
+  // không món nào vừa túi tiền thì gọi món rẻ nhất
+  const dish = weights.some((w) => w > 0) ? b.menu[rndWeighted(state, weights)]! : b.menu.reduce((x, d) => (dishPrice(p, d, b) < dishPrice(p, x, b) ? d : x))
   const patience = def.patience
+  trip.seen.push(b.id)
   b.customers.push({
-    id: state.nextId++, type, size, look: rndInt(state, 0, 9), state: 'queue', patience, maxPatience: patience, table: -1, dish, price: dishPrice(p, dish, b), food: 'none', quality: 0.5, costMul: 1, t: 0, claimed: false,
+    id: from?.id ?? state.nextId++, type, size, look: from?.look ?? rndInt(state, 0, 9), state: 'queue', patience, maxPatience: patience, table: -1, dish, price: dishPrice(p, dish, b), food: 'none', quality: 0.5, costMul: 1, t: 0, claimed: false, trip,
   })
+}
+
+/** Nhóm khách vừa rời quán: còn đói, còn tiền thì tìm quán kế tiếp gần đó, không thì về nhà */
+function leave(state: GameState, c: BranchCache, k: Pick<Customer, 'id' | 'type' | 'size' | 'look' | 'trip'>, sat: number | null) {
+  const { trip } = k
+  const quit = sat === null
+  const done = () => {
+    if (trip.stops) state.trips.count[Math.min(3, trip.stops) - 1]!++
+  }
+  if (!TR.on || state.phase !== 'open' || state.phaseTime > T.openSeconds - T.lastCallSeconds) return done()
+  if (trip.hunger < TR.hungryFrom || trip.stops >= TR.maxStops || trip.seen.length > TR.maxStops || (k.type === 'khachVoi' && trip.stops)) return done()
+  const here = state.lots[c.b.lot]!
+  const t = TYPES.indexOf(k.type)
+  const ateMain = !quit && !isSnack(c.b.kind)
+  const list = caches.get(state)!.list
+  const weights = list.map((o) => {
+    if (!o.pull || trip.seen.includes(o.b.id) || o.cheapest > trip.budget || o.maxSeats < k.size) return 0
+    const l = state.lots[o.b.lot]!
+    const d = Math.abs(l.x - here.x) + Math.abs(l.y - here.y)
+    if (d > TR.radius) return 0
+    const snack = isSnack(o.b.kind)
+    return o.pull * (o.free ? 1 : TR.crowded) * o.fit[t * LEVELS + levelOf(trip.income)]! * Math.exp(-d / D.distanceDecay) * (snack ? (ateMain ? TR.snackAfterMain : 1) : trip.hunger < 35 ? TR.mainWhenLight : 1) * (sat !== null && sat >= TR.happyFrom && o.b.owner === c.b.owner ? TR.sameOwner : 1)
+  })
+  const sum = weights.reduce((a, w) => a + w, 0)
+  if (sum <= 0) return done()
+  const pick = rndWeighted(state, [...weights, TR.goHome])
+  const next = list[pick]
+  if (!next) return done()
+  const l = state.lots[next.b.lot]!
+  state.walkers.push({ id: k.id, type: k.type, size: k.size, look: k.look, trip, from: c.b.id, to: next.b.id, t: 0, dur: TR.walk.base + TR.walk.perLot * (Math.abs(l.x - here.x) + Math.abs(l.y - here.y)), quit })
+  const st = c.b.stats
+  st.tripOut[next.b.id] = (st.tripOut[next.b.id] ?? 0) + 1
+  if (next.b.owner === c.b.owner) st.tripKept++
+}
+function tickWalkers(state: GameState, list: BranchCache[], dt: number) {
+  if (!state.walkers.length) return
+  let gone = false
+  for (const w of [...state.walkers]) {
+    w.t += dt
+    if (w.t < w.dur) continue
+    gone = true
+    const c = list.find((x) => x.b.id === w.to)
+    if (c && c.b.customers.length > c.b.tables.length + C.maxQueue) {
+      // tới nơi thì quán chật kín: xem quán khác gần đó
+      w.trip.seen.push(c.b.id)
+      leave(state, c, w, null)
+      continue
+    }
+    if (!c?.ready) {
+      if (w.trip.stops) state.trips.count[Math.min(3, w.trip.stops) - 1]!++
+      continue
+    }
+    c.b.stats.tripIn[w.from] = (c.b.stats.tripIn[w.from] ?? 0) + 1
+    arrive(state, c, w.type, w)
+  }
+  if (gone) state.walkers = state.walkers.filter((w) => w.t < w.dur)
 }
 
 function rate(state: GameState, b: Branch, target: number, size: number, bonus: number) {
@@ -249,6 +394,7 @@ function lose(state: GameState, c: BranchCache, k: Customer) {
   b.stats.lost[why] += k.size
   // khách chưa có bàn chỉ hơi thất vọng, khách đã ngồi mà bị bỏ quên thì giận hơn
   rate(state, b, CONFIG.reputation.lostTarget + (k.state === 'queue' ? 1.3 : 0), k.size, 0)
+  leave(state, c, k, null)
 }
 
 export function satisfaction(q: { quality: number; wait: number; priceRatio: number; garden: number; type: CustomerType; fx?: number }) {
@@ -262,7 +408,7 @@ function payUp(state: GameState, c: BranchCache, k: Customer) {
   const { b, owner: p, fx } = c
   const def = C.types[k.type]
   const extra = fx.sat + (k.type === 'giaDinh' ? fx.satFamily : k.type === 'sanhAn' ? fx.satGourmet : k.type === 'khachVoi' ? fx.satRush : 0)
-  const sat = satisfaction({ quality: k.quality, wait: Math.max(0, k.patience / k.maxPatience), priceRatio: k.price / DISH[k.dish]!.price, garden: c.garden, type: k.type, fx: extra })
+  const sat = satisfaction({ quality: k.quality, wait: Math.max(0, k.patience / k.maxPatience), priceRatio: k.price / DISH[k.dish]!.price / fairPrice(k.trip.income), garden: c.garden, type: k.type, fx: extra })
   // mỗi bậc Sao Bếp Vàng cộng thêm xu trên từng suất
   const money = Math.round(k.price * k.size * (1 + fx.bill + (sat > 0.65 ? def.tip + fx.tip : 0))) + b.stars * CONFIG.shop.star.perServing * k.size
   p.cash += money
@@ -274,6 +420,13 @@ function payUp(state: GameState, c: BranchCache, k: Customer) {
   b.stats.dishes[k.dish] = (b.stats.dishes[k.dish] ?? 0) + k.size
   rate(state, b, sat * 5, k.size, fx.rep)
   addShopXp(state, b, k.size, fx.shopXp)
+  const { trip } = k
+  if (trip.stops || trip.seen.length > 1) state.trips.more += money
+  else state.trips.first += money
+  trip.stops++
+  trip.hunger -= TR.fill[DISH[k.dish]!.scale]
+  trip.budget -= k.price
+  leave(state, c, k, sat)
 }
 
 function freeTable(b: Branch, c: Customer, dirty: boolean) {
@@ -381,7 +534,7 @@ function tickBranch(state: GameState, c: BranchCache, dt: number, ev: ReturnType
   const { b, owner: p } = c
   if (c.extras.takeaway.length) {
     let inc = 0
-    for (const l of c.extras.takeaway) inc += CONFIG.buildingEffect.takeawayIncome[l.zone]
+    for (const l of c.extras.takeaway) inc += takeawayIncome(l)
     inc *= (b.reputation / 3) * ev.takeaway * demandGrowth(state) * (dt / T.openSeconds)
     p.cash += inc
     b.stats.takeaway += inc
@@ -398,7 +551,7 @@ function tickBranch(state: GameState, c: BranchCache, dt: number, ev: ReturnType
   for (const k of b.customers) {
     if (k.state === 'eat') {
       k.t += dt
-      if (k.t >= C.eatTime) {
+      if (k.t >= C.eatTime[DISH[k.dish]!.scale]) {
         k.state = 'pay'
         k.claimed = false
       }
@@ -482,11 +635,15 @@ function tickBranch(state: GameState, c: BranchCache, dt: number, ev: ReturnType
 
 export function tickBranches(state: GameState, dt: number, onLevel: (p: Player, s: Staff) => void) {
   const ev = eventEffects(state)
-  for (const c of cacheOf(state).list) if (!c.owner.bankrupt) tickBranch(state, c, dt, ev, onLevel)
+  const { list } = cacheOf(state)
+  tickWalkers(state, list, dt)
+  for (const c of list) if (!c.owner.bankrupt) tickBranch(state, c, dt, ev, onLevel)
 }
 
 /** Hết giờ: khách đang ăn trả tiền rồi về, khách chưa có món về mà không trừ danh tiếng */
 export function closeBranches(state: GameState) {
+  for (const w of state.walkers) if (w.trip.stops) state.trips.count[Math.min(3, w.trip.stops) - 1]!++
+  state.walkers = []
   for (const c of cacheOf(state).list) {
     const { b } = c
     for (const k of b.customers) if (k.state === 'eat' || k.state === 'pay' || k.food === 'ready' || k.food === 'serving') payUp(state, c, k)
@@ -499,6 +656,12 @@ export function closeBranches(state: GameState) {
     for (const s of staffOf(state, b.id)) s.task = null
     b.yesterdayGroups = b.stats.groups + Math.round(Object.values(b.stats.lost).reduce((a, n) => a + n, 0) / 1.7)
   }
+}
+/** Đầu ngày: chỉnh lượng khách ban đầu theo phần chi tiêu của các lượt ghé tiếp hôm qua */
+export function resetTrips(state: GameState) {
+  const { first, more, scale } = state.trips
+  const want = first > 0 ? first / (first + more) : 1
+  state.trips = { first: 0, more: 0, count: [0, 0, 0], scale: Math.round((scale * 0.4 + want * 0.6) * 1e4) / 1e4 }
 }
 /** Tác dụng chung của quán, dùng khi chốt sổ */
 const fxMemo = new WeakMap<object, Map<number, Record<FxKey, number>>>()

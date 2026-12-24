@@ -1,11 +1,15 @@
 import { CONFIG, ZONE_NAMES } from '../../shared/config.ts'
-import { CUISINES, isSnack, SNACKS } from '../../shared/data/dishes.ts'
+import { CUISINES, isSnack, SCALE_NAMES, SNACKS } from '../../shared/data/dishes.ts'
 import { dec, num, pct, xu } from '../../shared/format.ts'
 import type { BuildingType, ShopKind } from '../../shared/types.ts'
 import type { ClientView, LotView } from '../../shared/view.ts'
 import { S } from '../state.ts'
-import { act, badge, can, confirmBtn, free, head, kindName, lotName, medals, plansBox, rank } from './bits.ts'
+import { lotAdvice } from '../../shared/rules/estimate.ts'
+import { peakHour, takeawayIncome } from '../../shared/rules/city.ts'
+import { LAYER_IDS, LAYERS, layerRange } from './layers.ts'
+import { act, badge, can, confirmBtn, free, head, kindLow, kindName, lotName, medals, plansBox, rank } from './bits.ts'
 import { esc } from './html.ts'
+import { ICON } from './icons.ts'
 
 const N = CONFIG.land.size
 export const touches = (v: ClientView, l: LotView) => [l.x > 0 && l.id - 1, l.x < N - 1 && l.id + 1, l.y > 0 && l.id - N, l.y < N - 1 && l.id + N].some((n) => n !== false && v.lots[n]!.owner === v.you)
@@ -27,12 +31,54 @@ function calendar(v: ClientView): string {
     <div class="small soft">Trung tâm, khu hành chính, khu nhà giàu chỉ mua được qua phiên này. Ai cũng tham gia được, không cần đất kề bên.</div></div>`
 }
 
+/** Nút chọn lớp dữ liệu; thang màu luôn kèm số ở hai đầu và ở giữa */
+function layerBox(v: ClientView) {
+  const id = S.layer
+  const btn = (k: string, t: string, on: boolean) => `<button class="${on ? 'on' : ''}" data-do="layer" data-k="${k}" aria-pressed="${on}">${t}</button>`
+  let scale = ''
+  if (id) {
+    const L = LAYERS[id]
+    const { lo, hi } = layerRange(v, id)
+    scale = `<div class="small soft">${L.hint}.</div><div class="scale" style="background:linear-gradient(90deg, ${L.ramp.join(', ')})"></div><div class="row sp num"><span>${L.text(lo)}</span><span>${L.text((lo + hi) / 2)}</span><span>${L.text(hi)}</span></div>`
+  }
+  return `<div class="box col"><div class="b">Lớp dữ liệu</div><div class="opts">${btn('', 'Phố xá', !id)}${LAYER_IDS.map((k) => btn(k, LAYERS[k].name, id === k)).join('')}</div>${scale}</div>`
+}
+let memo: { v: ClientView; lot: number; html: string } | null = null
+/** Lời khuyên cho lô chưa có quán: khoảng lãi, món hợp, đối thủ. Tính hơi nặng nên nhớ lại theo từng gói dữ liệu. */
+function advice(v: ClientView, l: LotView) {
+  if (memo?.v === v && memo.lot === l.id) return memo.html
+  const a = lotAdvice(v, l)
+  const [h0, h1] = peakHour(l.zone)
+  const cheap = isSnack(a.plan.shop)
+  const html = `<div class="kv">
+    <span>Mật độ</span><span>${num(Math.round(l.density))} nhóm/ngày</span>
+    <span>Thu nhập</span><span>${num(Math.round(l.income))}/100</span>
+    <span>Giờ cao điểm</span><span>${h0} đến ${h1} giờ</span>
+    <span>Quy mô món hợp</span><span>${SCALE_NAMES[a.scale].toLowerCase()}</span>
+    <span>Xu hướng giá đất</span><span>${Math.abs(l.trend) < 0.01 ? 'đứng yên' : `${l.trend > 0 ? 'còn tăng' : 'còn giảm'} ${pct(Math.abs(l.trend))}`}</span>
+    <span>Quán khác trong 3 lô</span><span>${a.rivals.length ? a.rivals.length : 'chưa có'}</span></div>
+    ${a.rivals.length ? `<div class="small soft">${a.rivals.slice(0, 3).map((r) => esc(r.shop!.name)).join(', ')}${a.rivals.length > 3 ? ` và ${a.rivals.length - 3} quán khác` : ''}</div>` : ''}
+    ${l.shop ? '' : `<div class="tip small">${a.high > 0 ? `<b>Lãi ước tính ${num(a.low)} đến ${num(a.high)} xu mỗi ngày</b> khi quán đã đứng vững, hợp nhất là ${kindLow(a.plan.shop)}${cheap ? '' : ` bán món ${SCALE_NAMES[a.plan.scale].toLowerCase()}`}. Hoàn vốn cả đất lẫn quán chừng ${Math.max(1, Math.round(a.payback * 0.85))} đến ${Math.round(a.payback * 1.6)} ngày.` : 'Mở quán ở đây lúc này khó có lãi.'}</div>`}`
+  memo = { v, lot: l.id, html }
+  return html
+}
+function news(v: ClientView) {
+  const list = v.projects.filter((p) => p.status !== 'huy' && (p.status !== 'xong' || p.doneDay >= v.day - 3))
+  if (!list.length) return ''
+  return `<div class="box col"><h3>Tin quy hoạch</h3>${list.map((p) => {
+    const D = CONFIG.projects.defs[p.type]
+    const l = v.lots[p.lot]!
+    const when = p.status === 'tin' ? `Khả năng thành ${p.chance}%, khởi công ngày ${p.startDay}` : p.status === 'dangLam' ? `Đang làm, xong ngày ${p.doneDay}` : `Vừa xong ngày ${p.doneDay}`
+    return `<div class="line"><button class="ghost link b" data-do="gotolot" data-id="${p.lot}">${D.name}, ${lotName(l)}</button><div class="small">${when}.</div><div class="small soft">${D.desc}</div></div>`
+  }).join('')}</div>`
+}
+
 export function mapPanel(v: ClientView): string {
   const l = S.lot === null ? null : v.lots[S.lot]!
   const legend = `<div class="box"><table class="t2"><tr><th>Người chơi</th><th>Sao</th><th>Quán</th><th>Lô</th></tr>${v.players
     .map((p) => `<tr><td>${badge(v, p.id)} <b>${esc(p.name)}</b>${p.id === v.you ? ' (bạn)' : ''}${p.bankrupt ? ' <span class="minus">phá sản</span>' : ''}<div class="small soft">Danh tiếng ${dec(p.reputation)}${p.personality ? `. ${CONFIG.ai.personalities[p.personality].name}` : p.substitute ? '. Máy đang quản lý thay' : ''}</div></td><td>${p.stars}</td><td>${p.branches}</td><td>${p.lots}</td></tr>`)
     .join('')}</table><div class="small soft" style="margin-top:6px">Sao là tổng Sao Bếp Vàng. Chiếm ${Math.ceil(v.lots.length * CONFIG.win.landShare)} lô là thắng ngay${v.totalDays ? '' : ' (không áp dụng ở chế độ Vô tận)'}.</div></div>`
-  return `${head('Bản đồ')}<div class="body"><div class="row"><button class="grow" data-do="mapview" data-k="nha">Về quán tôi</button><button class="grow" data-do="mapview" data-k="all">Cả thành phố</button></div>${l ? lotBox(v, l) : '<div class="tip">Chạm vào một lô đất để xem. Viền xanh lá là lô bạn mua được, biểu tượng búa là lô sắp hoặc đang đấu giá. Kéo để di chuyển, cuộn chuột hoặc chụm hai ngón để phóng to.</div>'}${plansBox(v)}${calendar(v)}${legend}</div>`
+  return `${head('Bản đồ')}<div class="body"><div class="row"><button class="grow" data-do="mapview" data-k="nha">Về quán tôi</button><button class="grow" data-do="mapview" data-k="all">Cả thành phố</button></div>${layerBox(v)}${l ? lotBox(v, l) : '<div class="tip">Chạm vào một lô đất để xem. Viền xanh lá là lô bạn mua được, biểu tượng búa là lô sắp hoặc đang đấu giá. Kéo để xoay, phóng to rồi thì kéo để di chuyển. Cuộn chuột hoặc chụm hai ngón để phóng to.</div>'}${news(v)}${plansBox(v)}${calendar(v)}${legend}</div>`
 }
 
 function lotBox(v: ClientView, l: LotView) {
@@ -68,7 +114,7 @@ function lotBox(v: ClientView, l: LotView) {
     ${l.shop ? `<span>Cấp</span><span>${l.shop.level}</span><span>Danh hiệu</span><span>${rank(l.shop)}</span><span>Danh tiếng</span><span>${dec(l.shop.reputation)}/5</span><span>Mức giá</span><span>${pct(l.shop.price)} giá gợi ý</span>` : ''}
     <span>Giá đất</span><span>${xu(l.price)}</span>
     ${l.building ? `<span>Giá trị cả công trình</span><span>${xu(l.value)}</span>` : ''}
-    ${l.protectedUntil > v.day && l.owner !== null ? `<span>Bảo vệ đến</span><span>ngày ${l.protectedUntil}</span>` : ''}</div>${out}</div>`
+    ${l.protectedUntil > v.day && l.owner !== null ? `<span>Bảo vệ đến</span><span>ngày ${l.protectedUntil}</span>` : ''}</div>${advice(v, l)}${l.pledged ? '<div class="row small"><span class="lock">' + ICON.khoa + '</span><span class="grow">Đang thế chấp ngân hàng nên chưa bán hoặc phá được.</span><button data-do="nav" data-k="nganhang">Xem</button></div>' : ''}${out}</div>`
 }
 
 function buildList(v: ClientView, l: LotView) {
@@ -77,10 +123,10 @@ function buildList(v: ClientView, l: LotView) {
   const row = (k: BuildingType, name: string, desc: string, off: boolean, shop?: ShopKind) => `<div class="row sp line"><div class="grow"><div class="b">${name}</div><div class="small soft">${desc}</div></div><button class="gold" ${off || !can(v, v.buildCosts[k]) ? 'disabled' : ''} ${act({ type: 'build', lot: l.id, building: k, shop })}>${num(v.buildCosts[k])} xu</button></div>`
   const shops = v.me.branchLock
     ? `<div class="soft">${v.me.branchLock}</div>`
-    : `<div class="opts">${[...CUISINES, ...SNACKS].map((k) => `<button class="${S.kind === k ? 'on' : ''}" data-do="kind" data-k="${k}">${kindName(k)}</button>`).join('')}</div>${S.kind ? row(isSnack(S.kind) ? 'snack' : 'branch', `Mở ${kindName(S.kind).toLowerCase()}`, `${CONFIG.buildings[isSnack(S.kind) ? 'snack' : 'branch'].desc}${v.me.owned.some((d) => d.startsWith(S.kind + '-')) ? ' Dùng ngay được các món bạn đã học.' : ''}`, false, S.kind) : '<div class="small soft">Chọn loại quán muốn mở.</div>'}`
+    : `<div class="opts">${[...CUISINES, ...SNACKS].map((k) => `<button class="${S.kind === k ? 'on' : ''}" data-do="kind" data-k="${k}">${kindName(k)}</button>`).join('')}</div>${S.kind ? row(isSnack(S.kind) ? 'snack' : 'branch', `Mở ${kindLow(S.kind)}`, `${CONFIG.buildings[isSnack(S.kind) ? 'snack' : 'branch'].desc}${v.me.owned.some((d) => d.startsWith(S.kind + '-')) ? ' Dùng ngay được các món bạn đã học.' : ''}`, false, S.kind) : '<div class="small soft">Chọn loại quán muốn mở.</div>'}`
   const others = (Object.keys(CONFIG.buildings) as BuildingType[]).filter((k) => k !== 'branch' && k !== 'snack').map((k) => {
     const b = CONFIG.buildings[k]
-    const extra = k === 'takeaway' ? ` Khoảng ${num((CONFIG.buildingEffect.takeawayIncome[l.zone] * v.me.reputation) / 3)} xu mỗi ngày.` : ''
+    const extra = k === 'takeaway' ? ` Khoảng ${num(Math.round((takeawayIncome(l) * v.me.reputation) / 3))} xu mỗi ngày.` : ''
     return row(k, b.name, `${b.desc}${extra} Phí ${b.upkeep} xu/ngày.`, k === 'school' && v.me.school)
   })
   return zone ? `<div class="warn small"><b>Chưa xây được ở ${ZONE_NAMES[l.zone].toLowerCase()}.</b> ${zone} Trong lúc chờ, đất vẫn đóng thuế.</div>` : `<div class="b">Mở quán trên lô này</div>${shops}<div class="b">Công trình phụ trợ</div>${others.join('')}`

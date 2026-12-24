@@ -3,6 +3,7 @@ import { CONFIG, RARITY } from '../src/shared/config.ts'
 import { CUISINES, CUISINE_DISHES } from '../src/shared/data/dishes.ts'
 import { aiTick } from '../src/shared/rules/ai.ts'
 import { createGame, tick } from '../src/shared/rules/engine.ts'
+import { debtOf } from '../src/shared/rules/bank.ts'
 import { ranking } from '../src/shared/rules/finance.ts'
 import { branchesOf, lotsOf } from '../src/shared/rules/land.ts'
 import type { AiLevel, Personality } from '../src/shared/types.ts'
@@ -23,7 +24,7 @@ while (s.status === 'playing') {
     const top = bs.reduce((a, b) => (b.stars * 100 + b.level > a.stars * 100 + a.level ? b : a), bs[0]!)
     const r = p.reports[p.reports.length - 1]
     const rar = RARITY.map((n, i) => [n, p.staff.filter((x) => x.rarity === i).length]).filter((x) => x[1]).map((x) => x.join('')).join(' ')
-    console.log(`${p.name.padEnd(9)} tiền ${Math.round(p.cash)} nợ ${p.debt} ts ${p.history[p.history.length - 1]?.assets} lô ${lotsOf(s, p.id).length} quán ${bs.length} lãi ${r?.profit} thu ${r?.stats.revenue} khách ${r?.stats.served} lương ${r?.stats.wages} mất ${r ? JSON.stringify(r.stats.lost) : ''}${p.bankrupt ? ' PHÁ SẢN' : ''}`)
+    console.log(`${p.name.padEnd(9)} tiền ${Math.round(p.cash)} nợ ${debtOf(p)} ts ${p.history[p.history.length - 1]?.assets} lô ${lotsOf(s, p.id).length} quán ${bs.length} lãi ${r?.profit} thu ${r?.stats.revenue} khách ${r?.stats.served} lương ${r?.stats.wages} mất ${r ? JSON.stringify(r.stats.lost) : ''}${p.bankrupt ? ' PHÁ SẢN' : ''}`)
     if (top) console.log(`          tốt nhất: ${top.kind} cấp ${top.level} sao ${top.stars}${top.recognized ? ' (CN)' : ''} dt ${top.reputation.toFixed(2)} phòng ${top.room} bàn ${top.tables.length} bếp ${top.items.filter((i) => i.t.startsWith('bep')).length} món ${top.menu.length}; nv ${p.staff.length}: ${rar}; đã học ${p.owned.length}`)
   }
 }

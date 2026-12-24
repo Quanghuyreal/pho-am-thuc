@@ -1,6 +1,6 @@
 import { ITEM } from '../../shared/data/shop.ts'
 import { doorOf, footprint, groupOf, roomSize, seating } from '../../shared/rules/layout.ts'
-import type { Placed } from '../../shared/types.ts'
+import type { Placed, Rotation } from '../../shared/types.ts'
 
 export interface P2 {
   x: number
@@ -22,7 +22,8 @@ export interface RoomLayout {
   size: number
   tables: SceneTable[]
   stoves: { item: Placed; spot: P2 }[]
-  counter: P2 & { r: 0 | 1 }
+  counterItem: Placed | undefined
+  counter: P2 & { r: Rotation }
   counterSpot: P2
   door: P2
   /** đường đi tránh đồ đạc, ưu tiên lối trống hơn là lách qua ghế */
@@ -36,7 +37,7 @@ export function seatsOf(i: Placed, n: number): Omit<Seat, 'chair'>[] {
     // ngồi xen kẽ hai bên để bàn ít ghế vẫn cân đối
     const side = k % 2
     const at = Math.floor(k / 2) + 0.5
-    return i.r ? { x: i.x + (side ? 2.4 : 0.6), y: i.y + at, dir: (side ? 3 : 2) as 2 | 3 } : { x: i.x + at, y: i.y + (side ? 2.4 : 0.6), dir: (side ? 1 : 0) as 0 | 1 }
+    return i.r & 1 ? { x: i.x + (side ? 2.4 : 0.6), y: i.y + at, dir: (side ? 3 : 2) as 2 | 3 } : { x: i.x + at, y: i.y + (side ? 2.4 : 0.6), dir: (side ? 1 : 0) as 0 | 1 }
   })
   return all.slice(0, n)
 }
@@ -49,7 +50,7 @@ export function sceneLayout(b: { items: Placed[]; room: number; chairs: Record<s
     const [w, h] = footprint(i)
     const out: [number, number, boolean][] = []
     const table = groupOf(i.t) === 'ban'
-    for (let dx = 0; dx < w; dx++) for (let dy = 0; dy < h; dy++) out.push([i.x + dx, i.y + dy, !table || (i.r ? dx === 1 : dy === 1)])
+    for (let dx = 0; dx < w; dx++) for (let dy = 0; dy < h; dy++) out.push([i.x + dx, i.y + dy, !table || (i.r & 1 ? dx === 1 : dy === 1)])
     return out.filter(([x, y]) => x >= 0 && y >= 0 && x < size && y < size)
   }
   for (const i of on) if (groupOf(i.t) !== 'tuong') for (const [x, y, solid] of cells(i)) cost[y * size + x] = solid ? Infinity : 4
@@ -119,7 +120,7 @@ export function sceneLayout(b: { items: Placed[]; room: number; chairs: Record<s
   const tables = seating(b).tables.map((t): SceneTable => {
     const item = on.find((i) => i.id === t.item)!
     const len = ITEM[item.t]!.seats! / 2
-    const plates = Array.from({ length: len }, (_, k) => (item.r ? { x: item.x + 1.5, y: item.y + k + 0.5 } : { x: item.x + k + 0.5, y: item.y + 1.5 }))
+    const plates = Array.from({ length: len }, (_, k) => (item.r & 1 ? { x: item.x + 1.5, y: item.y + k + 0.5 } : { x: item.x + k + 0.5, y: item.y + 1.5 }))
     return { item, plates, seats: seatsOf(item, t.seats).map((s) => ({ ...s, chair: kinds[used++] ?? 'gheGo' })), spot: spotOf(item) }
   })
   const quay = on.find((i) => i.t === 'quay')
@@ -127,6 +128,7 @@ export function sceneLayout(b: { items: Placed[]; room: number; chairs: Record<s
     size, tables, door, route,
     stoves: on.filter((i) => groupOf(i.t) === 'bep').sort((x, y) => (ITEM[y.t]!.speed ?? 1) - (ITEM[x.t]!.speed ?? 1)).map((item) => ({ item, spot: spotOf(item) })),
     counter: quay ? { x: quay.x, y: quay.y, r: quay.r } : { x: size - 1, y: size - 4, r: 1 },
+    counterItem: quay,
     counterSpot: quay ? spotOf(quay) : door,
   }
 }

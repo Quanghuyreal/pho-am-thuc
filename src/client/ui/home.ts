@@ -3,7 +3,7 @@ import { CUISINES, CUISINE_NAMES, DISH, type Cuisine } from '../../shared/data/d
 import { START_SHOPS } from '../../shared/rules/engine.ts'
 import { hoursToDays } from '../../shared/rules/pace.ts'
 import type { AiLevel } from '../../shared/types.ts'
-import { iconSvg } from '../art/buildings.ts'
+import { iconSvg } from './icons.ts'
 import { S } from '../state.ts'
 import { PLAYER_STYLES } from '../theme.ts'
 import { dishPic } from './bits.ts'

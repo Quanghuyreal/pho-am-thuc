@@ -21,11 +21,19 @@ export function sendHome(state: GameState, player: number, lost: Branch) {
   if (!homes.length) p.staff = p.staff.filter((s) => s.branchId !== lost.id)
 }
 
+/** Chủ cũ mất quán: nhân viên về quán khác, và nếu đó là nhà hàng đầu tiên thì quán cấp cao nhất còn lại thay thế */
+export function loseBranch(state: GameState, player: number, b: Branch) {
+  sendHome(state, player, b)
+  const p = state.players[player]!
+  if (p.firstBranch !== b.id) return
+  p.firstBranch = branchesOf(state, player).filter((x) => x !== b).sort((x, y) => y.level - x.level)[0]?.id ?? 0
+}
+
 /** Chuyển lô (cùng công trình) cho chủ mới */
 export function giveLot(state: GameState, l: Lot, to: number) {
   const from = l.owner
   const b = branchAt(state, l.id)
-  if (b && from !== null) sendHome(state, from, b)
+  if (b && from !== null) loseBranch(state, from, b)
   l.owner = to
   l.start = false
   l.protectedUntil = state.day + CONFIG.takeover.protectDays

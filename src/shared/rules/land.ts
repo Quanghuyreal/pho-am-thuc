@@ -1,24 +1,28 @@
 import { CONFIG } from '../config.ts'
+import { isSnack } from '../data/dishes.ts'
 import type { Branch, BuildingType, GameState, Lot, Player, Staff, Zone } from '../types.ts'
+import { baseMetrics } from './city.ts'
 import { costMul, landGrowth, roundCost } from './pace.ts'
 
 const N = CONFIG.land.size
 
-/** Khu đặc biệt: trung tâm ở giữa, hai khu hành chính và hai khu nhà giàu đối xứng qua tâm bản đồ */
+/** Trung tâm ở giữa; các khu hành chính, nhà giàu, sinh viên và công nhân đối xứng qua tâm bản đồ */
 export function zoneAt(x: number, y: number): Zone {
   const inside = (x0: number, y0: number, x1: number, y1: number) => x >= x0 && x <= x1 && y >= y0 && y <= y1
   if (inside(6, 6, 9, 9)) return 'trungTam'
   if (inside(3, 4, 4, 6) || inside(11, 9, 12, 11)) return 'hanhChinh'
   if (inside(11, 4, 12, 6) || inside(3, 9, 4, 11)) return 'nhaGiau'
-  return Math.min(x, y, N - 1 - x, N - 1 - y) <= 2 ? 'ngoaiO' : 'khuPho'
+  if (inside(2, 2, 13, 3) || inside(2, 12, 13, 13) || inside(2, 7, 5, 8) || inside(10, 7, 13, 8)) return 'sinhVien'
+  return Math.min(x, y, N - 1 - x, N - 1 - y) <= 1 ? 'ngoaiO' : 'khuPho'
 }
 export const isSpecial = (z: Zone) => CONFIG.zones[z].special
 export const lotId = (x: number, y: number) => y * N + x
-export function makeLots(): Lot[] {
+export function makeLots(seed = 0): Lot[] {
   return Array.from({ length: N * N }, (_, id) => {
     const x = id % N
     const y = Math.floor(id / N)
-    return { id, x, y, zone: zoneAt(x, y), owner: null, building: null, invested: 0, start: false, protectedUntil: 0 }
+    const zone = zoneAt(x, y)
+    return { id, x, y, zone, owner: null, building: null, invested: 0, start: false, protectedUntil: 0, priceMul: 1, ...baseMetrics(seed, x, y, zone) }
   })
 }
 
@@ -36,11 +40,11 @@ export const neighbors = (lot: number) => NEAR4[lot]!
 export const isAdjacent = (state: Pick<GameState, 'lots'>, player: number, lot: number) => NEAR4[lot]!.some((n) => state.lots[n]!.owner === player)
 export const isShop = (b: BuildingType | null) => b === 'branch' || b === 'snack'
 
-/** Giá đất = giá gốc theo khu x tăng theo thời gian x mức phát triển xung quanh */
+/** Giá đất = giá gốc theo khu x tăng theo thời gian x mật độ và thu nhập (đuổi theo chậm) x mức phát triển xung quanh */
 export function landPrice(state: GameState, lot: Lot): number {
   let dev = 0
   for (const n of NEAR8[lot.id]!) if (state.lots[n]!.building) dev++
-  return Math.round((CONFIG.zones[lot.zone].price * landGrowth(state) * (1 + dev * CONFIG.land.devPerNeighbor)) / 10) * 10
+  return Math.round((CONFIG.zones[lot.zone].price * landGrowth(state) * lot.priceMul * (1 + dev * CONFIG.land.devPerNeighbor)) / 10) * 10
 }
 
 // ---------- dữ liệu suy ra, tính một lần rồi dùng lại tới khi ván thay đổi ----------
@@ -118,6 +122,8 @@ export const buildingValue = (state: GameState, lot: Lot) => {
   return Math.round(lot.invested * CONFIG.buildingEffect.resale) + (b ? levelValue(state, b) : 0)
 }
 export const lotValue = (state: GameState, lot: Lot) => landPrice(state, lot) + buildingValue(state, lot)
+/** Độ dài chuỗi: nhà hàng tính 1, quán món phụ tính ít hơn */
+export const chainSize = (state: GameState, player: number) => branchesOf(state, player).reduce((n, b) => n + (isSnack(b.kind) ? CONFIG.shop.snackChain : 1), 0)
 /** Mở quán đắt dần theo số quán đang có */
-export const buildCost = (state: GameState, type: BuildingType, player: number) => roundCost(CONFIG.buildings[type].cost * costMul(state) * (isShop(type) ? 1 + CONFIG.shop.chainCost * Math.max(0, branchesOf(state, player).length - 1) : 1))
+export const buildCost = (state: GameState, type: BuildingType, player: number) => roundCost(CONFIG.buildings[type].cost * costMul(state) * (isShop(type) ? 1 + CONFIG.shop.chainCost * Math.max(0, chainSize(state, player) - 1) : 1))
 export const staffCap = (b: Pick<Branch, 'room' | 'kind'>) => CONFIG.staff.cap[b.room]!

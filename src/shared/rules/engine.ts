@@ -3,19 +3,20 @@ import { BASIC_IDS, CUISINES, CUISINE_DISHES, DISHES } from '../data/dishes.ts'
 import { xu } from '../format.ts'
 import type { AiLevel, Cuisine, GameState, Personality, Player, Role, Staff } from '../types.ts'
 import { makeBranch, releaseTask, runPlans } from './actions.ts'
-import { announceSession, openAuction, openSession, planSession, tickAuctions } from './auction.ts'
+import { announceSession, openAuction, openSession, planSession, seizeAssets, tickAuctions } from './auction.ts'
+import { rollProjects, updateCity } from './city.ts'
 import { criticMood, notify, planEvent, rollEvents } from './events.ts'
 import { available, ranking, reputationOf, settleDay } from './finance.ts'
-import { branchAt, isAdjacent, landPrice, lotId, makeLots, staffCap, staffOf } from './land.ts'
+import { branchAt, isAdjacent, landPrice, lotId, lotsOf, makeLots, staffCap, staffOf } from './land.ts'
 import { giveLot } from './ownership.ts'
 import { hoursToDays, normalizeHours } from './pace.ts'
 import { checkAchievements, judge } from './progress.ts'
-import { branchFx, closeBranches, dropCache, emptyStats, tickBranches } from './restaurant.ts'
+import { branchFx, closeBranches, dropCache, emptyStats, resetTrips, tickBranches } from './restaurant.ts'
 import { rnd, rndInt } from './rng.ts'
 import { dailyMood, fairWageOf, hireStaff, poachFee, randomName, randomSkills, rankName, refreshMarket, staffSpeed } from './staff.ts'
 import { tickTakeovers } from './takeover.ts'
 
-export const STATE_VERSION = 2
+export const STATE_VERSION = 3
 const T = CONFIG.time
 
 export interface PlayerSetup {
@@ -39,16 +40,19 @@ export function createGame(setup: { hours: number; players: PlayerSetup[]; seed?
   const state: GameState = {
     version: STATE_VERSION, seed, rng: seed | 0, nextId: 1, totalDays, paceDays: totalDays || CONFIG.pace.endlessDays,
     day: 1, phase: 'open', phaseTime: 0, clock: 0, status: 'playing', winner: null, endReason: null,
-    players: [], branches: [], lots: makeLots(), market: [], offers: [], offerEnds: {}, poaches: [], landRequests: [], auctions: [], auctionQueue: [], schedule: { day: CONFIG.auction.everyDays, lots: [] }, takeovers: [],
+    players: [], branches: [], lots: makeLots(seed), market: [], offers: [], offerEnds: {}, poaches: [], landRequests: [], auctions: [], auctionQueue: [], schedule: { day: CONFIG.auction.everyDays, lots: [] }, takeovers: [],
     event: null, nextEvent: { type: 'leHoi', startDay: 0, endDay: 0 }, notices: [], milestones: [],
+    projects: [], nextProject: 0, walkers: [], trips: { first: 0, more: 0, count: [0, 0, 0], scale: 1 },
   }
+  updateCity(state, true)
   rnd(state)
   state.nextEvent = planEvent(state, 1, null)
+  state.nextProject = rndInt(state, CONFIG.projects.firstDay[0]!, CONFIG.projects.firstDay[1]!)
   const ready = CUISINES.filter((c) => CUISINE_DISHES[c].length)
   players.forEach((s, i) => {
     const p: Player = {
       id: i, name: s.name, color: s.color ?? i, isAI: s.isAI, substitute: false, aiLevel: s.aiLevel ?? 'vua', personality: s.personality ?? 'chamChut',
-      cash: CONFIG.start.cash, debt: 0, gems: 0, achievements: [], negativeDays: 0, bankrupt: false,
+      cash: CONFIG.start.cash, loans: [], accrued: 0, overdue: null, gems: 0, achievements: [], negativeDays: 0, bankrupt: false,
       owned: [...BASIC_IDS], styles: ['sanXiMang', 'tuongVoi'], firstBranch: 0, served: 0, auctionsWon: 0, prices: Object.fromEntries(DISHES.map((d) => [d.id, d.price])), wagePolicy: 'chuan',
       staff: [], plans: [], lastTakeover: -99, reports: [], nextThink: 0, history: [],
     }
@@ -141,7 +145,7 @@ function tickLand(state: GameState, dt: number) {
     const price = landPrice(state, state.lots[r.lot]!)
     state.landRequests.splice(state.landRequests.indexOf(r), 1)
     const l = state.lots[r.lot]!
-    const alive = r.players.filter((id) => !state.players[id]!.bankrupt && isAdjacent(state, id, r.lot))
+    const alive = r.players.filter((id) => !state.players[id]!.bankrupt && (isAdjacent(state, id, r.lot) || !lotsOf(state, id).length))
     if (l.owner !== null || !alive.length) continue
     if (alive.length > 1) openAuction(state, r.lot, 'empty', alive)
     else {
@@ -243,6 +247,9 @@ export function bankrupt(state: GameState, p: Player) {
   p.bankrupt = true
   p.staff = []
   p.plans = []
+  p.loans = []
+  p.accrued = 0
+  p.overdue = null
   state.offers = state.offers.filter((o) => o.playerId !== p.id)
   state.poaches = state.poaches.filter((o) => o.playerId !== p.id)
   for (const r of state.landRequests) r.players = r.players.filter((x) => x !== p.id)
@@ -294,7 +301,9 @@ function nextDay(state: GameState) {
   state.phase = 'open'
   state.phaseTime = 0
   for (const b of state.branches) b.stats = emptyStats()
+  resetTrips(state)
   rollEvents(state)
+  rollProjects(state)
   announceSession(state)
   refreshMarket(state)
   delegatedWork(state)
@@ -333,6 +342,8 @@ export function tick(state: GameState, dt = T.tick): boolean {
     if (state.phaseTime >= T.openSeconds) closeShop(state)
     return false
   }
+  if (state.phaseTime % 1 === 0) for (const p of seizeAssets(state)) bankrupt(state, p)
+  if (state.status !== 'playing') return false
   if (state.phaseTime >= T.closedSeconds) {
     nextDay(state)
     return true

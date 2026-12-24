@@ -43,7 +43,7 @@ function show(s: GameState, you: number, focus: number | null) {
   S.screen = 'game'
   S.branch = v.branches[0]?.id ?? null
   S.live = {
-    day: s.day, phase: s.phase, phaseTime: s.phaseTime, status: s.status, cash: v.me.cash, gems: v.me.gems, reputation: v.me.reputation, event: s.event, branch: focus === null ? null : branchView(s, focus), auctions: v.auctions, takeovers: v.takeovers, landRequests: v.landRequests,
+    day: s.day, phase: s.phase, phaseTime: s.phaseTime, status: s.status, cash: v.me.cash, gems: v.me.gems, reputation: v.me.reputation, event: s.event, branch: focus === null ? null : branchView(s, focus), auctions: v.auctions, takeovers: v.takeovers, landRequests: v.landRequests, walkers: [],
     room: { code: 'ABCDEF', solo: true, speed: 1, running: 1, paused: false, vote: null, extend: [], connected: [0] },
   } as Live
   return v

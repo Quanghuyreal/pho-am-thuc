@@ -3,18 +3,19 @@ import { xu } from '../format.ts'
 import type { Auction, GameState, Player } from '../types.ts'
 import { notify } from './events.ts'
 import { available } from './finance.ts'
-import { branchAt, isSpecial, landPrice, lotValue } from './land.ts'
-import { giveLot } from './ownership.ts'
+import { pickSeizure, seizeNeed, seizePrice, settleSeizure } from './bank.ts'
+import { branchAt, isSpecial, landPrice, lotsOf, lotValue } from './land.ts'
+import { giveLot, loseBranch } from './ownership.ts'
 import { dropCache } from './restaurant.ts'
 import { rnd } from './rng.ts'
 
 export function openAuction(state: GameState, lot: number, source: Auction['source'], participants: number[]): Auction {
   const l = state.lots[lot]!
-  const start = source === 'bankrupt' ? Math.round(lotValue(state, l) * CONFIG.auction.bankruptStart) : landPrice(state, l)
+  const start = source === 'bank' ? seizePrice(state, l) : source === 'bankrupt' ? Math.round(lotValue(state, l) * CONFIG.auction.bankruptStart) : landPrice(state, l)
   const first = source === 'empty' ? participants[0]! : null
   const a: Auction = { id: state.nextId++, lot, source, startPrice: start, price: start, leader: first, participants: [...participants], maxBids: {}, endsIn: CONFIG.auction.seconds, log: first === null ? [] : [{ player: first, amount: start }] }
   state.auctions.push(a)
-  if (source !== 'special') notify(state, null, `Đấu giá lô ${ZONE_NAMES[l.zone]} (${l.x + 1}, ${l.y + 1}), giá khởi điểm ${xu(start)}.`)
+  if (source !== 'special') notify(state, null, `${source === 'bank' ? `Ngân hàng bán tài sản thế chấp của ${state.players[l.owner!]!.name}: lô` : 'Đấu giá lô'} ${ZONE_NAMES[l.zone]} (${l.x + 1}, ${l.y + 1}), giá khởi điểm ${xu(start)}.`)
   return a
 }
 
@@ -86,8 +87,16 @@ export function tickAuctions(state: GameState, dt: number) {
     if (w && !w.bankrupt) {
       w.cash -= a.price
       if (a.source === 'special') w.auctionsWon++
+      if (a.source === 'bank') settleSeizure(state, state.players[l.owner!]!, l, a.price)
       giveLot(state, l, w.id)
       notify(state, null, `${w.name} thắng đấu giá lô ${where} với ${xu(a.price)}.`, 'tot')
+    } else if (a.source === 'bank') {
+      const p = state.players[l.owner!]!
+      const b = branchAt(state, l.id)
+      settleSeizure(state, p, l, a.startPrice)
+      if (b) loseBranch(state, p.id, b)
+      clearLot(state, a.lot)
+      notify(state, null, `Không ai mua lô ${where}, ngân hàng thu lại với giá khởi điểm.`)
     } else if (a.source === 'bankrupt') {
       clearLot(state, a.lot)
       notify(state, null, `Không ai mua lô ${where}, thành phố thu hồi lại.`)
@@ -97,6 +106,20 @@ export function tickAuctions(state: GameState, dt: number) {
     const lot = state.auctionQueue.shift()!
     openAuction(state, lot, 'bankrupt', state.players.filter((p) => !p.bankrupt).map((p) => p.id))
   }
+}
+
+/** Lúc đóng cửa: ai quá hạn mà còn thiếu thì ngân hàng đem từng tài sản ra bán. Trả về những người đã bán hết mà vẫn thiếu. */
+export function seizeAssets(state: GameState): Player[] {
+  const broke: Player[] = []
+  for (const p of state.players) {
+    if (p.bankrupt || state.auctions.some((a) => a.source === 'bank' && state.lots[a.lot]!.owner === p.id)) continue
+    const need = seizeNeed(state, p)
+    if (need <= 0) continue
+    const l = pickSeizure(state, p, need)
+    if (l) openAuction(state, l.id, 'bank', state.players.filter((q) => !q.bankrupt && q !== p).map((q) => q.id))
+    else if (!lotsOf(state, p.id).length) broke.push(p)
+  }
+  return broke
 }
 
 /** Trả lô về cho thành phố, phá công trình */

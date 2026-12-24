@@ -3,8 +3,9 @@ import { SKILL } from '../../shared/data/skills.ts'
 import { dec, xu } from '../../shared/format.ts'
 import { staffSpeed } from '../../shared/rules/staff.ts'
 import type { Role, SkillId } from '../../shared/types.ts'
-import { portraitSvg, type Face } from '../art/characters.ts'
-import { bar, esc, pic, stars } from './html.ts'
+import type { Face } from '../three/people.ts'
+import { personShot } from '../three/thumbs.ts'
+import { bar, esc, stars } from './html.ts'
 
 export interface CardData {
   name: string
@@ -19,7 +20,7 @@ export interface CardData {
   /** null với ứng viên chưa được thuê */
   mood: number | null
 }
-export const portrait = (role: Role, look: number, face: Face = 'thuong', w = 92) => pic(`p:${role}:${look % 200}:${face}`, () => portraitSvg({ kind: role, look, face }), w, Math.round(w * 1.1))
+export const portrait = (role: Role, look: number, face: Face = 'thuong', w = 92) => personShot(role, look, face, w)
 export const moodWord = (m: number) => (m >= 72 ? 'Vui vẻ' : m >= 50 ? 'Ổn' : m >= 35 ? 'Chán nản' : 'Muốn nghỉ')
 export const rarityTag = (r: number) => `<span class="rar r${r}">${RARITY[r]}</span>`
 export const faceOf = (m: number | null): Face => (m === null || m >= 72 ? 'vui' : m >= 48 ? 'thuong' : m >= 30 ? 'met' : 'gian')

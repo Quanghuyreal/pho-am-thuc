@@ -1,9 +1,10 @@
 import { CONFIG } from '../../shared/config.ts'
 import { num, pct, signed, xu } from '../../shared/format.ts'
+import type { DayStats } from '../../shared/types.ts'
 import type { ClientView } from '../../shared/view.ts'
 import { S } from '../state.ts'
 import { COLORS, PLAYER_STYLES } from '../theme.ts'
-import { badge, head, money, plansBox, profitOf, stepper } from './bits.ts'
+import { badge, head, money, plansBox, profitOf } from './bits.ts'
 import { esc } from './html.ts'
 
 /** Quán nào kéo cả chuỗi đi lên, quán nào kéo xuống */
@@ -12,6 +13,23 @@ function shopsToday(v: ClientView) {
   const row = (x: (typeof r)[number]) => `<tr><td><button class="ghost" data-do="openshop" data-id="${x.b.id}">${esc(x.b.name)}</button></td><td>${money(x.p)}</td></tr>`
   const show = r.length > 6 ? [...r.slice(0, 3), ...r.slice(-3)] : r
   return `<div class="box"><div class="b">Lãi ước tính hôm nay theo quán</div>${r.length > 6 ? '<div class="small soft">Ba quán kém nhất và ba quán tốt nhất.</div>' : ''}<table class="t2">${show.map(row).join('')}</table></div>`
+}
+
+/** Khách đi ăn nhiều quán: đến từ đâu, còn đói thì sang đâu, bao nhiêu phần ở lại trong chuỗi mình */
+function trips(v: ClientView, s: DayStats) {
+  const shop = (id: string) => v.lots.find((l) => l.branchId === Number(id))
+  const total = (m: Record<string, number>) => Object.values(m).reduce((a, n) => a + n, 0)
+  const [came, went] = [total(s.tripIn), total(s.tripOut)]
+  if (!came && !went) return ''
+  const rows = (m: Record<string, number>, all: number) =>
+    Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([id, n]) => {
+      const l = shop(id)
+      const name = l ? `${badge(v, l.owner!, 20)} ${esc(l.shop!.name)}` : 'Quán đã đóng cửa'
+      return `<div class="flow"><span>${name}</span><span class="bar"><i style="width:${Math.max(4, Math.round((n / all) * 100))}%"></i></span><span class="num">${num(n)} nhóm</span></div>`
+    }).join('')
+  return `<div class="box col"><h3>Khách ăn nhiều quán</h3>
+    ${came ? `<div class="b">${num(came)} nhóm ghé quán bạn sau khi ăn ở nơi khác</div>${rows(s.tripIn, came)}` : ''}
+    ${went ? `<div class="b">${num(went)} nhóm rời quán bạn mà còn đói, đi tiếp sang</div>${rows(s.tripOut, went)}<div class="row sp"><span>Ở lại trong chuỗi của bạn</span><b class="num">${pct(s.tripKept / went)}</b></div>${s.tripKept / went < 0.4 ? '<div class="small soft">Mở thêm quán gần đó với món nhẹ hoặc món khác hướng ẩm thực để giữ chân nhóm khách này.</div>' : ''}` : ''}</div>`
 }
 
 /** Cột lãi/lỗ: chiều cột và dấu +/- đều cho biết lãi hay lỗ, không chỉ dựa vào màu */
@@ -60,20 +78,17 @@ export function reportPanel(v: ClientView): string {
   const r = v.me.reports[v.me.reports.length - 1]
   const line = (t: string, n: number) => `<tr><td>${t}</td><td>${n ? money(n) : '0 xu'}</td></tr>`
   const s = r?.stats
-  const room = Math.max(0, v.me.creditLimit - v.me.debt)
   return `${head('Báo cáo')}<div class="body">
     ${v.ranking ? `<div class="box"><h3>Bảng xếp hạng tài sản</h3>${rankTable(v)}</div>` : ''}
     ${r && s ? `<div class="ledger"><h3>Sổ thu chi ngày ${r.day}</h3><table class="t2">
       ${line(`Bán món (${s.served} khách)`, s.revenue)}${s.takeaway ? line('Quầy mang đi', s.takeaway) : ''}${line('Nguyên liệu', -s.ingredients)}${line('Tiền lương', -s.wages)}${line('Điện nước, bảo trì', -s.upkeep)}${s.tax ? line('Thuế đất', -s.tax) : ''}${s.interest ? line('Lãi vay', -s.interest) : ''}
       <tr class="sum"><td>${r.profit >= 0 ? 'Lãi' : 'Lỗ'}</td><td>${money(r.profit)}</td></tr></table></div>
       ${r.bottlenecks.length ? `<div class="warn"><div class="b">Điểm nghẽn trong ngày</div>${r.bottlenecks.map((b) => `<div>• ${esc(b)}</div>`).join('')}</div>` : `<div class="tip">Ngày ${r.day} quán chạy trơn tru, không khách nào bỏ về.</div>`}` : '<div class="tip">Hết ngày đầu tiên sẽ có báo cáo ở đây.</div>'}
+    ${s ? trips(v, s) : ''}
     ${v.branches.length > 1 ? shopsToday(v) : ''}
     ${profitChart(v)}${assetChart(v)}
     ${plansBox(v)}
-    <div class="box col"><h3>Ngân hàng</h3><div class="kv"><span>Đang nợ</span><span>${xu(v.me.debt)}</span><span>Còn vay được</span><span>${xu(room)}</span><span>Lãi mỗi ngày</span><span>${pct(CONFIG.bank.interestPerDay)}</span></div>
-      <div class="row sp"><span>Số tiền</span>${stepper('loan', 0, num(S.loan))}</div>
-      <div class="row"><button class="gold grow" ${room >= S.loan ? '' : 'disabled'} data-do="act" data-a='{"type":"borrow","amount":${S.loan}}'>Vay</button><button class="good grow" ${v.me.debt > 0 ? '' : 'disabled'} data-do="act" data-a='{"type":"repay","amount":${Math.min(S.loan, v.me.debt)}}'>Trả nợ</button></div>
-      <div class="small soft">Số dư âm ${CONFIG.bankruptcy.days} ngày liên tiếp là phá sản.${v.me.negativeDays ? ` <span class="minus">Bạn đã âm ${v.me.negativeDays} ngày.</span>` : ''}</div></div>
+    <div class="box row sp"><span>${v.me.debt ? `Đang nợ ngân hàng <b>${xu(v.me.debt)}</b>, ngày ${v.me.bank.interest.day} trừ ${xu(v.me.bank.interest.amount)} tiền lãi.` : 'Không nợ ngân hàng.'}</span><button data-do="nav" data-k="nganhang">Ngân hàng</button></div>
     <div class="box"><h3>Tài sản của bạn</h3><table class="t2">${line('Tiền', Math.round(v.me.cash))}${line('Đất và công trình', v.lots.filter((l) => l.owner === v.you).reduce((a, l) => a + l.value, 0))}${line('Thưởng danh tiếng', Math.round(v.me.reputation * CONFIG.win.reputationBonus))}${line('Nợ vay', -v.me.debt)}</table></div>
   </div>`
 }

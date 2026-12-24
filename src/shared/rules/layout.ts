@@ -1,6 +1,6 @@
 import { CONFIG } from '../config.ts'
 import { ITEM } from '../data/shop.ts'
-import type { Branch, Placed, Table } from '../types.ts'
+import type { Branch, Placed, Rotation, Table } from '../types.ts'
 
 /** Hai món đồ quán nào cũng có, không mua bán được */
 export const FIXED = { tuLanh: 'Tủ lạnh', quay: 'Quầy thu ngân' } as const
@@ -9,20 +9,24 @@ export const roomSize = (b: Pick<Branch, 'room'>) => CONFIG.shop.rooms[b.room]!.
 export const isTable = (t: string) => groupOf(t) === 'ban'
 export const isStove = (t: string) => groupOf(t) === 'bep'
 
-/** Khung chiếm chỗ. Bàn: hàng giữa là mặt bàn, hai hàng bên là ghế; xoay thì đổi chiều. */
+/**
+ * Khung chiếm chỗ. Bàn: hàng giữa là mặt bàn, hai hàng bên là ghế; xoay thì đổi chiều.
+ * Mặt trước: r = 0 quay về phía y lớn, 1 về phía x nhỏ, 2 về phía y nhỏ, 3 về phía x lớn.
+ */
 export function footprint(i: Pick<Placed, 't' | 'r'>): [number, number] {
   const it = ITEM[i.t]
   const [w, h] = it?.group === 'ban' ? [it.seats! / 2, 3] : i.t === 'quay' ? [2, 1] : [1, 1]
-  return i.r ? [h, w] : [w, h]
+  return i.r & 1 ? [h, w] : [w, h]
 }
 /** Các ô không đi qua được (ghế thì lách qua được) */
 function solid(i: Placed): [number, number][] {
   const [w, h] = footprint(i)
   const out: [number, number][] = []
   const table = isTable(i.t)
-  for (let dx = 0; dx < w; dx++) for (let dy = 0; dy < h; dy++) if (!table || (i.r ? dx === 1 : dy === 1)) out.push([i.x + dx, i.y + dy])
+  for (let dx = 0; dx < w; dx++) for (let dy = 0; dy < h; dy++) if (!table || (i.r & 1 ? dx === 1 : dy === 1)) out.push([i.x + dx, i.y + dy])
   return out
 }
+/** Ô ngay trong cửa. Cửa nằm trên bức tường phía y lớn, ở góc x lớn. */
 export const doorOf = (size: number): [number, number] => [size - 1, size - 1]
 
 /** Kiểm tra cách bày: trả về lý do nếu không dùng được */
@@ -88,7 +92,7 @@ export function arrange(items: Placed[], size: number, style = 0): Placed[] {
   let wall = 0
   const tables: Placed[] = []
   const decor: Placed[] = []
-  const put = (i: Placed, x: number, y: number, r: 0 | 1 = 0) => Object.assign(i, { x, y, r })
+  const put = (i: Placed, x: number, y: number, r: Rotation = 0) => Object.assign(i, { x, y, r })
   for (const i of out) {
     if (!i.on) continue
     const g = groupOf(i.t)

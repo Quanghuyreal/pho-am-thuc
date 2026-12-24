@@ -8,9 +8,10 @@ import { DISHES, isSnack } from '../../shared/data/dishes.ts'
 import { S, type PanelId } from '../state.ts'
 import { esc } from './html.ts'
 import { ICON } from './icons.ts'
-import { free, act, badge, kindName, lotName } from './bits.ts'
+import { free, act, badge, kindLow, kindName, lotName } from './bits.ts'
 import { lockWarning, touches } from './map.ts'
 import { rankTable } from './report.ts'
+import { QUALITY_NAMES } from '../three/stage.ts'
 import { TUTORIAL } from './tutorial.ts'
 
 export function topBar(v: ClientView): string {
@@ -34,14 +35,14 @@ export function topBar(v: ClientView): string {
 }
 
 export function navBar(v: ClientView): string {
-  const b: [PanelId, string, string][] = [['quan', 'Nhà hàng', ICON.quan], ['bando', 'Bản đồ', ICON.bando], ['nhansu', 'Nhân sự', ICON.nhansu], ['thucdon', 'Thực đơn', ICON.thucdon], ['cuahang', 'Cửa hàng', ICON.cuahang], ['baocao', 'Báo cáo', ICON.baocao]]
+  const b: [PanelId, string, string][] = [['quan', 'Nhà hàng', ICON.quan], ['bando', 'Bản đồ', ICON.bando], ['nhansu', 'Nhân sự', ICON.nhansu], ['thucdon', 'Thực đơn', ICON.thucdon], ['cuahang', 'Cửa hàng', ICON.cuahang], ['nganhang', 'Ngân hàng', ICON.nganhang], ['baocao', 'Báo cáo', ICON.baocao]]
   const sad = v.me.staff.filter((s) => s.mood < CONFIG.mood.poachBelow).length
   // chỉ nhắc món học được ngay khi thực đơn còn chỗ trống
   const room = v.branches.filter((b) => b.menu.length < b.menuSlots)
   const money = free(v)
   const dish = room.filter((b) => DISHES.some((d) => dishFits(b, d.id) && !v.me.owned.includes(d.id) && !dishLock(b, d) && dishCost(v, d.id) <= money)).length
   const star = v.branches.filter((b) => !isSnack(b.kind) && (b.recognized ? !b.starMissing.length && b.stars < CONFIG.shop.star.max : !b.recognizeMissing.length && !b.criticDay && b.criticWait <= v.day && b.level >= CONFIG.shop.recognize.level)).length
-  const dots: Partial<Record<PanelId, number>> = { nhansu: sad, thucdon: dish, cuahang: star }
+  const dots: Partial<Record<PanelId, number>> = { nhansu: sad, thucdon: dish, cuahang: star, nganhang: (v.me.overdue ? 1 : 0) + v.me.loans.filter((l) => l.warned).length }
   return b.map(([k, t, i]) => `<button class="${S.panel === k ? 'on' : ''} ${TUTORIAL[S.tut]?.nav === k && S.panel !== k ? 'pulse' : ''}" data-do="nav" data-k="${k}">${i}${t}${dots[k] ? `<span class="dot">${dots[k]}</span>` : ''}</button>`).join('')
 }
 
@@ -84,7 +85,7 @@ export function auctionBoard(v: ClientView): string {
     const l = v.lots[t.lot]!
     const enough = Math.floor(L.cash) - v.me.committed >= t.fee
     return `<div class="woodboard" role="alertdialog" aria-label="Đề nghị thâu tóm"><h2>${esc(v.players[t.attacker]!.name)} muốn mua đất của bạn!</h2>
-      <div>Lô ${lotName(l)}${l.building ? `, có ${l.shop ? `${kindName(l.shop.kind).toLowerCase()} cấp ${l.shop.level}` : CONFIG.buildings[l.building].name.toLowerCase()}` : ''}. Giá trị ${xu(l.value)}.</div>
+      <div>Lô ${lotName(l)}${l.building ? `, có ${l.shop ? `${kindLow(l.shop.kind)} cấp ${l.shop.level}` : CONFIG.buildings[l.building].name.toLowerCase()}` : ''}. Giá trị ${xu(l.value)}.</div>
       <div class="clock" style="margin:10px 0"><i style="width:${(t.endsIn / CONFIG.takeover.defendSeconds) * 100}%"></i></div>
       <div class="soft">Còn ${Math.ceil(t.endsIn)} giây. Không trả lời thì đất sẽ được bán.</div>
       <div class="row wrap" style="margin-top:12px"><button class="main grow" ${enough ? '' : 'disabled'} data-do="act" data-a='{"type":"defend","takeover":${t.id},"keep":true}'>Giữ đất, trả ${xu(t.fee)}</button><button class="gold grow" data-do="act" data-a='{"type":"defend","takeover":${t.id},"keep":false}'>Bán, nhận ${xu(t.price)}</button></div></div>`
@@ -99,7 +100,7 @@ export function auctionBoard(v: ClientView): string {
 }
 const from = (v: ClientView, a: AuctionView) => {
   const l = v.lots[a.lot]!
-  return a.source === 'bankrupt' ? `Đất của người phá sản${l.building ? `, có ${l.shop ? kindName(l.shop.kind).toLowerCase() : CONFIG.buildings[l.building].name.toLowerCase()}` : ''}. ` : a.source === 'special' ? 'Phiên định kỳ của thành phố. ' : ''
+  return a.source === 'bankrupt' ? `Đất của người phá sản${l.building ? `, có ${l.shop ? kindLow(l.shop.kind) : CONFIG.buildings[l.building].name.toLowerCase()}` : ''}. ` : a.source === 'special' ? 'Phiên định kỳ của thành phố. ' : a.source === 'bank' ? `Ngân hàng bán để thu nợ của ${l.owner === null ? 'chủ cũ' : esc(v.players[l.owner]!.name)}${l.building ? `, có ${l.shop ? kindLow(l.shop.kind) : CONFIG.buildings[l.building].name.toLowerCase()}` : ''}. ` : ''
 }
 function board(v: ClientView, a: AuctionView, all: AuctionView[], hit: boolean) {
   const l = v.lots[a.lot]!
@@ -149,7 +150,8 @@ export function settingsModal(online: boolean) {
   const range = (k: 'music' | 'sfx', t: string) => `<label class="row sp"><span style="width:130px">${t}</span><input class="grow" type="range" min="0" max="1" step="0.05" value="${s[k]}" data-do="volume" data-k="${k}" aria-label="${t}"/><span class="num" style="width:48px;text-align:right">${pct(s[k])}</span></label>`
   const check = (k: string, t: string, on: boolean) => `<label class="check"><input type="checkbox" data-do="setting" data-k="${k}" ${on ? 'checked' : ''}/> ${t}</label>`
   return `<div class="veil"><div class="modal"><div class="row sp"><h2>Cài đặt</h2><button class="ghost" data-do="modal" data-k="" aria-label="Đóng">✕</button></div>
-    ${range('music', 'Nhạc nền')}${range('sfx', 'Tiếng động')}${check('muted', 'Tắt mọi âm thanh', s.muted)}${check('still', 'Giảm chuyển động', s.still)}${check('autoReport', 'Tự mở báo cáo khi đóng cửa', s.autoReport)}
+    ${range('music', 'Nhạc nền')}${range('sfx', 'Tiếng động')}${check('muted', 'Tắt mọi âm thanh', s.muted)}${check('still', 'Giảm chuyển động', s.still)}${check('tags', 'Hiện nhãn độ hiếm và vòng sáng của nhân viên', s.tags)}${check('autoReport', 'Tự mở báo cáo khi đóng cửa', s.autoReport)}
+    <div class="col"><span>Đồ họa${s.quality === 'auto' ? ` <span class="small soft">(đang chạy mức ${QUALITY_NAMES[S.quality]})</span>` : ''}</span><div class="tabs">${(['auto', 'thap', 'vua', 'cao'] as const).map((k) => `<button class="${s.quality === k ? 'on' : ''}" data-do="quality" data-k="${k}" aria-pressed="${s.quality === k}">${k === 'auto' ? 'Tự động' : QUALITY_NAMES[k]}</button>`).join('')}</div><div class="small soft">Máy yếu nên để Thấp: bớt người, xe và bóng đổ. Tự động sẽ hạ mức khi máy chạy chậm.</div></div>
     ${S.screen === 'game' && S.live && !S.live.room.solo ? `<div class="box">Mã phòng: <b class="t" style="font-size:22px;letter-spacing:3px">${S.live.room.code}</b></div>` : ''}
     <div class="row wrap"><button class="gold grow" data-do="modal" data-k="huongdan">Cách chơi</button>${S.screen === 'game' ? '<button class="grow" data-do="tutorial">Xem lại hướng dẫn</button><button class="main grow" data-do="modal" data-k="thoat">Thoát ván</button>' : ''}</div></div></div>`
 }

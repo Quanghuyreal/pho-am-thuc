@@ -22,6 +22,8 @@ export function addShopXp(state: GameState, b: Branch, guests: number, bonus = 0
   if (b.level >= H.maxLevel) b.xp = 0
   return up
 }
+/** Cấp lúc mở của quán mới, theo quán giỏi nhất đang có */
+export const startLevel = (levels: number[]) => 1 + Math.floor(H.startShare * (Math.max(1, ...levels) - 1))
 /** Số món bán cùng lúc: 4 ở cấp 1, 20 ở cấp 20 */
 export const menuSlots = (b: Pick<Branch, 'level' | 'kind'>) => Math.min(isSnack(b.kind) ? H.snackMenuMax : H.menuMax, H.menuMin + Math.floor(((H.menuMax - H.menuMin) * (b.level - 1)) / (H.maxLevel - 1)))
 

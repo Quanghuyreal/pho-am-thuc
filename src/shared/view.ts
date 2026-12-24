@@ -1,16 +1,18 @@
 import { CONFIG } from './config.ts'
 import { branchLock, chairCount, expandCost, seatMax, stoveMax, tableMax, zoneLock } from './rules/actions.ts'
 import { minNextBid, sessionLots } from './rules/auction.ts'
+import { debtOf, interestNext, loanOn, loanTiers, monthEnd, unsecuredLeft } from './rules/bank.ts'
+import { priceTrend } from './rules/city.ts'
 import { forecast } from './rules/events.ts'
-import { committed, creditLimit, landTax, ranking, reputationOf, upkeep, wageBill } from './rules/finance.ts'
+import { committed, landTax, ranking, reputationOf, upkeep, wageBill } from './rules/finance.ts'
 import { branchAt, branchesOf, buildCost, extrasOf, hasSchool, isShop, landPrice, lotsOf, lotValue, staffCap, staffOf } from './rules/land.ts'
 import { stoveSpeeds } from './rules/layout.ts'
-import { isFinalStage } from './rules/pace.ts'
+import { demandGrowth, isFinalStage } from './rules/pace.ts'
 import { menuSlots, recognizeMissing, shopXpNeeded, starMissing } from './rules/progress.ts'
 import { priceLevel } from './rules/restaurant.ts'
 import { enhanceRate, fairWageOf, poachFee, skillSlots, trainCost } from './rules/staff.ts'
 import { cooldownLeft, defendFee, takeoverPrice } from './rules/takeover.ts'
-import type { Branch, BuildingType, Candidate, Customer, DayStats, EndReason, GameEvent, GameState, GameStatus, HireOffer, Lot, Milestone, Notice, Personality, Placed, Player, Ranking, Role, ShopKind, SkillId, Staff, Table, Task, Zone } from './types.ts'
+import type { Branch, BuildingType, Candidate, Customer, DayStats, EndReason, GameEvent, GameState, GameStatus, HireOffer, Lot, Milestone, Notice, Personality, Placed, Player, Project, Ranking, Role, ShopKind, SkillId, Staff, Table, Task, Zone } from './types.ts'
 
 export interface PublicStaff {
   id: number
@@ -65,9 +67,13 @@ export interface PlayerPublic {
   branches: number
   stars: number
 }
-export interface LotView extends Omit<Lot, 'invested'> {
+export interface LotView extends Omit<Lot, 'invested' | 'priceMul'> {
   price: number
   value: number
+  /** giá đất sẽ còn đổi bao nhiêu phần khi đuổi kịp mật độ và thu nhập */
+  trend: number
+  /** đang thế chấp ngân hàng; chỉ chủ đất thấy */
+  pledged: boolean
   branchId: number | null
   /** thông tin ghi trên biển hiệu; null nếu không phải quán */
   shop: { kind: ShopKind; name: string; level: number; stars: number; room: number; recognized: boolean; reputation: number; price: number; menu: number } | null
@@ -109,7 +115,7 @@ export interface MyBranch {
 export interface AuctionView {
   id: number
   lot: number
-  source: 'empty' | 'bankrupt' | 'special'
+  source: 'empty' | 'bankrupt' | 'special' | 'bank'
   startPrice: number
   price: number
   leader: number | null
@@ -142,9 +148,10 @@ export interface ClientView {
   finalStage: boolean
   event: GameEvent | null
   forecast: GameEvent | null
+  projects: Project[]
   players: PlayerPublic[]
   lots: LotView[]
-  me: Omit<Player, 'staff'> & { reputation: number; staff: MyStaff[]; committed: number; creditLimit: number; tax: number; upkeep: number; wages: number; school: boolean; takeoverWait: number; branchLock: string | null; zoneLock: Partial<Record<Zone, string>> }
+  me: Omit<Player, 'staff'> & { reputation: number; staff: MyStaff[]; committed: number; debt: number; bank: { interest: { day: number; amount: number }; monthEnd: number; tiers: { from: number; rate: number }[]; unsecuredLeft: number }; tax: number; upkeep: number; wages: number; school: boolean; takeoverWait: number; branchLock: string | null; zoneLock: Partial<Record<Zone, string>> }
   branches: MyBranch[]
   market: (Candidate & { fair: number; rivals: number; myOffer: number | null; endsIn: number | null })[]
   poachable: (PublicStaff & { owner: number; need: number; fee: number; myOffer: number | null })[]
@@ -192,6 +199,7 @@ export function viewFor(state: GameState, you: number): ClientView {
       if (s.mood < CONFIG.mood.poachBelow)
         poachable.push({ ...publicStaff(s), task: null, owner: q.id, need: Math.ceil(Math.max(s.wage * CONFIG.mood.poachMinRaise, fairWageOf(s))), fee: poachFee(s), myOffer: state.poaches.find((o) => o.staffId === s.id && o.playerId === you)?.wage ?? null })
   }
+  const grow = demandGrowth(state)
   const zoneLocks: ClientView['me']['zoneLock'] = {}
   for (const l of state.lots) if (CONFIG.zones[l.zone].special && !(l.zone in zoneLocks)) {
     const why = zoneLock(state, p, l)
@@ -199,7 +207,7 @@ export function viewFor(state: GameState, you: number): ClientView {
   }
   return {
     you, day: state.day, totalDays: state.totalDays, paceDays: state.paceDays, phase: state.phase, phaseTime: state.phaseTime, clock: state.clock,
-    status: state.status, winner: state.winner, endReason: state.endReason, finalStage: isFinalStage(state), event: state.event, forecast: forecast(state),
+    status: state.status, winner: state.winner, endReason: state.endReason, finalStage: isFinalStage(state), event: state.event, forecast: forecast(state), projects: state.projects,
     players: state.players.map((q) => ({
       id: q.id, name: q.name, color: q.color, isAI: q.isAI, substitute: q.substitute, personality: q.isAI ? q.personality : null, reputation: cent(reputationOf(state, q)), bankrupt: q.bankrupt,
       lots: lotsOf(state, q.id).length, branches: branchesOf(state, q.id).length, stars: branchesOf(state, q.id).reduce((a, b) => a + b.stars, 0),
@@ -207,14 +215,15 @@ export function viewFor(state: GameState, you: number): ClientView {
     lots: state.lots.map((l) => {
       const b = isShop(l.building) ? branchAt(state, l.id) : undefined
       return {
-        id: l.id, x: l.x, y: l.y, zone: l.zone, owner: l.owner, building: l.building, start: l.start, protectedUntil: l.protectedUntil, price: landPrice(state, l), value: lotValue(state, l), branchId: b?.id ?? null,
+        id: l.id, x: l.x, y: l.y, zone: l.zone, owner: l.owner, building: l.building, start: l.start, protectedUntil: l.protectedUntil, price: landPrice(state, l), value: lotValue(state, l),
+        density: Math.round(l.density * grow * 10) / 10, income: l.income, trend: cent(priceTrend(l)), pledged: l.owner === you && !!loanOn(p, l.id), branchId: b?.id ?? null,
         shop: b ? { kind: b.kind, name: b.name, level: b.level, stars: b.stars, room: b.room, recognized: b.recognized, reputation: Math.round(b.reputation * 10) / 10, price: cent(priceLevel(state.players[b.owner]!, b)), menu: b.menu.length } : null,
       }
     }),
     me: {
       ...rest, reputation: reputationOf(state, p),
       staff: staff.map((s) => ({ ...s, fair: fairWageOf(s), trainCost: trainCost(state, s, school), rate: enhanceRate(s.rarity, s.fails), nextRate: enhanceRate(s.rarity, s.fails + 1), slots: skillSlots(s.rarity) })),
-      committed: committed(state, you), creditLimit: creditLimit(state, p), tax: landTax(state, p), upkeep: upkeep(state, p), wages: wageBill(p), school, takeoverWait: cooldownLeft(state, p), branchLock: branchLock(state, p), zoneLock: zoneLocks,
+      committed: committed(state, you), debt: debtOf(p), bank: { interest: interestNext(state, p), monthEnd: monthEnd(state.day), tiers: loanTiers(state), unsecuredLeft: unsecuredLeft(p) }, tax: landTax(state, p), upkeep: upkeep(state, p), wages: wageBill(p), school, takeoverWait: cooldownLeft(state, p), branchLock: branchLock(state, p), zoneLock: zoneLocks,
     },
     branches: branchesOf(state, you).map((b) => myBranch(state, b)),
     market: state.market.map((c) => {

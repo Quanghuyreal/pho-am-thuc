@@ -2,7 +2,8 @@
  * MỌI con số cân bằng của game nằm trong file này.
  * Đơn vị tiền: xu. Đơn vị thời gian: giây trong game (ở tốc độ x1), trừ khi ghi "ngày".
  */
-import type { BuildingType, CustomerType, EventType, Personality, Role, Zone } from './types.ts'
+import type { BuildingType, CustomerType, EventType, Personality, ProjectType, Role, Zone } from './types.ts'
+import type { Scale } from './data/dishes.ts'
 
 export interface CustomerDef {
   name: string
@@ -133,7 +134,10 @@ export const CONFIG = {
       khachVoi: { name: 'Khách vội', size: [1, 1], patience: 28, priceSense: 0.9, picky: 0, tip: 0, scale: { coBan: 1, binhDan: 1.1, trungLuu: 0.5, sangTrong: 0.05, phu: 1 } },
     } as Record<CustomerType, CustomerDef>,
     familySeats: 4,
-    eatTime: 10,
+    /** Ăn món bình dân nhanh nên bàn xoay vòng nhiều lượt, món sang ăn lâu */
+    eatTime: { coBan: 6, binhDan: 4, trungLuu: 12, sangTrong: 16, phu: 6 } as Record<Scale, number>,
+    /** Số lượt khách một bàn phục vụ được mỗi ngày khi quán đủ người, dùng để ước tính */
+    turns: { coBan: 5.8, binhDan: 6.6, trungLuu: 4.6, sangTrong: 3.8, phu: 6 } as Record<Scale, number>,
     orderSizeTime: 0.3,
     /** Phần kiên nhẫn hồi lại khi được phục vụ một bước */
     patienceRefill: 0.28,
@@ -141,20 +145,97 @@ export const CONFIG = {
     maxQueue: 10,
   },
 
-  /** Tính cách từng khu: số nhóm khách mỗi ngày trên mỗi lô, tỉ lệ loại khách, nhu cầu theo giờ */
+  /**
+   * Tính cách từng khu. `demand` = số nhóm khách mỗi ngày trên mỗi lô (mật độ), `income` = mức thu nhập 0-100.
+   * Từng lô chênh nhẹ quanh hai con số này. `mix` = tỉ lệ bình dân, gia đình, sành ăn, khách vội.
+   */
   zones: {
-    ngoaiO: { name: 'Ngoại ô', special: false, price: 380, demand: 5, mix: [55, 28, 5, 12], curve: 'thuong', buildLevel: 0 },
-    khuPho: { name: 'Khu phố', special: false, price: 1000, demand: 11, mix: [45, 26, 11, 18], curve: 'thuong', buildLevel: 0 },
-    hanhChinh: { name: 'Khu hành chính', special: true, price: 3200, demand: 26, mix: [30, 6, 12, 52], curve: 'trua', buildLevel: 10 },
-    nhaGiau: { name: 'Khu nhà giàu', special: true, price: 4200, demand: 20, mix: [10, 24, 58, 8], curve: 'toi', buildLevel: 15 },
-    trungTam: { name: 'Trung tâm', special: true, price: 5200, demand: 32, mix: [30, 20, 26, 24], curve: 'thuong', buildLevel: 15 },
-  } as Record<Zone, { name: string; special: boolean; price: number; demand: number; mix: [number, number, number, number]; curve: 'thuong' | 'trua' | 'toi'; buildLevel: number }>,
+    ngoaiO: { name: 'Ngoại ô', special: false, price: 350, demand: 2.2, income: 28, mix: [55, 28, 5, 12], curve: 'thuong', buildLevel: 0 },
+    sinhVien: { name: 'Khu sinh viên và công nhân', special: false, price: 420, demand: 41, income: 36, mix: [62, 6, 4, 28], curve: 'chieu', buildLevel: 0 },
+    khuPho: { name: 'Khu phố', special: false, price: 1050, demand: 6.8, income: 50, mix: [45, 27, 11, 17], curve: 'thuong', buildLevel: 0 },
+    hanhChinh: { name: 'Khu hành chính', special: true, price: 1900, demand: 33, income: 64, mix: [30, 6, 12, 52], curve: 'trua', buildLevel: 10 },
+    trungTam: { name: 'Trung tâm', special: true, price: 2700, demand: 42, income: 68, mix: [30, 20, 26, 24], curve: 'khuya', buildLevel: 15 },
+    nhaGiau: { name: 'Khu nhà giàu', special: true, price: 3200, demand: 11, income: 92, mix: [8, 24, 62, 6], curve: 'toi', buildLevel: 15 },
+  } as Record<Zone, { name: string; special: boolean; price: number; demand: number; income: number; mix: [number, number, number, number]; curve: 'thuong' | 'chieu' | 'trua' | 'toi' | 'khuya'; buildLevel: number }>,
+
+  /** Mật độ và thu nhập của từng lô */
+  city: {
+    /** Chênh ngẫu nhiên giữa các lô cùng khu */
+    densitySpread: 0.1,
+    incomeSpread: 5,
+    /** Lô góc và lô mặt đường lớn đông hơn */
+    cornerDensity: 0.06,
+    avenueDensity: 0.12,
+    /** Giá đất theo mật độ và thu nhập (số mũ), và mỗi ngày giá đuổi kịp chỉ số bao nhiêu phần */
+    priceDensityExp: 0.5,
+    priceIncomeExp: 0.5,
+    priceLag: 0.22,
+    /** Khách thu nhập khác nhau thích món quy mô khác nhau: (thu nhập / 50) ^ số mũ */
+    taste: { coBan: -0.6, binhDan: -0.35, trungLuu: 0.7, sangTrong: 2.6, phu: 0 },
+    /** Thực đơn hợp hay lệch thu nhập quanh quán làm lượng khách đổi trong khoảng này */
+    fitRange: [0.12, 1.5],
+    /** Mức giá khách thấy vừa phải so với giá gợi ý: (thu nhập / 50) ^ số mũ */
+    fairPriceExp: 0.2,
+    /** Người thu nhập thấp để ý giá hơn */
+    priceSenseExp: 0.4,
+    /** Quầy mang đi: thu nhập mỗi ngày = gốc + hệ số x mật độ x căn(thu nhập/60), nhân danh tiếng/3 */
+    takeaway: { base: 8, perDensity: 5.8 },
+    /** Nhiều loại quán khác nhau gần nhau làm cả khu đông thêm, mỗi loại một ít */
+    mixBonus: 0.02,
+    mixMax: 0.1,
+  },
+
+  /** Dự án quy hoạch của thành phố */
+  projects: {
+    firstDay: [3, 5],
+    gapDays: [8, 10],
+    noticeDays: [3, 5],
+    chance: [60, 90],
+    radius: 3,
+    densityRange: [0.5, 1.8],
+    /** `during` = lúc đang làm, `after` = khi xong. Mật độ tính theo phần, thu nhập cộng thẳng vào chỉ số */
+    defs: {
+      daiHoc: { name: 'Trường đại học', desc: 'Khách trẻ đông hẳn lên, mức chi thấp hơn một chút.', zones: ['sinhVien', 'khuPho', 'ngoaiO'], days: 3, during: [-0.05, 0], after: [0.35, -4] },
+      khuCongNghiep: { name: 'Khu công nghiệp', desc: 'Công nhân đông, thích món bình dân.', zones: ['ngoaiO', 'sinhVien'], days: 3, during: [-0.05, 0], after: [0.32, -5] },
+      thuongMai: { name: 'Trung tâm thương mại', desc: 'Khách đông và chịu chi hơn.', zones: ['khuPho', 'trungTam', 'hanhChinh'], days: 4, during: [-0.08, 0], after: [0.22, 7] },
+      congVien: { name: 'Công viên', desc: 'Khu ở đẹp lên, thu nhập tăng.', zones: ['khuPho', 'nhaGiau', 'sinhVien', 'ngoaiO'], days: 3, during: [0, 0], after: [0.08, 9] },
+      suaDuong: { name: 'Sửa đường', desc: 'Lúc thi công vắng khách, làm xong thì đông hơn trước.', zones: ['khuPho', 'trungTam', 'hanhChinh', 'ngoaiO', 'sinhVien'], days: 4, during: [-0.28, 0], after: [0.14, 2] },
+      giaiToa: { name: 'Giải tỏa', desc: 'Dân dời đi, khu này vắng một thời gian dài. Đất và quán của bạn không bị thu hồi.', zones: ['khuPho', 'ngoaiO', 'sinhVien'], days: 12, during: [-0.35, -2], after: [0.05, 4] },
+    } as Record<ProjectType, { name: string; desc: string; zones: Zone[]; days: number; during: [number, number]; after: [number, number] }>,
+  },
+
+  /** Khách đi ăn nhiều quán trong một chuyến */
+  trip: {
+    on: true,
+    maxStops: 3,
+    radius: 3,
+    /** Độ đói lúc ra khỏi nhà = từ + khoảng x ngẫu nhiên ^ mũ; khách ăn vặt đói ít hơn */
+    hunger: { from: 86, span: 96, exp: 1.2, snackLess: 48 },
+    hungerType: { binhDan: 1, giaDinh: 1, sanhAn: 1.12, khachVoi: 0.7 } as Record<CustomerType, number>,
+    tourHunger: 1.12,
+    /** Một suất làm no bao nhiêu */
+    fill: { coBan: 54, binhDan: 58, trungLuu: 52, sangTrong: 42, phu: 24 },
+    /** Còn đói từ mức này thì đi tiếp */
+    hungryFrom: 12,
+    /** Tiền mang theo mỗi người = (gốc + hệ số x thu nhập) x ngẫu nhiên trong khoảng */
+    budget: { base: 26, perIncome: 1.5, range: [0.75, 1.5] },
+    /** Sau món chính thì thích quán món phụ hơn */
+    snackAfterMain: 3,
+    mainWhenLight: 0.35,
+    sameOwner: 1.5,
+    happyFrom: 0.6,
+    /** Sức kéo của việc về nhà luôn */
+    goHome: 0.02,
+    /** Quán hết bàn thì khách đi tiếp ngại ghé hơn */
+    crowded: 0.45,
+    walk: { base: 2, perLot: 1.5 },
+  },
 
   demand: {
     /** Thành phố đông dần đến cuối ván */
-    growth: 1.1,
-    outside: 1.15,
-    distanceDecay: 2.5,
+    growth: 1,
+    outside: 0.5,
+    distanceDecay: 1.5,
     reputationExp: 2,
     /** Quán lâu năm và quán có Sao Bếp Vàng được nhiều người biết đến hơn */
     levelPull: 0.05,
@@ -162,13 +243,16 @@ export const CONFIG = {
     fullPenalty: 0.3,
     queuePenalty: 0.15,
     menuVarietyBonus: 0.03,
-    /** Quán cùng hướng ở gần nhau chia khách của nhau */
+    /** Quán cùng hướng ở gần nhau chia khách của nhau; khác quy mô món thì chia ít hơn */
     sameKindNear: 0.12,
+    otherTierNear: 0.4,
     nearDistance: 3,
     /** Quán món phụ có nhóm khách ăn vặt riêng, bằng tỉ lệ này của lượng khách thường */
-    snackShare: 0.6,
+    snackShare: 0.9,
     /** Nhu cầu theo giờ mở cửa: sáng, trưa, chiều, tối */
     curves: {
+      chieu: [0.4, 0.6, 0.9, 0.8, 0.8, 1.3, 2.1, 1.6, 0.9],
+      khuya: [0.6, 0.7, 1.1, 0.9, 0.7, 1.0, 1.8, 1.9, 1.2],
       thuong: [0.75, 1.0, 1.5, 1.15, 0.6, 0.75, 1.5, 1.35, 0.7],
       trua: [0.8, 0.8, 2.2, 2.4, 0.8, 0.6, 0.7, 0.5, 0.3],
       toi: [0.4, 0.7, 1.1, 0.9, 0.5, 0.9, 2.0, 2.0, 1.0],
@@ -207,6 +291,8 @@ export const CONFIG = {
     snackMenuMax: 12,
     scaleLevel: { binhDan: 1, trungLuu: 8 },
     branchLevel: 5,
+    /** Quán mới của chuỗi được thừa kinh nghiệm: cấp bắt đầu = 1 + phần này của (cấp quán cao nhất - 1) */
+    startShare: 0.4,
     /** Phòng ăn: cạnh phòng, giá mở rộng tới mức đó, số bàn và số bếp tối đa */
     rooms: [
       { size: 8, cost: 0, tables: 4, stoves: 2 },
@@ -220,6 +306,8 @@ export const CONFIG = {
     upkeepBase: 8,
     /** Phí điều hành chuỗi: mỗi cặp quán tốn thêm chừng này mỗi ngày, nên chuỗi càng dài mỗi quán càng kém lời */
     chainUpkeep: 5,
+    /** Quán món phụ dễ trông coi, chỉ tính bằng phần này của một nhà hàng trong phí điều hành và giá mở quán */
+    snackChain: 0.4,
     /** Mỗi quán đang có làm giá mở quán mới đắt thêm */
     chainCost: 0.1,
     upkeepPerRoom: 6,
@@ -234,7 +322,7 @@ export const CONFIG = {
 
   buildings: {
     branch: { name: 'Nhà hàng mới', short: 'Nhà hàng', cost: 1000, upkeep: 0, desc: 'Mở thêm một nhà hàng, có sẵn 2 bàn, 4 ghế, 1 bếp.' },
-    snack: { name: 'Quán món phụ', short: 'Quán phụ', cost: 550, upkeep: 0, desc: 'Chè, trà sữa, cà phê, bánh ngọt hoặc kem. Vốn thấp, cần ít người.' },
+    snack: { name: 'Quán món phụ', short: 'Quán phụ', cost: 380, upkeep: 0, desc: 'Chè, trà sữa, cà phê, bánh ngọt hoặc kem. Vốn thấp, cần ít người.' },
     kitchen: { name: 'Bếp phụ', short: 'Bếp phụ', cost: 600, upkeep: 8, desc: 'Quán gần nhất đặt thêm được 2 bếp và nấu nhanh hơn 8%.' },
     garden: { name: 'Sân vườn', short: 'Sân vườn', cost: 480, upkeep: 5, desc: 'Khách hài lòng hơn, danh tiếng tăng.' },
     parking: { name: 'Bãi xe', short: 'Bãi xe', cost: 420, upkeep: 5, desc: 'Khách tìm đến quán gần nhất nhiều hơn 20%.' },
@@ -246,8 +334,6 @@ export const CONFIG = {
     kitchenSpeed: 0.08,
     parkingAttract: 0.2,
     maxStack: 2,
-    /** Thu nhập quầy mang đi mỗi ngày theo khu, nhân với danh tiếng/3 */
-    takeawayIncome: { ngoaiO: 26, khuPho: 48, hanhChinh: 95, nhaGiau: 80, trungTam: 110 } as Record<Zone, number>,
     demolishRefund: 0.3,
     resale: 0.75,
   },
@@ -264,9 +350,9 @@ export const CONFIG = {
     requestWindow: 8,
     /** Lô khởi đầu theo số người chơi. 2 và 4 người: đối xứng, ai cũng có một láng giềng gần; 3 người: cách đều nhau */
     starts: {
-      2: [[5, 0], [10, 0]],
-      3: [[4, 0], [15, 6], [3, 15]],
-      4: [[5, 0], [10, 15], [10, 0], [5, 15]],
+      2: [[5, 1], [10, 1]],
+      3: [[5, 1], [14, 6], [5, 14]],
+      4: [[5, 1], [10, 14], [10, 1], [5, 14]],
     } as Record<number, [number, number][]>,
     /** Bán đất lại cho thành phố */
     sellBack: 0.7,
@@ -277,9 +363,9 @@ export const CONFIG = {
     minRaise: 0.1,
     bankruptStart: 0.5,
     /** Phiên cố định cho khu đặc biệt: mấy ngày một lần, báo trước mấy ngày, mấy lô */
-    everyDays: 5,
+    everyDays: 4,
     noticeDays: 2,
-    lotsBase: 2,
+    lotsBase: 3,
     lotsPerPlayer: 0.5,
   },
 
@@ -309,10 +395,30 @@ export const CONFIG = {
   },
 
   bank: {
-    interestPerDay: 0.02,
-    baseLimit: 400,
-    /** Hạn mức thêm theo giá trị đất và công trình */
-    assetShare: 0.3,
+    /** Một tháng là mấy ngày; lãi cộng dồn mỗi ngày, trừ một lần vào cuối tháng */
+    monthDays: 10,
+    noticeDays: 2,
+    /** Hạn mức = phần này của giá đất và phần này của công trình đem thế chấp */
+    landShare: 0.15,
+    buildingShare: 0.05,
+    /** Vay không cần thế chấp */
+    unsecuredMax: 100,
+    unsecuredRate: 0.18,
+    minLoan: 50,
+    /** Lãi mỗi tháng theo số tiền khoản vay; mốc co giãn theo độ dài ván */
+    tiers: [[0, 0.15], [1000, 0.12], [5000, 0.09], [20000, 0.07]] as [number, number][],
+    mergeFee: 0.02,
+    /** Thiếu tiền lãi: có bấy nhiêu ngày tự xoay xở rồi ngân hàng bán tài sản */
+    graceDays: 2,
+    saleStart: 0.7,
+    /** Nợ vượt phần này của giá trị thế chấp thì cảnh báo, quá hạn thì xử lý */
+    marginCall: 0.85,
+    marginDays: 5,
+    /** Tiền lãi chiếm bao nhiêu phần lợi nhuận tháng: tới mức đầu là an toàn, quá mức sau là nguy hiểm */
+    risk: [0.2, 0.5],
+    /** Nợ trên giá trị thế chấp: tới mức đầu là an toàn, quá mức sau là nguy hiểm */
+    riskValue: [0.45, 0.7],
+    /** Tiền mặt âm bị tính thêm mỗi ngày */
     overdraftInterest: 0.03,
   },
 
@@ -339,11 +445,11 @@ export const CONFIG = {
     /** Tính cách dịu bớt ở ván dài hơn ván chuẩn: 0 = giữ nguyên, 1 = dịu theo đúng tỉ lệ độ dài */
     longGameCalm: 1.4,
     personalities: {
-      gomDat: { name: 'Thích gom đất', land: 1.12, care: 0.95, talent: 1.0, raid: 0.4 },
-      chamChut: { name: 'Chăm chút nhà hàng', land: 1.0, care: 1.2, talent: 1.0, raid: 0.45 },
-      sanNguoi: { name: 'Săn nhân viên giỏi', land: 1.0, care: 1.0, talent: 1.2, raid: 0.6 },
-      thauTom: { name: 'Hay thâu tóm', land: 1.12, care: 1.02, talent: 1.02, raid: 1.6 },
-    } as Record<Personality, { name: string; land: number; care: number; talent: number; raid: number }>,
+      gomDat: { name: 'Thích gom đất', land: 1.12, care: 0.95, talent: 1.0, raid: 0.4, debt: 0.9 },
+      chamChut: { name: 'Chăm chút nhà hàng', land: 1.0, care: 1.26, talent: 1.05, raid: 0.45, debt: 0.7 },
+      sanNguoi: { name: 'Săn nhân viên giỏi', land: 1.0, care: 1.0, talent: 1.13, raid: 0.6, debt: 0.65 },
+      thauTom: { name: 'Hay thâu tóm', land: 1.12, care: 1.02, talent: 1.02, raid: 1.6, debt: 1.0 },
+    } as Record<Personality, { name: string; land: number; care: number; talent: number; raid: number; debt: number }>,
   },
 }
 

@@ -1,16 +1,13 @@
 import { CONFIG, ZONE_NAMES } from '../../shared/config.ts'
 import { CUISINE_NAMES, DISH, isSnack, SNACK_NAMES, type Dish } from '../../shared/data/dishes.ts'
-import { ITEM } from '../../shared/data/shop.ts'
 import { dec, num, signed, xu } from '../../shared/format.ts'
 import type { Cuisine, ShopKind } from '../../shared/types.ts'
 import type { ClientView, LotView, MyBranch } from '../../shared/view.ts'
-import { iconSvg } from '../art/buildings.ts'
-import { dishSvg } from '../art/dishes.ts'
-import { chairSvg, itemFocus, itemSvg } from '../art/interior.ts'
-import { svgDoc } from '../art/svg.ts'
+import { iconSvg } from './icons.ts'
 import { S } from '../state.ts'
 import { PLAYER_STYLES } from '../theme.ts'
-import { esc, pic } from './html.ts'
+import { shot } from '../three/thumbs.ts'
+import { esc } from './html.ts'
 import { ICON } from './icons.ts'
 
 /** Các mảnh giao diện dùng chung cho mọi bảng */
@@ -33,23 +30,14 @@ export const tabs = (doit: string, cur: string, list: readonly (readonly [string
 export const select = (key: string, label: string, cur: string, list: readonly (readonly [string, string])[]) => `<select data-do="pickset" data-k="${key}" aria-label="${label}">${list.map(([k, t]) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`
 
 export const kindName = (k: ShopKind) => (isSnack(k) ? SNACK_NAMES[k] : `Món ${CUISINE_NAMES[k as Cuisine]}`)
+/** Dùng giữa câu: chỉ hạ chữ cái đầu, giữ nguyên tên châu lục */
+export const kindLow = (k: ShopKind) => { const t = kindName(k); return t[0]!.toLowerCase() + t.slice(1) }
 export const medals = (n: number, size = 20) => `<span class="medals" role="img" aria-label="${n} Sao Bếp Vàng">${n ? `<span style="width:${size}px;height:${size}px">${ICON.bepvang}</span>x${n}` : ''}</span>`
 export const rank = (b: { stars: number; recognized: boolean; kind: ShopKind }) => (b.stars ? `${b.stars} Sao Bếp Vàng` : b.recognized ? 'Đã được công nhận' : isSnack(b.kind) ? 'Quán món phụ' : 'Chưa được công nhận')
 export const rep = (n: number) => `${dec(n)}/5`
 
-export const dishPic = (d: Dish, w = 72) => pic(`dish:${d.id}`, () => dishSvg(d), w, Math.round((w * 52) / 64), esc(d.name))
-export function itemPic(id: string, w = 78): string {
-  const it = ITEM[id]!
-  if (it.group === 'ghe') return pic(`it:${id}`, () => chairSvg(id, 2).replace('viewBox="0 0 90 100"', 'viewBox="12 14 66 76"'), w, w)
-  if (it.group === 'latSan' || it.group === 'kieuTuong') {
-    const [a, b] = it.look.split(',') as [string, string]
-    const body = it.group === 'latSan' ? `<path d="M32 6L62 32L32 58L2 32z" fill="${a}" stroke="#3B2418" stroke-width="2.4"/><path d="M32 6L47 19L32 32L17 19zM32 32L47 45L32 58L17 45z" fill="${b}"/>` : `<rect x="4" y="6" width="56" height="52" rx="3" fill="${a}" stroke="#3B2418" stroke-width="2.4"/><rect x="5" y="42" width="54" height="15" fill="${b}"/><rect x="5" y="7" width="54" height="6" fill="${b}"/>`
-    return pic(`it:${id}`, () => svgDoc(64, 64, body), w, w)
-  }
-  // đồ đạc: chỉ lấy ô vuông quanh món đồ, bỏ lề trống của khung hình trong quán
-  const [x, y, half] = itemFocus(id)
-  return pic(`it:${id}`, () => itemSvg(id, 0).replace(/viewBox="[^"]+"/, `viewBox="${x - half} ${y - half} ${half * 2} ${half * 2}"`).replace(/width="[\d.]+" height="[\d.]+"/, 'width="160" height="160"'), w, w)
-}
+export const dishPic = (d: Dish, w = 72) => shot(`mon:${d.id}`, w, esc(d.name))
+export const itemPic = (id: string, w = 78) => shot(`do:${id}`, w)
 
 export function branchTabs(v: ClientView) {
   if (v.branches.length < 2) return ''

@@ -5,7 +5,8 @@ export type ShopKind = Cuisine | SnackKind
 export type Role = 'chef' | 'waiter' | 'cleaner' | 'cashier' | 'manager'
 export type SkillId = string
 export type CustomerType = 'binhDan' | 'giaDinh' | 'sanhAn' | 'khachVoi'
-export type Zone = 'ngoaiO' | 'khuPho' | 'hanhChinh' | 'nhaGiau' | 'trungTam'
+export type Zone = 'ngoaiO' | 'sinhVien' | 'khuPho' | 'hanhChinh' | 'nhaGiau' | 'trungTam'
+export type ProjectType = 'daiHoc' | 'khuCongNghiep' | 'thuongMai' | 'congVien' | 'suaDuong' | 'giaiToa'
 export type BuildingType = 'branch' | 'snack' | 'kitchen' | 'garden' | 'parking' | 'takeaway' | 'school'
 export type EventType = 'leHoi' | 'muaBao' | 'giaTang' | 'duLich' | 'phebinh'
 export type Personality = 'gomDat' | 'chamChut' | 'sanNguoi' | 'thauTom'
@@ -95,6 +96,32 @@ export interface Customer {
   costMul: number
   t: number
   claimed: boolean
+  trip: Trip
+}
+
+/** Một chuyến đi ăn của một nhóm khách */
+export interface Trip {
+  /** độ đói còn lại */
+  hunger: number
+  /** tiền còn lại của mỗi người */
+  budget: number
+  /** thu nhập nơi nhóm này ở */
+  income: number
+  /** số quán đã ăn */
+  stops: number
+  /** những quán đã ghé, kể cả quán bỏ về */
+  seen: number[]
+}
+/** Nhóm khách đang đi bộ sang quán kế tiếp */
+export interface Walker extends Pick<Customer, 'id' | 'type' | 'size' | 'look'> {
+  trip: Trip
+  from: number
+  to: number
+  /** giây đã đi và tổng thời gian đi */
+  t: number
+  dur: number
+  /** bỏ quán trước vì chờ lâu */
+  quit: boolean
 }
 
 export interface Table {
@@ -122,6 +149,10 @@ export interface DayStats {
   lost: Record<LostReason, number>
   dishes: Record<string, number>
   sat: number
+  /** nhóm khách ghé tiếp: đến từ quán nào, còn đói thì sang quán nào, bao nhiêu nhóm ở lại trong chuỗi */
+  tripIn: Record<string, number>
+  tripOut: Record<string, number>
+  tripKept: number
 }
 
 export interface DayReport {
@@ -134,13 +165,15 @@ export interface DayReport {
   reputation: number
 }
 
+export type Rotation = 0 | 1 | 2 | 3
 /** Một món đồ trong quán. Bàn ghế chiếm một khung gồm cả ghế; đồ treo tường dùng x = vị trí, y = bức tường. */
 export interface Placed {
   id: number
   t: string
   x: number
   y: number
-  r: 0 | 1
+  /** quay mặt: 0 về phía cửa, rồi xoay theo chiều kim đồng hồ 90° mỗi nấc */
+  r: Rotation
   /** false = đang cất kho */
   on: boolean
 }
@@ -187,6 +220,37 @@ export interface Lot {
   invested: number
   start: boolean
   protectedUntil: number
+  /** mật độ: số nhóm khách mỗi ngày (chưa nhân đà lớn của thành phố) */
+  density: number
+  /** thu nhập 0-100 */
+  income: number
+  /** hệ số giá đất theo hai chỉ số trên, đuổi theo chậm vài ngày */
+  priceMul: number
+}
+
+/** Dự án quy hoạch: tin -> đang làm -> xong, hoặc bị hủy */
+export interface Project {
+  id: number
+  type: ProjectType
+  lot: number
+  announced: number
+  startDay: number
+  doneDay: number
+  /** khả năng thành, phần trăm */
+  chance: number
+  status: 'tin' | 'dangLam' | 'xong' | 'huy'
+}
+
+export interface Loan {
+  id: number
+  principal: number
+  /** lãi mỗi tháng, cố định khi ký */
+  rate: number
+  /** các lô thế chấp; rỗng = vay không thế chấp */
+  lots: number[]
+  day: number
+  /** ngày bị cảnh báo nợ vượt giá trị thế chấp; 0 = không */
+  warned: number
 }
 
 export type Plan =
@@ -205,7 +269,11 @@ export interface Player {
   aiLevel: AiLevel
   personality: Personality
   cash: number
-  debt: number
+  loans: Loan[]
+  /** lãi đã cộng dồn, chờ trừ cuối tháng */
+  accrued: number
+  /** tiền ngân hàng đang đòi: còn thiếu bao nhiêu và hạn chót */
+  overdue: { amount: number; by: number } | null
   gems: number
   achievements: string[]
   negativeDays: number
@@ -236,7 +304,7 @@ export interface LandRequest {
 export interface Auction {
   id: number
   lot: number
-  source: 'empty' | 'bankrupt' | 'special'
+  source: 'empty' | 'bankrupt' | 'special' | 'bank'
   startPrice: number
   price: number
   leader: number | null
@@ -320,6 +388,12 @@ export interface GameState {
   takeovers: Takeover[]
   event: GameEvent | null
   nextEvent: GameEvent
+  projects: Project[]
+  /** ngày công bố dự án kế tiếp */
+  nextProject: number
+  walkers: Walker[]
+  /** theo dõi chuyến đi: doanh thu lượt đầu, doanh thu lượt sau, số chuyến 1/2/3 quán hôm nay, hệ số khách ban đầu */
+  trips: { first: number; more: number; count: [number, number, number]; scale: number }
   notices: Notice[]
   milestones: Milestone[]
 }
@@ -365,8 +439,12 @@ export type Action =
   | { type: 'maxBid'; auction: number; amount: number }
   | { type: 'takeover'; lot: number }
   | { type: 'defend'; takeover: number; keep: boolean }
-  | { type: 'borrow'; amount: number }
-  | { type: 'repay'; amount: number }
+  /** lots rỗng = vay không thế chấp */
+  | { type: 'borrow'; amount: number; lots: number[] }
+  | { type: 'repay'; loan: number; amount: number }
+  | { type: 'mergeLoans'; loans: number[]; lots: number[] }
+  | { type: 'setCollateral'; loan: number; lots: number[] }
+  | { type: 'payInterest' }
 
 export interface EnhanceResult { tries: number; success: boolean; spent: number; rarity: number }
 export type ActionResult = { ok: true; msg?: string; enhance?: EnhanceResult } | { ok: false; msg: string }

@@ -1,6 +1,7 @@
 import { CONFIG, ZONE_NAMES } from '../config.ts'
 import { xu } from '../format.ts'
 import type { GameState, Lot, Player, Takeover } from '../types.ts'
+import { releaseLot } from './bank.ts'
 import { notify } from './events.ts'
 import { available } from './finance.ts'
 import { branchAt, isAdjacent, lotValue } from './land.ts'
@@ -50,7 +51,7 @@ export function resolveTakeover(state: GameState, t: Takeover, keep: boolean): s
     a.cash += t.price
     notify(state, null, `${d.name} trả ${xu(fee)} để giữ đất. Đề nghị của ${a.name} bị từ chối.`)
   } else {
-    d.cash += t.price
+    d.cash += releaseLot(state, d, l.id, t.price)
     notify(state, null, `${a.name} thâu tóm thành công lô ${ZONE_NAMES[l.zone]} (${l.x + 1}, ${l.y + 1}). ${d.name} nhận ${xu(t.price)}.`)
   }
   state.takeovers = state.takeovers.filter((x) => x !== t)

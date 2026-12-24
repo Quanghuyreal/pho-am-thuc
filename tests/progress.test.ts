@@ -113,12 +113,12 @@ describe('học món và thực đơn', () => {
     const { s, b } = rich()
     forceClosed(s)
     grow(s, b, { level: 5 })
-    own(s, 0, lotId(6, 0))
-    own(s, 0, lotId(4, 0))
+    own(s, 0, lotId(6, 1))
+    own(s, 0, lotId(4, 1))
     const d = CUISINE_DISHES.chauA[3]!.id
     applyAction(s, 0, { type: 'buyDish', dish: d })
-    applyAction(s, 0, { type: 'build', lot: lotId(6, 0), building: 'branch', shop: 'chauA' })
-    applyAction(s, 0, { type: 'build', lot: lotId(4, 0), building: 'branch', shop: 'chauMy' })
+    applyAction(s, 0, { type: 'build', lot: lotId(6, 1), building: 'branch', shop: 'chauA' })
+    applyAction(s, 0, { type: 'build', lot: lotId(4, 1), building: 'branch', shop: 'chauMy' })
     const same = s.branches[1]!
     const other = s.branches[2]!
     expect(same.menu).toContain(d)
@@ -230,15 +230,15 @@ describe('cấp, công nhận và Sao Bếp Vàng', () => {
     expect(c.served).toBe(a.served)
     expect(c.revenue - a.revenue).toBe(3 * a.served)
   })
-  it('nhà hàng mở sau đi lại từ đầu, quán món phụ không có sao', () => {
+  it('nhà hàng mở sau được thừa hưởng 40% cấp, chưa có danh hiệu, quán món phụ không có sao', () => {
     const { s, b } = rich()
     forceClosed(s)
     grow(s, b, { level: 20, recognized: true, stars: 4, room: 4 })
-    own(s, 0, lotId(6, 0))
-    own(s, 0, lotId(4, 0))
-    applyAction(s, 0, { type: 'build', lot: lotId(6, 0), building: 'branch', shop: 'chauA' })
-    applyAction(s, 0, { type: 'build', lot: lotId(4, 0), building: 'snack', shop: 'kem' })
-    expect(s.branches[1]).toMatchObject({ level: 1, recognized: false, stars: 0, room: 0 })
+    own(s, 0, lotId(6, 1))
+    own(s, 0, lotId(4, 1))
+    applyAction(s, 0, { type: 'build', lot: lotId(6, 1), building: 'branch', shop: 'chauA' })
+    applyAction(s, 0, { type: 'build', lot: lotId(4, 1), building: 'snack', shop: 'kem' })
+    expect(s.branches[1]).toMatchObject({ level: 8, recognized: false, stars: 0, room: 0 })
     const k = s.branches[2]!
     grow(s, k, { level: 20, recognized: true, room: 4 })
     expect(applyAction(s, 0, { type: 'buyStar', branch: k.id }).ok).toBe(false)

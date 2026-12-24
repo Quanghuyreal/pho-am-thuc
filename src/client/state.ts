@@ -1,20 +1,25 @@
 import type { LobbyView, Live, SavedGame } from '../shared/protocol.ts'
 import type { ShopGroup } from '../shared/data/shop.ts'
 import type { Cuisine, EnhanceResult, Placed, ShopKind } from '../shared/types.ts'
+import type { Quality } from './three/stage.ts'
+import type { LayerId } from './ui/layers.ts'
 import type { ClientView } from '../shared/view.ts'
 
-export type PanelId = 'quan' | 'bando' | 'nhansu' | 'thucdon' | 'cuahang' | 'baocao'
+export type PanelId = 'quan' | 'bando' | 'nhansu' | 'thucdon' | 'cuahang' | 'baocao' | 'nganhang'
 export type ShopFilter = 'tatca' | 'vande' | 'lo' | 'sao'
 export interface Settings {
   music: number
   sfx: number
   muted: boolean
   still: boolean
+  /** nhãn độ hiếm và vòng sáng của nhân viên */
+  tags: boolean
+  quality: 'auto' | Quality
   autoReport: boolean
   tutorialDone: boolean
 }
 const load = (): Settings => {
-  const d: Settings = { music: 0.5, sfx: 0.7, muted: false, still: matchMedia('(prefers-reduced-motion: reduce)').matches, autoReport: true, tutorialDone: false }
+  const d: Settings = { music: 0.5, sfx: 0.7, muted: false, still: matchMedia('(prefers-reduced-motion: reduce)').matches, tags: true, quality: 'auto', autoReport: true, tutorialDone: false }
   try {
     return { ...d, ...JSON.parse(localStorage.getItem('pat-settings') ?? '{}') }
   } catch {
@@ -77,7 +82,12 @@ export const S = {
   confirm: '',
   wageEdit: {} as Record<number, number>,
   maxBid: '',
-  loan: 1000,
+  /** bảng Ngân hàng: đang vay mới, gộp khoản hay đổi tài sản */
+  bank: { mode: 'vay' as 'vay' | 'gop' | 'doi', amount: 500, lots: [] as number[], merge: [] as number[], loan: null as number | null },
+  /** lớp dữ liệu đang phủ lên bản đồ */
+  layer: null as LayerId | null,
+  /** mức đồ họa đang chạy thật */
+  quality: 'vua' as Quality,
   modal: null as null | 'caidat' | 'huongdan' | 'thoat',
   endClosed: false,
   tut: -1,

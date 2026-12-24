@@ -6,12 +6,13 @@ import { num, xu } from '../format.ts'
 import type { Action, ActionResult, Branch, BuildingType, GameState, Lot, Placed, Plan, Player, ShopKind, Staff } from '../types.ts'
 import { placeBid, setMaxBid } from './auction.ts'
 import { notify } from './events.ts'
-import { available, creditLimit, reputationOf } from './finance.ts'
-import { branchAt, branchesOf, buildCost, extrasOf, hasSchool, isAdjacent, isShop, isSpecial, landPrice, staffCap, staffOf } from './land.ts'
+import { borrow, mergeLoans, payInterest, pledgeLock, repay, setCollateral } from './bank.ts'
+import { available, reputationOf } from './finance.ts'
+import { branchAt, branchesOf, buildCost, extrasOf, hasSchool, isAdjacent, isShop, isSpecial, landPrice, lotsOf, staffCap, staffOf } from './land.ts'
 import { arrange, groupOf, isStove, isTable, layoutProblem, LAYOUTS, placeFree, refitTables, roomSize } from './layout.ts'
-import { giveLot, sendHome } from './ownership.ts'
+import { giveLot, loseBranch } from './ownership.ts'
 import { costMul, dishCost, roundCost, type Timed } from './pace.ts'
-import { bestMenu, dishFits, dishLock, inviteCost, menuSlots, recognizeMissing, starCost, starMissing, starterMenu, giveGems } from './progress.ts'
+import { startLevel, bestMenu, dishFits, dishLock, inviteCost, menuSlots, recognizeMissing, starCost, starMissing, starterMenu, giveGems } from './progress.ts'
 import { dropCache, dropShops, emptyStats } from './restaurant.ts'
 import { canEnhance, checkLevel, enhance, enhanceCost, fairWageOf, poachFee, rankName, skillSlots, starUpCost, trainCost, xpNeeded } from './staff.ts'
 import { resolveTakeover, startTakeover } from './takeover.ts'
@@ -34,7 +35,7 @@ export function makeBranch(state: GameState, owner: number, lot: number, name: s
   const id = state.nextId++
   const item = (t: string): Placed => ({ id: state.nextId++, t, x: 0, y: 0, r: 0, on: true })
   const b: Branch = {
-    id, owner, lot, name, kind, level: 1, xp: 0, reputation: mine.length ? start + Math.max(0, reputationOf(state, p) - start) * CONFIG.reputation.inherit : start,
+    id, owner, lot, name, kind, level: startLevel(mine.map((x) => x.level)), xp: 0, reputation: mine.length ? start + Math.max(0, reputationOf(state, p) - start) * CONFIG.reputation.inherit : start,
     yesterdayGroups: CONFIG.reputation.minGroupsPerDay, recognized: false, stars: 0, criticDay: 0, criticWait: 0, room: 0,
     items: arrange([item('tuLanh'), item('quay'), item('bepDon'), item('banGo'), item('banGo')], H.rooms[0]!.size), autoLayout: 0, chairs: { gheGo: 4 },
     floor: 'sanXiMang', wall: 'tuongVoi', welcome: 'Kính chào quý khách!', menu, priceMul: 1, delegated: false, customers: [], tables: [], stats: emptyStats(),
@@ -42,6 +43,7 @@ export function makeBranch(state: GameState, owner: number, lot: number, name: s
   b.menu = bestMenu(p, b)
   refitTables(b)
   state.branches.push(b)
+  if (!mine.length) p.firstBranch = id
   dropCache(state)
   return b
 }
@@ -63,7 +65,9 @@ export function planCost(state: GameState, p: Player, plan: Plan): number {
 export function whyNoBuy(state: GameState, p: Player, l: Lot): string | null {
   if (l.owner !== null) return l.owner === p.id ? 'Lô này đã là của bạn.' : 'Lô này đã có chủ.'
   if (isSpecial(l.zone)) return `${ZONE_NAMES[l.zone]} chỉ bán qua phiên đấu giá định kỳ.`
-  if (!isAdjacent(state, p.id, l.id)) return 'Chỉ mua được lô kề với đất của bạn.'
+  // mất hết đất thì được làm lại từ một lô ngoại ô bất kỳ
+  const landless = l.zone === 'ngoaiO' && !lotsOf(state, p.id).length
+  if (!landless && !isAdjacent(state, p.id, l.id)) return 'Chỉ mua được lô kề với đất của bạn.'
   if (state.auctions.some((a) => a.lot === l.id) || state.auctionQueue.includes(l.id)) return 'Lô này đang được đấu giá.'
   if (state.landRequests.some((r) => r.lot === l.id && r.players.includes(p.id))) return 'Bạn đã đăng ký mua lô này.'
   if (available(state, p) < landPrice(state, l)) return `Không đủ tiền, cần ${xu(landPrice(state, l))}.`
@@ -102,6 +106,7 @@ export function zoneLock(state: GameState, p: Player, l: Lot): string | null {
 }
 /** Mở thêm quán khi nhà hàng đầu tiên đạt cấp 5 */
 export function branchLock(state: GameState, p: Player): string | null {
+  if (!branchesOf(state, p.id).length) return null
   const home = state.branches.find((b) => b.id === p.firstBranch)
   return (home?.level ?? 0) >= H.branchLevel ? null : `Mở thêm quán khi nhà hàng đầu tiên đạt cấp ${H.branchLevel}.`
 }
@@ -630,7 +635,10 @@ function run(state: GameState, player: number, a: Action): ActionResult {
       if (open) return no('Chỉ bán đất khi đóng cửa.')
       if (l.start) return no('Không thể bán lô khởi đầu.')
       if (state.takeovers.some((t) => t.lot === l.id)) return no('Lô đang bị đề nghị thâu tóm.')
+      if (state.auctions.some((x) => x.lot === l.id)) return no('Lô đang được ngân hàng đấu giá.')
       if (isShop(l.building)) return no('Hãy đóng cửa quán trước khi bán đất.')
+      const lock = pledgeLock(p, l.id)
+      if (lock) return no(lock)
       const money = Math.round(landPrice(state, l) * CONFIG.land.sellBack + l.invested * CONFIG.buildingEffect.demolishRefund)
       p.cash += money
       l.owner = null
@@ -658,9 +666,12 @@ function run(state: GameState, player: number, a: Action): ActionResult {
       if (open) return no('Chỉ phá công trình khi đóng cửa.')
       if (l.start) return no('Không thể phá quán đầu tiên.')
       if (state.takeovers.some((t) => t.lot === l.id)) return no('Lô đang bị đề nghị thâu tóm.')
+      if (state.auctions.some((x) => x.lot === l.id)) return no('Lô đang được ngân hàng đấu giá.')
+      const lock = pledgeLock(p, l.id)
+      if (lock) return no(lock)
       const b = branchAt(state, l.id)
       if (b) {
-        sendHome(state, p.id, b)
+        loseBranch(state, p.id, b)
         state.branches = state.branches.filter((x) => x !== b)
       }
       const money = Math.round(l.invested * CONFIG.buildingEffect.demolishRefund)
@@ -694,22 +705,16 @@ function run(state: GameState, player: number, a: Action): ActionResult {
       const err = resolveTakeover(state, t, !!a.keep)
       return err ? no(err) : ok()
     }
-    case 'borrow': {
-      const room = creditLimit(state, p) - p.debt
-      if (!isInt(a.amount) || a.amount <= 0) return no('Số tiền không hợp lệ.')
-      if (a.amount > room) return no(`Ngân hàng chỉ cho vay thêm ${xu(Math.max(0, room))}.`)
-      p.debt += a.amount
-      p.cash += a.amount
-      return ok(`Đã vay ${xu(a.amount)}.`)
-    }
-    case 'repay': {
-      const v = Math.min(a.amount, p.debt)
-      if (!isInt(a.amount) || v <= 0) return no('Số tiền không hợp lệ.')
-      if (available(state, p) < v) return no('Không đủ tiền để trả nợ.')
-      p.debt -= v
-      p.cash -= v
-      return ok(`Đã trả ${xu(v)}.`)
-    }
+    case 'borrow':
+      return borrow(state, p, a.amount, a.lots ?? [])
+    case 'repay':
+      return repay(state, p, a.loan, a.amount)
+    case 'mergeLoans':
+      return mergeLoans(state, p, a.loans, a.lots)
+    case 'setCollateral':
+      return setCollateral(state, p, a.loan, a.lots)
+    case 'payInterest':
+      return payInterest(state, p)
     default:
       return no('Lệnh không hợp lệ.')
   }

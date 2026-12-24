@@ -124,7 +124,7 @@ describe('phá sản', () => {
     toClosed(s)
     expect(s.players[0]!.negativeDays).toBe(1)
     s.players[0]!.cash = Math.max(-100, s.players[0]!.cash)
-    expect(applyAction(s, 0, { type: 'borrow', amount: 500 }).ok).toBe(true)
+    expect(applyAction(s, 0, { type: 'borrow', amount: 100, lots: [] }).ok).toBe(true)
     toDay(s, 2)
     toClosed(s)
     expect(s.players[0]!.negativeDays).toBe(0)
@@ -143,7 +143,7 @@ describe('phá sản', () => {
     seconds(s, 21)
     expect(lot.owner).toBe(2)
     expect(s.branches.filter((b) => b.owner === 2).length).toBe(2)
-    expect(applyAction(s, 0, { type: 'borrow', amount: 100 }).ok).toBe(false)
+    expect(applyAction(s, 0, { type: 'borrow', amount: 100, lots: [] }).ok).toBe(false)
   })
   it('còn một người thì người đó thắng; Vô tận thì người thật phá sản mới thua', () => {
     const s = game(2)

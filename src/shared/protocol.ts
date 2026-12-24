@@ -1,4 +1,4 @@
-import type { AiLevel, Cuisine, GameEvent, GameStatus, Personality } from './types.ts'
+import type { AiLevel, Cuisine, CustomerType, GameEvent, GameStatus, Personality } from './types.ts'
 import type { AuctionView, BranchView, ClientView } from './view.ts'
 
 export interface SeatView {
@@ -55,9 +55,23 @@ export interface Live {
   auctions: AuctionView[]
   takeovers: ClientView['takeovers']
   landRequests: ClientView['landRequests']
+  /** rỗng khi không mở bản đồ */
+  walkers: WalkerView[]
   room: RoomInfo
 }
 
+/** Nhóm khách đang đi bộ giữa hai quán; chỉ gửi khi người chơi mở bản đồ */
+export interface WalkerView {
+  id: number
+  type: CustomerType
+  look: number
+  /** mã lô của quán vừa rời và quán đang tới */
+  from: number
+  to: number
+  t: number
+  dur: number
+  quit: boolean
+}
 export interface SavedGame {
   code: string
   solo: boolean

@@ -75,7 +75,7 @@ io.on('connection', (socket) => {
     socket.disconnect(true)
     return
   }
-  const conn: Conn = { socket, token, room: null, seat: -1, focus: null, dirty: true }
+  const conn: Conn = { socket, token, room: null, seat: -1, focus: null, map: false, dirty: true }
   const leave = () => {
     const r = conn.room
     r?.detach(conn)
@@ -151,8 +151,9 @@ io.on('connection', (socket) => {
     return conn.room.start()
   })
   on('act', (a: Parameters<Room['act']>[1]) => conn.room?.act(conn, a) ?? no('Bạn chưa ở trong phòng.'))
-  on('focus', (m: { branch: number }) => {
-    conn.focus = Number(m.branch)
+  on('focus', (m: { branch?: number; map?: boolean }) => {
+    if (m.branch !== undefined) conn.focus = Number(m.branch)
+    if (m.map !== undefined) conn.map = !!m.map
   })
   on('propose', (m: { kind: 'speed'; value: number }) => conn.room?.propose(conn.seat, m.kind, Number(m.value ?? 0)) ?? no('Bạn chưa ở trong phòng.'))
   on('answer', (m: { yes: boolean }) => conn.room?.answer(conn.seat, !!m.yes) ?? no('Bạn chưa ở trong phòng.'))

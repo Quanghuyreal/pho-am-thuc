@@ -1,6 +1,7 @@
 import { CONFIG } from '../config.ts'
 import type { DayReport, DayStats, GameState, LostReason, Player, Ranking } from '../types.ts'
-import { branchesOf, buildingValue, landPrice, lotsOf } from './land.ts'
+import { debtOf, settleBank } from './bank.ts'
+import { branchesOf, buildingValue, chainSize, landPrice, lotsOf } from './land.ts'
 import { branchFx, emptyStats } from './restaurant.ts'
 
 export function assetParts(state: GameState, p: Player) {
@@ -24,26 +25,21 @@ export function reputationOf(state: GameState, p: Player): number {
   }
   return w ? sum / w : 0
 }
-/** Tổng tài sản = tiền + đất + công trình + thưởng danh tiếng - nợ vay */
+/** Tổng tài sản = tiền + đất + công trình + thưởng danh tiếng - nợ gốc - lãi chưa trả */
 export function totalAssets(state: GameState, p: Player): number {
   if (p.bankrupt) return 0
   const a = assetParts(state, p)
   // tiền đang ký quỹ cho đề nghị thâu tóm vẫn là của người chơi
   const escrow = state.takeovers.reduce((s, t) => s + (t.attacker === p.id ? t.price : 0), 0)
-  return Math.round(p.cash + escrow + a.land + a.buildings + a.reputation - p.debt)
+  return Math.round(p.cash + escrow + a.land + a.buildings + a.reputation - debtOf(p) - Math.round(p.accrued) - (p.overdue?.amount ?? 0))
 }
 export function ranking(state: GameState): Ranking[] {
   return state.players
     .map((p) => {
       const a = p.bankrupt ? { land: 0, buildings: 0, reputation: 0 } : assetParts(state, p)
-      return { player: p.id, assets: totalAssets(state, p), cash: Math.round(p.cash), ...a, debt: p.debt, lots: lotsOf(state, p.id).length }
+      return { player: p.id, assets: totalAssets(state, p), cash: Math.round(p.cash), ...a, debt: debtOf(p) + Math.round(p.accrued) + (p.overdue?.amount ?? 0), lots: lotsOf(state, p.id).length }
     })
     .sort((a, b) => b.assets - a.assets)
-}
-
-export function creditLimit(state: GameState, p: Player): number {
-  const a = assetParts(state, p)
-  return Math.round((CONFIG.bank.baseLimit + CONFIG.bank.assetShare * (a.land + a.buildings)) / 100) * 100
 }
 
 /** Tiền đã hứa cho đấu giá và đăng ký mua đất, không được tiêu vào việc khác */
@@ -67,11 +63,12 @@ export function upkeep(state: GameState, p: Player): number {
   const H = CONFIG.shop
   for (const l of lotsOf(state, p.id)) if (l.building) v += CONFIG.buildings[l.building].upkeep
   for (const b of branchesOf(state, p.id)) v += (H.upkeepBase + H.upkeepPerRoom * b.room + H.upkeepPerStar * b.stars) * (1 - Math.min(0.4, branchFx(state, b).upkeep))
-  return Math.round(v + chainFee(branchesOf(state, p.id).length))
+  return Math.round(v + chainFee(chainSize(state, p.id)))
 }
-export const chainFee = (n: number) => (CONFIG.shop.chainUpkeep * n * (n - 1)) / 2
+export const chainFee = (n: number) => (CONFIG.shop.chainUpkeep * n * Math.max(0, n - 1)) / 2
 export const wageBill = (p: Player) => p.staff.reduce((s, x) => s + x.wage, 0)
-export const interestDue = (p: Player) => Math.round(p.debt * CONFIG.bank.interestPerDay + (p.cash < 0 ? -p.cash * CONFIG.bank.overdraftInterest : 0))
+/** Phạt số dư âm */
+export const overdraft = (p: Player) => (p.cash < 0 ? Math.round(-p.cash * CONFIG.bank.overdraftInterest) : 0)
 
 const LOST_TEXT: Record<LostReason, (n: number) => string> = {
   bep: (n) => `Bếp quá tải, ${n} khách bỏ về`,
@@ -93,9 +90,9 @@ export const LOST_ADVICE: Record<LostReason, string> = {
 export function mergeStats(list: DayStats[]): DayStats {
   const r = emptyStats()
   for (const s of list) {
-    for (const k of ['served', 'groups', 'revenue', 'takeaway', 'ingredients', 'wages', 'upkeep', 'tax', 'interest', 'other', 'sat'] as const) r[k] += s[k]
+    for (const k of ['served', 'groups', 'revenue', 'takeaway', 'ingredients', 'wages', 'upkeep', 'tax', 'interest', 'other', 'sat', 'tripKept'] as const) r[k] += s[k]
     for (const k of Object.keys(r.lost) as LostReason[]) r.lost[k] += s.lost[k]
-    for (const [d, n] of Object.entries(s.dishes)) r.dishes[d] = (r.dishes[d] ?? 0) + n
+    for (const f of ['dishes', 'tripIn', 'tripOut'] as const) for (const [d, n] of Object.entries(s[f])) r[f][d] = (r[f][d] ?? 0) + n
   }
   return r
 }
@@ -103,7 +100,7 @@ export function profitOf(s: DayStats) {
   return Math.round(s.revenue + s.takeaway - s.ingredients - s.wages - s.upkeep - s.tax - s.interest + s.other)
 }
 
-/** Chốt sổ cuối giờ mở cửa: trả lương, phí, thuế, lãi rồi lập báo cáo */
+/** Chốt sổ cuối giờ mở cửa: trả lương, phí, thuế, lãi ngân hàng đến hạn rồi lập báo cáo */
 export function settleDay(state: GameState, p: Player): DayReport {
   const s = mergeStats(branchesOf(state, p.id).map((b) => b.stats))
   s.revenue = Math.round(s.revenue)
@@ -112,8 +109,9 @@ export function settleDay(state: GameState, p: Player): DayReport {
   s.upkeep = upkeep(state, p)
   s.tax = landTax(state, p)
   p.cash -= s.wages + s.upkeep + s.tax
-  s.interest = interestDue(p)
+  s.interest = overdraft(p)
   p.cash = Math.round(p.cash - s.interest)
+  s.interest += settleBank(state, p)
   const lost = (Object.entries(s.lost) as [LostReason, number][]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])
   const chefs = p.staff.filter((x) => x.role === 'chef')
   const busy = chefs.length ? chefs.reduce((a, x) => a + x.load, 0) / chefs.length : 0

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CONFIG } from '../src/shared/config.ts'
 import { applyAction } from '../src/shared/rules/actions.ts'
-import { creditLimit, profitOf, totalAssets } from '../src/shared/rules/finance.ts'
+import { profitOf } from '../src/shared/rules/finance.ts'
 import { demandOf, dropCache, satisfaction } from '../src/shared/rules/restaurant.ts'
 import { game, grow, seconds, toClosed, toDay } from './helpers.ts'
 
@@ -74,7 +74,7 @@ describe('quán tự vận hành', () => {
         applyAction(s, 0, { type: 'buyItem', branch: s.branches[0]!.id, item: 'gheGo', n: 4 })
       }
       const seen = new Set<number>()
-      for (let i = 0; i < 118; i++) {
+      for (let i = 0; i < 600; i++) {
         seconds(s, 1)
         for (const c of s.branches[0]!.customers) if (c.type === 'giaDinh') seen.add(c.id)
       }
@@ -106,6 +106,7 @@ describe('quán tự vận hành', () => {
     const s = game(1)
     const b = s.branches[0]!
     seconds(s, 1)
+    dropCache(s)
     const base = demandOf(s, b.id)
     grow(s, b, { reputation: 4.5 })
     const known = demandOf(s, b.id)
@@ -141,30 +142,5 @@ describe('quán tự vận hành', () => {
     expect(applyAction(s, 0, { type: 'setPrice', dish: 'trung-ga', price: 4 }).ok).toBe(false)
     expect(applyAction(s, 0, { type: 'setPrice', dish: 'trung-ga', price: 15 }).ok).toBe(true)
     expect(applyAction(s, 0, { type: 'setPrice', dish: 'trung-ga', price: NaN }).ok).toBe(false)
-  })
-})
-
-describe('tiền và ngân hàng', () => {
-  it('vay trong hạn mức, có lãi, trả được', () => {
-    const s = game(1)
-    const p = s.players[0]!
-    const limit = creditLimit(s, p)
-    expect(applyAction(s, 0, { type: 'borrow', amount: limit + 1 }).ok).toBe(false)
-    const assets = totalAssets(s, p)
-    expect(applyAction(s, 0, { type: 'borrow', amount: 300 }).ok).toBe(true)
-    expect(p.cash).toBe(CONFIG.start.cash + 300)
-    expect(totalAssets(s, p)).toBe(assets) // nợ được trừ
-    toClosed(s)
-    expect(p.reports[0]!.stats.interest).toBe(300 * CONFIG.bank.interestPerDay)
-    expect(applyAction(s, 0, { type: 'repay', amount: 5000 }).ok).toBe(true)
-    expect(p.debt).toBe(0)
-  })
-  it('từ chối số tiền âm hoặc lẻ', () => {
-    const s = game(1)
-    for (const amount of [-5, 0, 1.5, NaN, Infinity]) {
-      expect(applyAction(s, 0, { type: 'borrow', amount }).ok).toBe(false)
-      expect(applyAction(s, 0, { type: 'repay', amount }).ok).toBe(false)
-    }
-    expect(s.players[0]!.cash).toBe(CONFIG.start.cash)
   })
 })
