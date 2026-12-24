@@ -136,6 +136,10 @@ body.fx #fxskip { display: inline-flex; }
 button.link { text-decoration: underline; text-underline-offset: 3px; padding: 4px 6px; text-align: left; font-size: 14px; }
 .scale { height: 14px; border: 2px solid var(--c-ink); border-radius: 9px; }
 details { display: inline-block; }
+.near { display: block; }
+.near .list { max-height: 236px; overflow: auto; }
+.near button { width: 100%; justify-content: flex-start; text-align: left; border-top: 2px dashed var(--c-line); border-radius: 0; }
+.near button.on { background: var(--c-turmeric-soft); }
 summary { min-height: 32px; display: inline-flex; align-items: center; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .lock { display: inline-flex; }
 .flow { display: grid; grid-template-columns: minmax(0, 1fr) 70px 68px; gap: 8px; align-items: center; font-size: 14px; }
@@ -270,11 +274,21 @@ select { min-width: 0; text-overflow: ellipsis; }
 .woodboard .warn { color: var(--c-ink); margin: 8px 0; }
 .woodboard .lots { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-bottom: 10px; }
 .woodboard .lots button { flex-direction: column; gap: 0; padding: 5px 8px; min-width: 0; }
-.woodboard { max-height: calc(100vh - var(--z-topbar) - 24px); overflow: auto; }
+:root { --z-nav: 92px; }
+/* sàn đấu giá: dừng trên thanh dưới; danh sách lô và lời giới thiệu tự cuộn, còn giá, đồng hồ và các nút trả giá luôn nhìn thấy */
+.woodboard { max-height: calc(100vh - var(--z-topbar) - 16px - var(--z-nav)); overflow: auto; }
+.woodboard.auction { display: flex; flex-direction: column; overflow: hidden; }
+.auction .deal { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 0 1 auto; }
+.auction .lots { flex: 0 20 auto; min-height: 84px; overflow: auto; grid-auto-rows: max-content; padding-bottom: 3px; }
+.auction .lots, .auction .about { scrollbar-width: thin; scrollbar-color: #f2d9b0 transparent; }
+.auction .about { flex: 0 1 auto; min-height: 0; overflow: auto; }
+.auction .top, .auction .bidbox { flex: none; }
+.many .gavel, .many .gavel svg { width: 44px; height: 44px; }
+.auction .bidbox, .auction .pay { display: flex; flex-direction: column; gap: 8px; }
 
 /* ---------- sổ thu chi ---------- */
 .ledger { background: linear-gradient(90deg, transparent 33px, #e9a59a 33px 35px, transparent 35px), repeating-linear-gradient(#fffdf6 0 31px, #d6e4ea 31px 32px); border: 2px solid var(--c-ink); border-radius: 4px 14px 14px 4px; padding: 14px 14px 14px 46px; position: relative; }
-.ledger::before { content: ''; position: absolute; left: 10px; top: 14px; bottom: 14px; width: 12px; background: radial-gradient(circle, var(--c-ink-soft) 5px, transparent 6px) 0 0/12px 34px; }
+.ledger::before { content: ''; position: absolute; left: 10px; top: 14px; bottom: 14px; width: 12px; background: radial-gradient(circle, var(--c-ink-soft) 5px, transparent 6px) 0 0/12px 34px no-repeat round; }
 .ledger td, .ledger th { border-bottom: 0; line-height: 22px; }
 .ledger tr.sum td { border-top: 2px solid var(--c-ink); font-weight: 700; }
 
@@ -335,8 +349,8 @@ select { min-width: 0; text-overflow: ellipsis; }
 
 /* ---------- mở dần, mục tiêu, tin trong phố ---------- */
 .locked { display: flex; gap: 10px; align-items: center; background: var(--c-cream-deep); border: 2px dashed var(--c-line); border-radius: var(--r-m); padding: 10px 12px; color: var(--c-ink-soft); }
-#nav button.lockd { background: #d9c4a2; color: #4a3527; border-color: #8a6a4a; }
-#nav button.lockd > svg { opacity: .45; filter: grayscale(1); }
+button.lockd { background: #d9c4a2; color: #4a3527; border-color: #8a6a4a; }
+button.lockd > svg { opacity: .45; filter: grayscale(1); }
 #nav button.lockd span { display: inline-flex; align-items: center; gap: 3px; }
 #nav button.lockd span svg { width: 14px; height: 14px; }
 button.chip { min-height: 44px; font: 500 14px/1.35 var(--f-body); text-align: left; justify-content: flex-start; box-shadow: 0 3px 0 var(--c-ink); }
@@ -365,7 +379,7 @@ button.chip { min-height: 44px; font: 500 14px/1.35 var(--f-body); text-align: l
 @media (orientation: portrait) and (max-width: 640px) { #rotate { display: flex; } }
 
 @media (max-height: 500px) {
-  :root { --z-topbar: 48px !important; }
+  :root { --z-topbar: 48px !important; --z-nav: 66px; }
   #nav { padding: 3px; gap: 3px; bottom: 4px; }
   #nav { width: max-content; }
   #nav button { min-width: 62px; min-height: 46px; padding: 2px 4px; }
@@ -394,13 +408,28 @@ button.chip { min-height: 44px; font: 500 14px/1.35 var(--f-body); text-align: l
   #nav { gap: 1px; }
   #nav button { padding: 2px 1px; }
   .modal { padding: 12px 14px; gap: 8px; }
+  /* màn thấp: danh sách lô đứng bên trái, phần trả giá bên phải */
+  .woodboard { top: calc(var(--z-topbar) + 12px); padding: 8px 12px 10px; }
+  .woodboard.many { flex-direction: row; gap: 12px; width: min(720px, calc(100vw - 16px)); }
+  .auction .lots { grid-template-columns: 1fr; align-content: start; width: 212px; min-height: 0; flex: none; margin: 0; }
+  .auction .deal { flex: 1; gap: 5px; }
+  .auction .bidbox { gap: 5px; }
+  .auction .gavel, .auction .gavel svg { width: 34px; height: 34px; }
+  .auction .top button { min-height: 36px; padding: 2px 10px; }
+  .auction .warn { margin: 4px 0; padding: 6px 8px; }
+  .auction .pay { flex-flow: row wrap; }
+  .auction .pay > .row { flex: 1 1 214px; gap: 6px; }
+  .auction .pay label { font-size: 14px; line-height: 1.15; }
+  .auction .pay input { width: 86px; padding: 6px 4px; }
+  .auction .bids button { padding: 4px 5px; font-size: 14px; white-space: nowrap; }
+  .woodboard .price { font-size: 24px; }
 }
 @media (max-width: 1240px) { .rankbtn .lb { display: none; } .rankbtn { padding: 3px; } }
 @media (max-width: 900px) { .stat .lb { display: none; } .stat .sm { display: inline; font-size: 14px; color: var(--c-ink-soft); } .hide-s { display: none !important; } #nav.shift { left: 8px; transform: none; } #nav.shift button { min-width: 48px; padding: 2px; }  }
 /* cửa sổ hẹp mà cao: thanh dưới gần hết chiều ngang, nên nút xoay và phóng to nằm lên trên nó */
 @media (max-width: 900px) and (min-height: 501px) { #cam { bottom: 86px; } .coach { bottom: 198px; } }
 @media (max-width: 1500px) and (min-height: 501px) { :has(> #nav.shift) > #cam { bottom: 86px; } #ui:has(#nav.shift) .coach { bottom: 198px; } }
-@media (max-width: 760px) and (max-height: 500px) { #nav.shift button { font-size: 0; min-width: 44px; } #nav.shift .dot { font-size: 14px; } }
+@media (max-width: 900px) { #nav.shift button { font-size: 0; min-width: 44px; } #nav.shift .dot { font-size: 14px; } }
 @media (max-width: 700px) { .cuisines { grid-template-columns: 1fr 1fr; } }
 #game:has(#nav.shift) ~ #toasts { left: calc((100vw - min(var(--z-panel), 56vw)) / 2); }
 @media (min-width: 901px) { #nav.shift { left: calc((100vw - var(--z-panel)) / 2); } }

@@ -132,15 +132,15 @@ function board(v: ClientView, a: AuctionView, all: AuctionView[], hit: boolean) 
   const cash = Math.floor(S.live!.cash) - v.me.committed + (lead ? a.price : 0)
   const jump = Math.ceil((a.price * 1.25) / 10) * 10
   const list = all.length < 2 ? '' : `<div class="lots">${all.map((x) => `<button class="${x.id === a.id ? 'on' : ''}" data-do="pickauction" data-id="${x.id}"><span>${lotName(v.lots[x.lot]!)}</span><b>${num(x.price)}</b><span class="small">${x.leader === v.you ? 'bạn dẫn' : x.leader === null ? 'chưa ai' : esc(v.players[x.leader]!.name)}, ${Math.ceil(x.endsIn)} giây</span></button>`).join('')}</div>`
-  return `<div class="woodboard" role="dialog" aria-label="Đấu giá">${list}<div class="row" style="align-items:flex-start"><div class="gavel ${hit && !S.settings.still ? 'hit' : ''}">${ICON.bua}</div><div class="grow"><h2>Lô ${lotName(l)}</h2><div class="soft">${from(v, a)}Giá khởi điểm ${xu(a.startPrice)}.</div></div><button class="ghost" style="color:inherit" data-do="auctionmin" aria-label="Thu nhỏ sàn đấu giá">✕</button></div>
-    ${lockWarning(v, l)}
-    <div class="row sp"><div class="price">${xu(a.price)}</div><div class="right">${a.leader === null ? 'Chưa ai trả giá' : `${badge(v, a.leader)} ${lead ? '<b>Bạn đang dẫn đầu</b>' : esc(v.players[a.leader]!.name)}`}</div></div>
-    <div class="clock" style="margin:8px 0"><i style="width:${(a.endsIn / CONFIG.auction.seconds) * 100}%"></i></div>
+  return `<div class="woodboard auction ${list ? 'many' : ''}" role="dialog" aria-label="Đấu giá">${list}<div class="deal"><div class="row top" style="align-items:flex-start"><div class="gavel ${hit && !S.settings.still ? 'hit' : ''}">${ICON.bua}</div><div class="grow"><h2>Lô ${lotName(l)}</h2></div><button class="ghost" style="color:inherit" data-do="auctionmin" aria-label="Thu nhỏ sàn đấu giá">✕</button></div>
+    <div class="about"><div class="soft">${from(v, a)}Giá khởi điểm ${xu(a.startPrice)}.</div>${lockWarning(v, l)}</div>
+    <div class="bidbox"><div class="row sp"><div class="price">${xu(a.price)}</div><div class="right">${a.leader === null ? 'Chưa ai trả giá' : `${badge(v, a.leader)} ${lead ? '<b>Bạn đang dẫn đầu</b>' : esc(v.players[a.leader]!.name)}`}</div></div>
+    <div class="clock"><i style="width:${(a.endsIn / CONFIG.auction.seconds) * 100}%"></i></div>
     <div class="soft">Còn ${Math.ceil(a.endsIn)} giây. Bạn có ${xu(cash)}${held ? `, đã trừ ${xu(held)} giữ chỗ cho lô khác` : ''}.</div>
-    <div class="row wrap" style="margin-top:10px">
+    <div class="pay"><div class="row bids">
       <button class="main grow" ${lead || cash < a.minNext ? 'disabled' : ''} ${act({ type: 'bid', auction: a.id, amount: a.minNext })}>Trả ${xu(a.minNext)}</button>
       <button class="gold grow" ${lead || cash < jump || jump < a.minNext ? 'disabled' : ''} ${act({ type: 'bid', auction: a.id, amount: jump })}>Trả ${xu(jump)}</button></div>
-    <div class="row" style="margin-top:10px"><label class="grow" for="maxbid">Tự trả giá đến mức${a.myMax !== null ? ` <b>(đang đặt ${num(a.myMax)})</b>` : ''}</label><input id="maxbid" type="number" inputmode="numeric" step="100" min="${a.minNext}" data-do="maxbid" value="${esc(S.maxBid)}" placeholder="${a.minNext}"/><button data-do="setmax" data-id="${a.id}">Đặt</button></div></div>`
+    <div class="row"><label class="grow" for="maxbid">Tự trả giá đến mức${a.myMax !== null ? ` <b>(đang đặt ${num(a.myMax)}, nhập 0 để bỏ)</b>` : ''}</label><input id="maxbid" type="number" inputmode="numeric" step="100" min="${a.minNext}" data-do="maxbid" value="${esc(S.maxBid)}" placeholder="${a.minNext}"/><button data-do="setmax" data-id="${a.id}" ${cash < a.minNext && a.myMax === null ? 'disabled' : ''}>Đặt</button></div></div></div></div></div>`
 }
 
 export function modals(v: ClientView): string {
@@ -174,8 +174,8 @@ export function settingsModal(online: boolean) {
   const s = S.settings
   if (S.modal === 'thoat')
     return `<div class="veil"><div class="modal"><h2>Thoát ván chơi?</h2><div>Ván đã được lưu tự động. ${online ? 'Trong lúc bạn vắng mặt, máy sẽ quản lý thay. Bạn vào lại bằng mục Chơi tiếp hoặc mã phòng.' : 'Bạn chơi tiếp lúc khác ở mục Chơi tiếp.'}</div><div class="row"><button class="main grow" data-do="exit">Thoát</button><button class="grow" data-do="modal" data-k="">Ở lại</button></div></div></div>`
-  const range = (k: 'music' | 'sfx', t: string) => `<label class="row sp"><span style="width:130px">${t}</span><input class="grow" type="range" min="0" max="1" step="0.05" value="${s[k]}" data-do="volume" data-k="${k}" aria-label="${t}"/><span class="num" style="width:48px;text-align:right">${pct(s[k])}</span></label>`
-  const check = (k: string, t: string, on: boolean) => `<label class="check"><input type="checkbox" data-do="setting" data-k="${k}" ${on ? 'checked' : ''}/> ${t}</label>`
+  const range = (k: 'music' | 'sfx', t: string) => `<label class="row sp"><span style="width:130px">${t}</span><input class="grow" type="range" name="${k}" min="0" max="1" step="0.05" value="${s[k]}" data-do="volume" data-k="${k}" aria-label="${t}"/><span class="num" style="width:48px;text-align:right">${pct(s[k])}</span></label>`
+  const check = (k: string, t: string, on: boolean) => `<label class="check"><input type="checkbox" name="${k}" data-do="setting" data-k="${k}" ${on ? 'checked' : ''}/> ${t}</label>`
   return `<div class="veil"><div class="modal"><div class="row sp"><h2>Cài đặt</h2><button class="ghost" data-do="modal" data-k="" aria-label="Đóng">✕</button></div>
     ${range('music', 'Nhạc nền')}${range('sfx', 'Tiếng động')}${check('muted', 'Tắt mọi âm thanh', s.muted)}${check('still', 'Giảm chuyển động', s.still)}${check('tags', 'Hiện nhãn độ hiếm và vòng sáng của nhân viên', s.tags)}${check('autoReport', 'Tự mở báo cáo khi đóng cửa', s.autoReport)}
     <div class="col"><span>Đồ họa${s.quality === 'auto' ? ` <span class="small soft">(đang chạy mức ${QUALITY_NAMES[S.quality]})</span>` : ''}</span><div class="tabs">${(['auto', 'thap', 'vua', 'cao'] as const).map((k) => `<button class="${s.quality === k ? 'on' : ''}" data-do="quality" data-k="${k}" aria-pressed="${s.quality === k}">${k === 'auto' ? 'Tự động' : QUALITY_NAMES[k]}</button>`).join('')}</div><div class="small soft">Máy yếu nên để Thấp: bớt người, xe và bóng đổ. Tự động sẽ hạ mức khi máy chạy chậm.</div></div>
