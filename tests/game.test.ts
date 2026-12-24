@@ -5,11 +5,11 @@ import { aiTick } from '../src/shared/rules/ai.ts'
 import { createGame, extendGame, finishGame, tick } from '../src/shared/rules/engine.ts'
 import { ranking, totalAssets } from '../src/shared/rules/finance.ts'
 import { giveLot, lotsToWin } from '../src/shared/rules/ownership.ts'
-import { costMul, daysToHours, hoursToDays, isFinalStage, landGrowth, normalizeHours, secondsLeft, unlockDay, xpMul } from '../src/shared/rules/pace.ts'
+import { costMul, daysToHours, hoursToDays, isFinalStage, landGrowth, normalizeHours, secondsLeft, xpMul } from '../src/shared/rules/pace.ts'
 import { deserialize, serialize } from '../src/shared/rules/save.ts'
 import type { GameState } from '../src/shared/types.ts'
 import { viewFor } from '../src/shared/view.ts'
-import { forceClosed, game, seconds, toClosed, toDay, until } from './helpers.ts'
+import { forceClosed, game, grow, seconds, toClosed, toDay, until } from './helpers.ts'
 
 describe('chọn giờ chơi', () => {
   it('1 giờ = 20 ngày; các mốc có sẵn đúng số ngày', () => {
@@ -24,11 +24,9 @@ describe('chọn giờ chơi', () => {
     expect(game(1, 7).totalDays).toBe(140)
     expect(game(1, 0).totalDays).toBe(0)
   })
-  it('nhịp độ co giãn: món mở ở cùng tỉ lệ ván, ván ngắn lên cấp nhanh và rẻ hơn', () => {
+  it('nhịp độ co giãn: ván ngắn lên cấp nhanh và rẻ hơn', () => {
     const a = game(1, 1)
     const b = game(1, 10)
-    expect(unlockDay(a, 'cuarangme') / a.totalDays).toBeCloseTo(unlockDay(b, 'cuarangme') / b.totalDays, 1)
-    expect(unlockDay(a, 'cuarangme')).toBeLessThan(20)
     expect(xpMul(a)).toBeGreaterThan(xpMul(b))
     expect(costMul(a)).toBeLessThan(costMul(b))
     a.day = b.day = 10
@@ -86,8 +84,8 @@ describe('thắng thua và gia hạn', () => {
   it('chiếm 50% số lô thì thắng ngay, trừ chế độ Vô tận', () => {
     for (const hours of [3, 0]) {
       const s = game(2, hours)
-      expect(lotsToWin(s)).toBe(50)
-      for (const l of s.lots) if (l.owner === null && s.lots.filter((x) => x.owner === 0).length < 49) l.owner = 0
+      expect(lotsToWin(s)).toBe(128)
+      for (const l of s.lots) if (l.owner === null && s.lots.filter((x) => x.owner === 0).length < 127) l.owner = 0
       giveLot(s, s.lots.find((l) => l.owner === null)!, 0)
       if (hours) expect(s).toMatchObject({ status: 'ended', winner: 0, endReason: 'land' })
       else expect(s.status).toBe('playing')
@@ -106,7 +104,7 @@ describe('phá sản', () => {
   const poor = (s: GameState, id: number) => {
     const p = s.players[id]!
     p.cash = -5000
-    p.reputation = 0
+    for (const b of s.branches) if (b.owner === id) grow(s, b, { reputation: 0 })
   }
   it('số dư âm đủ 5 ngày liên tiếp mới phá sản', () => {
     const s = game(3)
@@ -125,7 +123,8 @@ describe('phá sản', () => {
     s.players[0]!.cash = -500
     toClosed(s)
     expect(s.players[0]!.negativeDays).toBe(1)
-    expect(applyAction(s, 0, { type: 'borrow', amount: 2000 }).ok).toBe(true)
+    s.players[0]!.cash = Math.max(-100, s.players[0]!.cash)
+    expect(applyAction(s, 0, { type: 'borrow', amount: 500 }).ok).toBe(true)
     toDay(s, 2)
     toClosed(s)
     expect(s.players[0]!.negativeDays).toBe(0)

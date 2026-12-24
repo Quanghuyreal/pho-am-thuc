@@ -2,7 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFile
 import { join } from 'node:path'
 import { deserialize } from '../shared/rules/save.ts'
 import type { SavedGame } from '../shared/protocol.ts'
-import type { AiLevel, GameState, Personality } from '../shared/types.ts'
+import type { AiLevel, Cuisine, GameState, Personality } from '../shared/types.ts'
 
 export interface Seat {
   token: string | null
@@ -11,6 +11,7 @@ export interface Seat {
   isAI: boolean
   level: AiLevel
   personality: Personality
+  cuisine: Cuisine
 }
 export interface RoomFile {
   code: string

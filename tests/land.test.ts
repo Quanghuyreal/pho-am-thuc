@@ -1,23 +1,27 @@
 import { describe, expect, it } from 'vitest'
 import { CONFIG } from '../src/shared/config.ts'
-import { applyAction } from '../src/shared/rules/actions.ts'
-import { setMaxBid } from '../src/shared/rules/auction.ts'
-import { branchesOf, landPrice, lotId, lotValue, makeLots, stationsOf } from '../src/shared/rules/land.ts'
+import { applyAction, whyNoBuild } from '../src/shared/rules/actions.ts'
+import { sessionLots, setMaxBid } from '../src/shared/rules/auction.ts'
+import { branchesOf, isSpecial, landPrice, levelValue, lotId, lotValue, makeLots } from '../src/shared/rules/land.ts'
+import { dropCache } from '../src/shared/rules/restaurant.ts'
 import { defendFee, takeoverPrice } from '../src/shared/rules/takeover.ts'
-import type { GameState } from '../src/shared/types.ts'
-import { forceClosed, game, own, seconds, toClosed } from './helpers.ts'
+import type { GameState, Zone } from '../src/shared/types.ts'
+import { forceClosed, game, grow, own, seconds, toClosed, toDay } from './helpers.ts'
 
 const at = (s: GameState, x: number, y: number) => s.lots[lotId(x, y)]!
+const zoneLot = (s: GameState, z: Zone) => s.lots.find((l) => l.zone === z && l.owner === null)!
 
 describe('mua đất và xây dựng', () => {
-  it('bản đồ 10x10 có 3 vùng, giá gốc đúng', () => {
+  it('bản đồ 16x16 có 5 khu, đối xứng qua tâm', () => {
     const lots = makeLots()
-    expect(lots.length).toBe(100)
-    expect(lots.filter((l) => l.zone === 'trungTam').length).toBe(16)
+    expect(lots.length).toBe(256)
+    expect(new Set(lots.map((l) => l.zone)).size).toBe(5)
+    for (const l of lots) expect(lots[lotId(15 - l.x, 15 - l.y)]!.zone).toBe(l.zone)
     const s = game(1)
-    expect(landPrice(s, at(s, 9, 9))).toBe(1000)
-    expect(landPrice(s, at(s, 7, 7))).toBe(3000)
-    expect(landPrice(s, at(s, 5, 5))).toBe(8000)
+    for (const z of Object.keys(CONFIG.zones) as Zone[]) {
+      const l = s.lots.find((x) => x.zone === z && Math.abs(x.x - 5) + x.y > 2)!
+      expect(landPrice(s, l)).toBe(CONFIG.zones[z].price)
+    }
   })
   it('giá đất tăng theo thời gian và mức phát triển xung quanh', () => {
     const s = game(1)
@@ -29,71 +33,135 @@ describe('mua đất và xây dựng', () => {
     at(s, 5, 6).building = 'garden'
     expect(landPrice(s, l)).toBeGreaterThan(p1)
   })
-  it('chỉ mua được lô kề, đủ tiền, lúc đóng cửa', () => {
+  it('khu thường: chỉ mua được lô kề, đủ tiền, lúc đóng cửa', () => {
     const s = game(1)
     forceClosed(s)
-    expect(applyAction(s, 0, { type: 'buyLot', lot: lotId(5, 5) }).ok).toBe(false)
-    const l = at(s, 2, 0)
+    const p = s.players[0]!
+    p.cash = 5000
+    expect(applyAction(s, 0, { type: 'buyLot', lot: lotId(9, 3) }).ok).toBe(false)
+    const l = at(s, 6, 0)
     const price = landPrice(s, l)
     expect(applyAction(s, 0, { type: 'buyLot', lot: l.id }).ok).toBe(true)
     expect(l.owner).toBe(0)
-    expect(s.players[0]!.cash).toBe(5000 - price)
-    s.players[0]!.cash = 10
-    expect(applyAction(s, 0, { type: 'buyLot', lot: lotId(1, 0) }).ok).toBe(false)
+    expect(p.cash).toBe(5000 - price)
+    p.cash = 10
+    expect(applyAction(s, 0, { type: 'buyLot', lot: lotId(4, 0) }).ok).toBe(false)
     expect(applyAction(s, 0, { type: 'buyLot', lot: 5000 }).ok).toBe(false)
   })
   it('lúc mở cửa thì ghi kế hoạch, đóng cửa mới làm', () => {
     const s = game(1)
-    expect(applyAction(s, 0, { type: 'buyLot', lot: lotId(2, 0) }).ok).toBe(true)
-    expect(applyAction(s, 0, { type: 'build', lot: lotId(2, 0), building: 'garden' }).ok).toBe(true)
-    expect(at(s, 2, 0).owner).toBe(null)
+    s.players[0]!.cash = 9000
+    expect(applyAction(s, 0, { type: 'buyLot', lot: lotId(6, 0) }).ok).toBe(true)
+    expect(applyAction(s, 0, { type: 'build', lot: lotId(6, 0), building: 'garden' }).ok).toBe(true)
+    expect(at(s, 6, 0).owner).toBe(null)
     toClosed(s)
-    expect(at(s, 2, 0).owner).toBe(0)
-    expect(at(s, 2, 0).building).toBe('garden')
+    expect(at(s, 6, 0)).toMatchObject({ owner: 0, building: 'garden' })
   })
-  it('công trình phụ có tác dụng, chi nhánh mới hoạt động', () => {
+  it('mở thêm quán từ cấp 5, được chọn hướng khác hoặc quán món phụ', () => {
     const s = game(1)
     forceClosed(s)
-    s.players[0]!.cash = 50000
+    s.players[0]!.cash = 90000
     const home = s.branches[0]!
-    const tables = home.tables.length
-    for (const [x, type] of [[2, 'extension'], [1, 'branch']] as const) {
-      expect(applyAction(s, 0, { type: 'buyLot', lot: lotId(x, 0) }).ok).toBe(true)
-      expect(applyAction(s, 0, { type: 'build', lot: lotId(x, 0), building: type }).ok).toBe(true)
-    }
-    expect(home.tables.length).toBe(tables + 4)
-    expect(branchesOf(s, 0).length).toBe(2)
-    expect(stationsOf(1, 1)).toBe(stationsOf(1, 0) + CONFIG.buildingEffect.kitchenStations)
-    expect(applyAction(s, 0, { type: 'build', lot: lotId(2, 0), building: 'garden' }).ok).toBe(false)
-  })
-  it('nâng cấp thiết bị tối đa 5 cấp', () => {
-    const s = game(1)
-    forceClosed(s)
-    s.players[0]!.cash = 1e6
-    const b = s.branches[0]!
-    for (let i = 0; i < 4; i++) expect(applyAction(s, 0, { type: 'equip', branch: b.id, equip: 'tables' }).ok).toBe(true)
-    expect(applyAction(s, 0, { type: 'equip', branch: b.id, equip: 'tables' }).ok).toBe(false)
-    expect(b.tables.length).toBe(12)
+    for (const x of [6, 7, 4]) own(s, 0, lotId(x, 0))
+    const build = (x: number, building: 'branch' | 'snack', shop: any) => applyAction(s, 0, { type: 'build', lot: lotId(x, 0), building, shop })
+    grow(s, home, { level: 4 })
+    expect(build(6, 'branch', 'chauAu').msg).toMatch('cấp 5')
+    expect(build(6, 'snack', 'che').msg).toMatch('cấp 5')
+    grow(s, home, { level: 5 })
+    expect(build(6, 'branch', 'che').ok).toBe(false)
+    expect(build(6, 'branch', 'chauAu').ok).toBe(true)
+    expect(build(7, 'snack', 'che').ok).toBe(true)
+    const [, b, c] = branchesOf(s, 0)
+    expect(b).toMatchObject({ kind: 'chauAu', level: 1, recognized: false, stars: 0 })
+    expect(c!.kind).toBe('che')
+    expect(c!.menu.length).toBeGreaterThan(0)
+    // quán sau đắt hơn quán trước
+    const before = s.players[0]!.cash
+    build(4, 'branch', 'chauA')
+    expect(before - s.players[0]!.cash).toBeGreaterThan(CONFIG.buildings.branch.cost)
   })
   it('không thao tác được trên quán của người khác', () => {
     const s = game(2)
     forceClosed(s)
     const b = s.branches[1]!
-    expect(applyAction(s, 0, { type: 'equip', branch: b.id, equip: 'tables' }).ok).toBe(false)
+    s.players[0]!.cash = 1e6
+    expect(applyAction(s, 0, { type: 'expandRoom', branch: b.id }).ok).toBe(false)
+    expect(applyAction(s, 0, { type: 'buyItem', branch: b.id, item: 'banGo' }).ok).toBe(false)
+    expect(applyAction(s, 0, { type: 'saveLayout', branch: b.id, items: b.items }).ok).toBe(false)
+    expect(applyAction(s, 0, { type: 'buyStar', branch: b.id }).ok).toBe(false)
     expect(applyAction(s, 0, { type: 'build', lot: b.lot, building: 'garden' }).ok).toBe(false)
     expect(applyAction(s, 0, { type: 'fire', staff: s.players[1]!.staff[0]!.id }).ok).toBe(false)
+    expect(applyAction(s, 0, { type: 'starUp', staff: s.players[1]!.staff[0]!.id }).ok).toBe(false)
+    expect(applyAction(s, 0, { type: 'enhance', staff: s.players[1]!.staff[0]!.id }).ok).toBe(false)
     expect(applyAction(s, 0, { type: 'sellLot', lot: b.lot }).ok).toBe(false)
   })
 })
 
-/** Hai người cùng kề lô (2,3) */
+describe('khu đặc biệt và phiên đấu giá định kỳ', () => {
+  it('không mua thẳng được, kể cả khi kề bên', () => {
+    const s = game(1)
+    forceClosed(s)
+    s.players[0]!.cash = 1e6
+    for (const z of ['trungTam', 'hanhChinh', 'nhaGiau'] as Zone[]) {
+      const l = zoneLot(s, z)
+      own(s, 0, l.id + 1)
+      expect(isSpecial(z)).toBe(true)
+      expect(applyAction(s, 0, { type: 'buyLot', lot: l.id }).msg).toMatch('đấu giá')
+    }
+  })
+  it('5 ngày một phiên, công bố trước 2 ngày, mọi lô mở cùng lúc, ai cũng tham gia được', () => {
+    const s = game(3)
+    for (const p of s.players) p.cash = 50000
+    expect(s.schedule.day).toBe(5)
+    toDay(s, 2)
+    expect(sessionLots(s)).toBe(null)
+    toDay(s, 3)
+    const lots = [...sessionLots(s)!]
+    expect(lots.length).toBe(3)
+    for (const id of lots) expect(isSpecial(s.lots[id]!.zone)).toBe(true)
+    toDay(s, 5)
+    expect(s.auctions.length).toBe(0)
+    toClosed(s)
+    expect(s.auctions.map((a) => a.lot).sort()).toEqual([...lots].sort())
+    for (const a of s.auctions) {
+      expect(a.participants).toEqual([0, 1, 2])
+      expect(a.source).toBe('special')
+    }
+    const a = s.auctions[0]!
+    expect(applyAction(s, 2, { type: 'bid', auction: a.id, amount: a.price }).ok).toBe(true)
+    seconds(s, 21)
+    expect(s.lots[a.lot]!.owner).toBe(2)
+    // lô không ai mua vẫn thuộc thành phố, phiên sau cách đúng 5 ngày
+    expect(s.lots[lots.find((x) => x !== a.lot)!]!.owner).toBe(null)
+    expect(s.schedule.day).toBe(10)
+  })
+  it('thắng rồi vẫn phải đủ điều kiện của nhà hàng đầu tiên mới được xây', () => {
+    const s = game(1)
+    forceClosed(s)
+    const p = s.players[0]!
+    p.cash = 1e6
+    const home = s.branches[0]!
+    const need = { hanhChinh: { level: 10 }, trungTam: { level: 15 }, nhaGiau: { level: 15, recognized: true } } as const
+    for (const [z, over] of Object.entries(need) as [Zone, object][]) {
+      const l = zoneLot(s, z)
+      own(s, 0, l.id)
+      grow(s, home, { level: z === 'nhaGiau' ? 20 : (over as { level: number }).level - 1, recognized: false })
+      expect(whyNoBuild(s, p, l, 'branch', 'chauA'), z).toMatch('nhà hàng đầu tiên')
+      expect(whyNoBuild(s, p, l, 'garden'), z).toMatch('nhà hàng đầu tiên')
+      grow(s, home, over)
+      expect(applyAction(s, 0, { type: 'build', lot: l.id, building: 'branch', shop: 'chauA' }).ok, z).toBe(true)
+    }
+  })
+})
+
+/** Hai người cùng kề lô (7,1) */
 function contested() {
   const s = game(2)
   forceClosed(s)
-  own(s, 0, lotId(2, 2))
-  own(s, 1, lotId(1, 3))
+  own(s, 0, lotId(7, 0))
+  own(s, 1, lotId(8, 1))
   for (const p of s.players) p.cash = 50000
-  return { s, lot: lotId(2, 3) }
+  return { s, lot: lotId(7, 1) }
 }
 
 describe('đấu giá', () => {
@@ -141,9 +209,10 @@ describe('đấu giá', () => {
   it('không trả giá quá số tiền đang có, và tiền đang dẫn đầu bị giữ lại', () => {
     const { s, a } = opened()
     s.players[1]!.cash = 4000
+    const nextLot = lotId(8, 2)
     expect(applyAction(s, 1, { type: 'bid', auction: a.id, amount: 4001 }).ok).toBe(false)
     expect(applyAction(s, 1, { type: 'bid', auction: a.id, amount: 3900 }).ok).toBe(true)
-    expect(applyAction(s, 1, { type: 'buyLot', lot: lotId(1, 4) }).ok).toBe(false)
+    expect(applyAction(s, 1, { type: 'buyLot', lot: nextLot }).ok).toBe(false)
   })
 })
 
@@ -153,6 +222,7 @@ describe('thâu tóm', () => {
     own(s, 1, lot)
     s.lots[lot]!.building = 'garden'
     s.lots[lot]!.invested = 1000
+    dropCache(s)
     return { s, lot, l: s.lots[lot]! }
   }
   it('không trả phí trong 30 giây thì đất đổi chủ, chủ cũ nhận đủ tiền', () => {
@@ -192,10 +262,10 @@ describe('thâu tóm', () => {
   it('lô khởi đầu, lô không kề và lô vừa đổi chủ được bảo vệ', () => {
     const { s, lot, l } = setup()
     const start = s.lots.find((x) => x.start && x.owner === 1)!
-    own(s, 0, start.id === 0 ? 1 : start.id - 1)
+    own(s, 0, start.id - 1)
     expect(applyAction(s, 0, { type: 'takeover', lot: start.id }).ok).toBe(false)
-    own(s, 1, lotId(8, 5))
-    expect(applyAction(s, 0, { type: 'takeover', lot: lotId(8, 5) }).ok).toBe(false)
+    own(s, 1, lotId(2, 13))
+    expect(applyAction(s, 0, { type: 'takeover', lot: lotId(2, 13) }).ok).toBe(false)
     l.protectedUntil = s.day + 5
     expect(applyAction(s, 0, { type: 'takeover', lot }).ok).toBe(false)
     s.day += 5
@@ -204,14 +274,36 @@ describe('thâu tóm', () => {
   it('chi nhánh bị thâu tóm: quán sang chủ mới, nhân viên về quán cũ', () => {
     const { s, lot, l } = setup()
     l.building = null
-    applyAction(s, 1, { type: 'build', lot, building: 'branch' })
+    dropCache(s)
+    grow(s, branchesOf(s, 1)[0]!, { level: 5 })
+    applyAction(s, 1, { type: 'build', lot, building: 'branch', shop: 'chauAu' })
     const b = s.branches.find((x) => x.lot === lot)!
     const st = s.players[1]!.staff[0]!
     st.branchId = b.id
+    dropCache(s)
     s.players[0]!.cash = 1e6
+    // cấp nhà hàng làm giá thâu tóm đắt lên
+    const cheap = takeoverPrice(s, l)
+    grow(s, b, { level: 12 })
+    expect(takeoverPrice(s, l) - cheap).toBe(2 * levelValue(s, b))
     applyAction(s, 0, { type: 'takeover', lot })
     seconds(s, 31)
     expect(b.owner).toBe(0)
+    for (const d of b.menu) expect(s.players[0]!.owned).toContain(d)
+    expect(b.menu.length).toBeGreaterThan(0)
     expect(st.branchId).toBe(branchesOf(s, 1)[0]!.id)
+  })
+  it('nhà hàng có Sao Bếp Vàng thì không thể bị thâu tóm', () => {
+    const { s, lot, l } = setup()
+    l.building = null
+    dropCache(s)
+    grow(s, branchesOf(s, 1)[0]!, { level: 5 })
+    applyAction(s, 1, { type: 'build', lot, building: 'branch', shop: 'chauA' })
+    s.players[0]!.cash = 1e6
+    const b = s.branches.find((x) => x.lot === lot)!
+    grow(s, b, { stars: 1 })
+    expect(applyAction(s, 0, { type: 'takeover', lot }).msg).toMatch('Sao Bếp Vàng')
+    grow(s, b, { stars: 0 })
+    expect(applyAction(s, 0, { type: 'takeover', lot }).ok).toBe(true)
   })
 })

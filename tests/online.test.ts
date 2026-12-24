@@ -58,18 +58,23 @@ describe('phòng online qua mạng thật', () => {
   it('tạo phòng, mời bạn, thêm máy, chơi, mất mạng, vào lại, khởi động lại máy chủ', async () => {
     let a = new Guest(A)
     let b = new Guest(B)
-    const { code } = await a.send('create', { name: 'An', shop: 'Bún An', hours: 1 })
+    const { code } = await a.send('create', { name: 'An', shop: 'Bún An', cuisine: 'chauAu', hours: 1 })
     expect(code).toMatch(/^[A-Z2-9]{6}$/)
     expect((await b.send('join', { code: 'ZZZZZZ' })).ok).toBe(false)
     expect((await b.send('join', { code: code.toLowerCase(), name: '<b>Bình</b>', shop: '' })).ok).toBe(true)
     // chỉ chủ phòng chỉnh được
     expect((await b.send('lobby', { hours: 5 })).ok).toBe(false)
     expect((await b.send('start')).ok).toBe(false)
+    // ai cũng tự đổi được hướng ẩm thực của mình, giá trị lạ bị từ chối
+    expect((await b.send('lobby', { cuisine: 'chauMy' })).ok).toBe(true)
+    expect((await b.send('lobby', { cuisine: 'saoHoa' })).ok).toBe(false)
     await a.send('lobby', { addBot: { level: 'kho' } })
     await a.send('lobby', { hours: 2 })
     await until(() => b.lobby?.seats.length === 3 && b.lobby.hours === 2)
     expect(b.lobby!.seats[1]!.name).not.toMatch(/[<>]/)
     expect(b.lobby!.seats[2]!.isAI).toBe(true)
+    expect(b.lobby!.seats.slice(0, 2).map((x) => x.cuisine)).toEqual(['chauAu', 'chauMy'])
+    expect(['chauA', 'trungDong']).toContain(b.lobby!.seats[2]!.cuisine)
 
     expect((await a.send('start')).ok).toBe(true)
     await until(() => a.view && b.view && a.live && b.live)
@@ -83,6 +88,15 @@ describe('phòng online qua mạng thật', () => {
     expect(JSON.stringify(b.view!.players[0])).not.toMatch(/"cash"/)
     expect((await c.send('act', { type: 'fairWages' })).ok).toBe(false)
     c.s.close()
+
+    // ghé thăm: thấy cách bày trí của A nhưng không thấy sổ sách
+    const shopA = a.view!.branches[0]!.id
+    expect(b.view!.branches.some((x) => x.id === shopA)).toBe(false)
+    await b.send('focus', { branch: shopA })
+    await until(() => b.live?.branch?.id === shopA)
+    expect(b.live!.branch!.items.length).toBeGreaterThan(3)
+    expect(b.live!.branch!.kind).toBe('chauAu')
+    expect(JSON.stringify(b.live!.branch)).not.toMatch(/"(stats|wage|revenue|invested|cash)"/)
 
     // máy chủ kiểm tra lệnh: B không đổi được giá quán của A
     const branchA = a.view!.branches[0]!.id

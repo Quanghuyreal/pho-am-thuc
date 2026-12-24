@@ -44,7 +44,6 @@ export function createGame(setup: { hours: number; players: PlayerSetup[]; seed?
   }
   rnd(state)
   state.nextEvent = planEvent(state, 1, null)
-  planSession(state, CONFIG.auction.everyDays)
   const ready = CUISINES.filter((c) => CUISINE_DISHES[c].length)
   players.forEach((s, i) => {
     const p: Player = {
@@ -67,6 +66,7 @@ export function createGame(setup: { hours: number; players: PlayerSetup[]; seed?
       hireStaff(state, p, c, b.id, fairWageOf(c))
     }
   })
+  planSession(state, CONFIG.auction.everyDays)
   refreshMarket(state)
   return state
 }

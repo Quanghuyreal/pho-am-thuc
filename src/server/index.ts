@@ -104,12 +104,12 @@ io.on('connection', (socket) => {
     rooms.delete(g.code)
     store.remove(g.code)
   })
-  on('solo', (m: { name: string; shop: string; hours: number; bots: BotSetup[] }) => {
+  on('solo', (m: { name: string; shop: string; cuisine: string; hours: number; bots: BotSetup[] }) => {
     leave()
     const bots = Array.isArray(m.bots) ? m.bots.slice(0, 3) : []
     if (!bots.length) return no('Chọn ít nhất một đối thủ máy.')
     const r = new Room(store, newCode(), true, m.hours === 0 ? 0 : normalizeHours(m.hours))
-    r.addHuman(token, m.name, m.shop)
+    r.addHuman(token, m.name, m.shop, m.cuisine)
     for (const b of bots) r.addBot(b ?? {})
     const s = r.start()
     if (!s.ok) return s
@@ -117,14 +117,14 @@ io.on('connection', (socket) => {
     r.attach(conn, 0)
     return { ok: true, code: r.code }
   })
-  on('create', (m: { name: string; shop: string; hours: number }) => {
+  on('create', (m: { name: string; shop: string; cuisine: string; hours: number }) => {
     leave()
     const r = new Room(store, newCode(), false, normalizeHours(m.hours))
     rooms.set(r.code, r)
-    r.attach(conn, r.addHuman(token, m.name, m.shop))
+    r.attach(conn, r.addHuman(token, m.name, m.shop, m.cuisine))
     return { ok: true, code: r.code }
   })
-  on('join', (m: { code: string; name: string; shop: string }) => {
+  on('join', (m: { code: string; name: string; shop: string; cuisine: string }) => {
     const r = findRoom(m.code)
     if (!r) return no('Không tìm thấy phòng với mã này.')
     if (conn.room === r) return { ok: true, code: r.code }
@@ -135,7 +135,7 @@ io.on('connection', (socket) => {
       if (r.seats.length >= CONFIG.start.maxPlayers) return no('Phòng đã đủ người.')
     }
     leave()
-    r.attach(conn, mine >= 0 ? mine : r.addHuman(token, m.name, m.shop))
+    r.attach(conn, mine >= 0 ? mine : r.addHuman(token, m.name, m.shop, m.cuisine))
     return { ok: true, code: r.code }
   })
   on('leave', leave)

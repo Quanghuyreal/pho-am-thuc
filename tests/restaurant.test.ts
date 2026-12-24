@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { CONFIG, DISHES } from '../src/shared/config.ts'
+import { CONFIG } from '../src/shared/config.ts'
 import { applyAction } from '../src/shared/rules/actions.ts'
 import { creditLimit, profitOf, totalAssets } from '../src/shared/rules/finance.ts'
-import { satisfaction } from '../src/shared/rules/restaurant.ts'
-import { game, seconds, toClosed, toDay } from './helpers.ts'
+import { demandOf, dropCache, satisfaction } from '../src/shared/rules/restaurant.ts'
+import { game, grow, seconds, toClosed, toDay } from './helpers.ts'
 
 describe('quán tự vận hành', () => {
   it('chạy trọn một ngày không cần bấm gì, có khách trả tiền', () => {
@@ -11,8 +11,8 @@ describe('quán tự vận hành', () => {
     toDay(s, 2)
     const p = s.players[0]!
     const r = p.reports[0]!
-    expect(r.stats.groups).toBeGreaterThan(4)
-    expect(r.stats.revenue).toBeGreaterThan(100)
+    expect(r.stats.groups).toBeGreaterThan(3)
+    expect(r.stats.revenue).toBeGreaterThan(60)
     expect(s.branches[0]!.customers.length).toBe(0)
     expect(s.day).toBe(2)
   })
@@ -49,39 +49,98 @@ describe('quán tự vận hành', () => {
     const s = game(1)
     const p = s.players[0]!
     p.staff[0]!.mood = 0
-    p.reputation = 5
+    const b = s.branches[0]!
+    grow(s, b, { reputation: 5 })
     toClosed(s)
     const r = p.reports[0]!
     expect(Object.values(r.stats.lost).reduce((a, b) => a + b, 0)).toBeGreaterThan(0)
-    expect(p.reputation).toBeLessThan(5)
-    expect(r.bottlenecks[0]).toMatch(/\d+ khách/)
+    expect(b.reputation).toBeLessThan(5)
+    expect(r.bottlenecks[0]).toMatch(/khách/)
   })
   it('nấu ngon, giá rẻ, chờ ngắn thì khách vui hơn', () => {
-    const base = { quality: 0.5, wait: 0.5, priceRatio: 1, decor: 1, garden: 0, type: 'binhDan' as const }
+    const base = { quality: 0.5, wait: 0.5, priceRatio: 1, garden: 0, type: 'binhDan' as const }
     const v = satisfaction(base)
     expect(satisfaction({ ...base, quality: 0.9 })).toBeGreaterThan(v)
     expect(satisfaction({ ...base, wait: 1 })).toBeGreaterThan(v)
     expect(satisfaction({ ...base, priceRatio: 1.5 })).toBeLessThan(v)
     expect(satisfaction({ ...base, type: 'sanhAn' })).toBeLessThan(v)
   })
-  it('có 20 món, 4 món mở sẵn; mở khóa đúng ngày và mất tiền', () => {
-    expect(DISHES.length).toBe(20)
+  it('khách gia đình chỉ đến khi có bàn từ 4 ghế', () => {
+    const count = (big: boolean) => {
+      const s = game(1)
+      s.players[0]!.cash = 5000
+      if (big) {
+        applyAction(s, 0, { type: 'buyItem', branch: s.branches[0]!.id, item: 'banVuong' })
+        applyAction(s, 0, { type: 'buyItem', branch: s.branches[0]!.id, item: 'gheGo', n: 4 })
+      }
+      const seen = new Set<number>()
+      for (let i = 0; i < 118; i++) {
+        seconds(s, 1)
+        for (const c of s.branches[0]!.customers) if (c.type === 'giaDinh') seen.add(c.id)
+      }
+      return seen.size
+    }
+    expect(count(false)).toBe(0)
+    expect(count(true)).toBeGreaterThan(0)
+  })
+  it('đầu bếp giỏi nấu nhanh hơn và ngon hơn, phục vụ giỏi làm khách kiên nhẫn hơn', () => {
+    const cook = (rarity: number, level: number) => {
+      const s = game(1)
+      Object.assign(s.players[0]!.staff[0]!, { rarity, level, skills: [] })
+      s.branches[0]!.menu = ['com-trang']
+      dropCache(s)
+      for (let i = 0; i < 400; i++) {
+        seconds(s, 0.5)
+        const t = s.players[0]!.staff[0]!.task
+        const c = t && s.branches[0]!.customers.find((x) => x.id === t.target)
+        if (t?.kind === 'cook' && c?.size === 1) return { dur: t.dur, quality: c.quality }
+      }
+      throw new Error('không thấy ai nấu')
+    }
+    const a = cook(0, 1)
+    const b = cook(4, 5)
+    expect(a.dur / b.dur).toBeCloseTo(1.2 ** 4 * 1.32, 1)
+    expect(b.quality).toBeGreaterThan(a.quality + 0.2)
+  })
+  it('danh tiếng, cấp và sao kéo thêm khách; quán cùng hướng ở gần chia khách', () => {
+    const s = game(1)
+    const b = s.branches[0]!
+    seconds(s, 1)
+    const base = demandOf(s, b.id)
+    grow(s, b, { reputation: 4.5 })
+    const known = demandOf(s, b.id)
+    expect(known).toBeGreaterThan(base)
+    grow(s, b, { stars: 3 })
+    expect(demandOf(s, b.id)).toBeGreaterThan(known)
+    const near = game(2)
+    const [x, y] = near.branches
+    seconds(near, 1)
+    // cùng một chỗ, chỉ khác hướng ẩm thực
+    grow(near, y!, { lot: x!.lot + 1, kind: 'chauMy' })
+    const other = demandOf(near, x!.id)
+    grow(near, y!, { kind: x!.kind })
+    expect(demandOf(near, x!.id)).toBeLessThan(other)
+  })
+  it('đầu bếp quá tải thì báo cáo chỉ đúng chỗ nghẽn là bếp', () => {
     const s = game(1)
     const p = s.players[0]!
-    expect(p.unlocked.length).toBe(4)
-    expect(applyAction(s, 0, { type: 'unlockDish', dish: 'cuarangme' }).ok).toBe(false)
-    s.day = 60
-    p.cash = 9999
-    expect(applyAction(s, 0, { type: 'unlockDish', dish: 'cuarangme' }).ok).toBe(true)
-    expect(p.cash).toBeLessThan(9999)
-    expect(p.menu).toContain('cuarangme')
+    const b = s.branches[0]!
+    p.cash = 9000
+    grow(s, b, { room: 3 })
+    for (let i = 0; i < 8; i++) applyAction(s, 0, { type: 'buyItem', branch: b.id, item: 'banVuong' })
+    applyAction(s, 0, { type: 'buyItem', branch: b.id, item: 'gheGo', n: 32 })
+    for (let i = 0; i < 3; i++) p.staff.push({ ...p.staff[1]!, id: s.nextId++ })
+    grow(s, b, { reputation: 5, level: 15 })
+    toClosed(s)
+    expect(p.staff[0]!.load).toBeGreaterThan(0.88)
+    expect(p.reports[0]!.bottlenecks[0]).toMatch('Đầu bếp bận')
   })
   it('giá chỉ được đặt từ 50% đến 200%', () => {
     const s = game(1)
-    expect(applyAction(s, 0, { type: 'setPrice', dish: 'pho', price: 61 }).ok).toBe(false)
-    expect(applyAction(s, 0, { type: 'setPrice', dish: 'pho', price: 10 }).ok).toBe(false)
-    expect(applyAction(s, 0, { type: 'setPrice', dish: 'pho', price: 45 }).ok).toBe(true)
-    expect(applyAction(s, 0, { type: 'setPrice', dish: 'pho', price: NaN }).ok).toBe(false)
+    expect(applyAction(s, 0, { type: 'setPrice', dish: 'trung-ga', price: 25 }).ok).toBe(false)
+    expect(applyAction(s, 0, { type: 'setPrice', dish: 'trung-ga', price: 4 }).ok).toBe(false)
+    expect(applyAction(s, 0, { type: 'setPrice', dish: 'trung-ga', price: 15 }).ok).toBe(true)
+    expect(applyAction(s, 0, { type: 'setPrice', dish: 'trung-ga', price: NaN }).ok).toBe(false)
   })
 })
 
@@ -92,11 +151,11 @@ describe('tiền và ngân hàng', () => {
     const limit = creditLimit(s, p)
     expect(applyAction(s, 0, { type: 'borrow', amount: limit + 1 }).ok).toBe(false)
     const assets = totalAssets(s, p)
-    expect(applyAction(s, 0, { type: 'borrow', amount: 1000 }).ok).toBe(true)
-    expect(p.cash).toBe(CONFIG.start.cash + 1000)
+    expect(applyAction(s, 0, { type: 'borrow', amount: 300 }).ok).toBe(true)
+    expect(p.cash).toBe(CONFIG.start.cash + 300)
     expect(totalAssets(s, p)).toBe(assets) // nợ được trừ
     toClosed(s)
-    expect(p.reports[0]!.stats.interest).toBe(1000 * CONFIG.bank.interestPerDay)
+    expect(p.reports[0]!.stats.interest).toBe(300 * CONFIG.bank.interestPerDay)
     expect(applyAction(s, 0, { type: 'repay', amount: 5000 }).ok).toBe(true)
     expect(p.debt).toBe(0)
   })

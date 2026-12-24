@@ -1,40 +1,39 @@
 import { describe, expect, it } from 'vitest'
-import { CONFIG } from '../src/shared/config.ts'
+import { CONFIG, RARITY } from '../src/shared/config.ts'
+import { SKILLS, skillsOf } from '../src/shared/data/skills.ts'
 import { applyAction } from '../src/shared/rules/actions.ts'
 import { closeHire } from '../src/shared/rules/engine.ts'
-import { addXp, fairWage, moodTarget, staffSpeed, workSpeed, xpNeeded } from '../src/shared/rules/staff.ts'
-import { game, seconds, toClosed } from './helpers.ts'
+import { dropCache } from '../src/shared/rules/restaurant.ts'
+import { addXp, enhance, enhanceCost, enhanceRate, fairWageOf, makeCandidate, moodTarget, poachFee, skillSlots, staffSpeed, starUpCost, workSpeed, xpNeeded } from '../src/shared/rules/staff.ts'
+import type { GameState, Role } from '../src/shared/types.ts'
+import { game, own, seconds, toClosed } from './helpers.ts'
 
-describe('tốc độ nhân viên theo sao và cấp', () => {
+const smash = (s: GameState, staff: number, budget?: number) => (applyAction(s, 0, { type: 'enhance', staff, budget }) as { enhance: { tries: number; spent: number; success: boolean } }).enhance
+const ROLES: Role[] = ['chef', 'waiter', 'cleaner', 'cashier', 'manager']
+
+describe('tốc độ nhân viên theo bậc, sao và cấp', () => {
   it('đúng công thức', () => {
-    expect(staffSpeed(1, 1)).toBe(1)
-    expect(staffSpeed(5, 1)).toBeCloseTo(1.6)
-    expect(staffSpeed(1, 10)).toBeCloseTo(1.72)
-    expect(staffSpeed(3, 4, 2)).toBeCloseTo(2 * 1.3 * 1.24)
-    expect(staffSpeed(5, 10)).toBeCloseTo(1.6 * 1.72)
+    expect(staffSpeed({ rarity: 0, star: 1, level: 1 })).toBe(1)
+    expect(staffSpeed({ rarity: 0, star: 5, level: 1 })).toBeCloseTo(1.16)
+    expect(staffSpeed({ rarity: 0, star: 1, level: 10 })).toBeCloseTo(1.72)
+    expect(staffSpeed({ rarity: 3, star: 1, level: 1 })).toBeCloseTo(1.2 ** 3)
+    expect(staffSpeed({ rarity: 2, star: 3, level: 4 }, 2)).toBeCloseTo(2 * 1.44 * 1.08 * 1.24)
+    // người giỏi nhất nhanh khoảng 6 lần người mới
+    expect(staffSpeed({ rarity: 6, star: 5, level: 10 })).toBeCloseTo(1.2 ** 6 * 1.16 * 1.72)
+    expect(staffSpeed({ rarity: 6, star: 5, level: 10 })).toBeGreaterThan(5.5)
   })
-  it('sao hoặc cấp cao hơn thì luôn nhanh hơn và lương hợp lý cao hơn', () => {
-    for (let star = 1; star <= 5; star++)
-      for (let lv = 1; lv <= 10; lv++) {
-        if (star < 5) expect(staffSpeed(star + 1, lv)).toBeGreaterThan(staffSpeed(star, lv))
-        if (lv < 10) expect(staffSpeed(star, lv + 1)).toBeGreaterThan(staffSpeed(star, lv))
-        if (star < 5) expect(fairWage('chef', star + 1, lv)).toBeGreaterThan(fairWage('chef', star, lv))
+  it('lên bậc luôn mạnh hơn 5 sao của bậc trước; lương tăng chậm hơn tốc độ', () => {
+    for (let r = 0; r < RARITY.length - 1; r++)
+      for (const level of [1, 5, 10]) {
+        const old = { rarity: r, star: 5, level }
+        const up = { rarity: r + 1, star: 1, level }
+        expect(staffSpeed(up)).toBeGreaterThan(staffSpeed(old))
+        const c = { rarity: r, star: 1, level }
+        for (const role of ROLES) {
+          expect(fairWageOf({ ...up, role })).toBeGreaterThan(fairWageOf({ ...c, role }))
+          expect(fairWageOf({ ...up, role }) / fairWageOf({ ...c, role })).toBeLessThan(staffSpeed(up) / staffSpeed(c))
+        }
       }
-  })
-  it('đầu bếp giỏi nấu xong nhanh hơn trong quán thật', () => {
-    const cookTime = (star: number, level: number) => {
-      const s = game(1)
-      Object.assign(s.players[0]!.staff[0]!, { star, level })
-      s.players[0]!.menu = ['pho']
-      for (let i = 0; i < 4000; i++) {
-        seconds(s, 0.25)
-        const t = s.players[0]!.staff[0]!.task
-        const c = t && s.branches[0]!.customers.find((x) => x.id === t.target)
-        if (t?.kind === 'cook' && c?.size === 1) return t.dur
-      }
-      throw new Error('không thấy ai nấu')
-    }
-    expect(cookTime(1, 1) / cookTime(5, 5)).toBeCloseTo(staffSpeed(5, 5), 1)
   })
   it('làm việc thì lên cấp, tối đa cấp 10', () => {
     const s = game(1)
@@ -52,9 +51,139 @@ describe('tốc độ nhân viên theo sao và cấp', () => {
     const normal = moodTarget(c)
     c.wage *= 0.7
     expect(moodTarget(c)).toBeLessThan(normal)
-    c.wage = fairWage(c.role, c.star, c.level)
+    c.wage = fairWageOf(c)
     c.load = 1
     expect(moodTarget(c)).toBeLessThan(normal)
+  })
+  it('nhân viên khởi đầu bậc C 1 sao; chợ chỉ có C, B, A, S từ 1 đến 3 sao đúng tỉ lệ', () => {
+    const s = game(2)
+    for (const p of s.players) for (const x of p.staff) expect([x.rarity, x.star]).toEqual([0, 1])
+    const n = [0, 0, 0, 0, 0, 0, 0]
+    for (let i = 0; i < 20000; i++) {
+      const c = makeCandidate(s, 'chef')
+      n[c.rarity]!++
+      expect(c.star).toBeLessThanOrEqual(3)
+      expect(c.skills.length).toBe(skillSlots(c.rarity))
+    }
+    ;[60, 27, 10, 3, 0, 0, 0].forEach((want, i) => expect(Math.abs(n[i]! / 200 - want)).toBeLessThan(1.5))
+  })
+})
+
+describe('nâng sao và đập thẻ', () => {
+  const rich = () => {
+    const s = game(1)
+    const p = s.players[0]!
+    p.cash = 1e9
+    return { s, p, x: p.staff[0]! }
+  }
+  it('nâng sao chắc chắn thành công, tối đa 5 sao', () => {
+    const { s, p, x } = rich()
+    for (let star = 1; star < 5; star++) {
+      const cost = starUpCost(s, x)
+      const cash = p.cash
+      expect(applyAction(s, 0, { type: 'starUp', staff: x.id }).ok).toBe(true)
+      expect(x.star).toBe(star + 1)
+      expect(p.cash).toBe(cash - cost)
+    }
+    expect(applyAction(s, 0, { type: 'starUp', staff: x.id }).ok).toBe(false)
+  })
+  it('chỉ đập được khi đủ 5 sao, đủ tiền và chưa ở bậc cao nhất', () => {
+    const { s, p, x } = rich()
+    x.star = 4
+    expect(applyAction(s, 0, { type: 'enhance', staff: x.id }).ok).toBe(false)
+    x.star = 5
+    p.cash = enhanceCost(s, 0) - 1
+    expect(applyAction(s, 0, { type: 'enhance', staff: x.id }).ok).toBe(false)
+    expect(x.fails).toBe(0)
+    p.cash = 1e9
+    expect(applyAction(s, 0, { type: 'enhance', staff: x.id }).ok).toBe(true)
+    Object.assign(x, { rarity: 6, star: 5 })
+    expect(applyAction(s, 0, { type: 'enhance', staff: x.id }).ok).toBe(false)
+  })
+  it('thất bại chỉ mất xu và cộng dồn tỉ lệ; thành công lên bậc, về 1 sao, giữ cấp và skill, đặt lại tỉ lệ', () => {
+    const { s, p, x } = rich()
+    Object.assign(x, { rarity: 3, star: 5, level: 7 })
+    const skills = [...x.skills]
+    let fails = 0
+    for (;;) {
+      const cash = p.cash
+      const r = smash(s, x.id)
+      expect(p.cash).toBe(cash - enhanceCost(s, 3))
+      expect(x.level).toBe(7)
+      expect(x.skills).toEqual(skills)
+      if (r.success) break
+      fails++
+      expect(x).toMatchObject({ rarity: 3, star: 5, fails })
+      expect(enhanceRate(3, x.fails)).toBeCloseTo(Math.min(1, 0.25 + 0.06 * fails))
+    }
+    expect(x).toMatchObject({ rarity: 4, star: 1, fails: 0 })
+  })
+  it('đập liên tiếp dừng khi thành công và không vượt ngân sách', () => {
+    const { s, p, x } = rich()
+    const cost = enhanceCost(s, 5)
+    for (let i = 0; i < 60; i++) {
+      Object.assign(x, { rarity: 5, star: 5, fails: 0 })
+      const cash = p.cash
+      const budget = cost * 4 + 10
+      const r = smash(s, x.id, budget)
+      expect(r.spent).toBe(r.tries * cost)
+      expect(r.spent).toBeLessThanOrEqual(budget)
+      expect(cash - p.cash).toBe(r.spent)
+      if (!r.success) expect(r.tries).toBe(4)
+    }
+    expect(applyAction(s, 0, { type: 'enhance', staff: x.id, budget: 5 }).ok).toBe(false)
+  })
+  it('10.000 lần đập mỗi bậc cho đúng tỉ lệ công bố', () => {
+    const { s, p, x } = rich()
+    const { rate, bonus } = CONFIG.staff.enhance
+    expect(rate).toEqual([0.8, 0.6, 0.4, 0.25, 0.15, 0.08])
+    expect(bonus).toEqual([0.1, 0.1, 0.08, 0.06, 0.05, 0.04])
+    for (let r = 0; r < 6; r++) {
+      const cost = enhanceCost(s, r)
+      const tries: number[] = []
+      const wins: number[] = []
+      let n = 0
+      while (n < 10000) {
+        Object.assign(x, { rarity: r, star: 5, fails: 0 })
+        for (;;) {
+          const f = x.fails
+          n++
+          p.cash = 1e9
+          tries[f] = (tries[f] ?? 0) + 1
+          if (enhance(s, p, x, cost).success) {
+            wins[f] = (wins[f] ?? 0) + 1
+            break
+          }
+        }
+      }
+      // từng nấc cộng dồn đều khớp, sai số trong 4 độ lệch chuẩn
+      tries.forEach((t, f) => {
+        const want = Math.min(1, rate[r]! + bonus[r]! * f)
+        expect(Math.abs((wins[f] ?? 0) / t - want), `bậc ${RARITY[r]} sau ${f} lần thất bại`).toBeLessThan(4 * Math.sqrt((want * (1 - want)) / t) + 1e-9)
+      })
+    }
+  })
+})
+
+describe('skill', () => {
+  it('mỗi vai trò có ít nhất 8 skill riêng, không dùng chung', () => {
+    for (const r of ROLES) expect(skillsOf(r).length).toBeGreaterThanOrEqual(8)
+    expect(new Set(SKILLS.map((k) => k.id)).size).toBe(SKILLS.length)
+    expect(new Set(SKILLS.map((k) => k.name)).size).toBe(SKILLS.length)
+  })
+  it('số ô theo bậc; chỉ học skill đúng vai trò, không trùng, khi còn ô trống', () => {
+    expect(RARITY.map((_, i) => skillSlots(i))).toEqual([1, 1, 2, 3, 4, 5, 6])
+    const s = game(1)
+    const x = s.players[0]!.staff[0]!
+    const free = skillsOf('chef').map((k) => k.id).filter((k) => !x.skills.includes(k))
+    const learn = (skill: string) => applyAction(s, 0, { type: 'learnSkill', staff: x.id, skill }).ok
+    expect(x.skills.length).toBe(1)
+    expect(learn(free[0]!)).toBe(false)
+    x.rarity = 2
+    expect(learn(skillsOf('waiter')[0]!.id)).toBe(false)
+    expect(learn(x.skills[0]!)).toBe(false)
+    expect(learn(free[0]!)).toBe(true)
+    expect(learn(free[1]!)).toBe(false)
   })
 })
 
@@ -74,7 +203,8 @@ describe('chợ tuyển dụng chung', () => {
     const c = s.market[0]!
     expect(applyAction(s, 0, { type: 'hire', candidate: c.id, branch: s.branches[0]!.id, wage: c.ask - 1 }).ok).toBe(false)
     const p = s.players[0]!
-    while (p.staff.length < CONFIG.staff.capBase) p.staff.push({ ...p.staff[0]!, id: s.nextId++ })
+    while (p.staff.length < CONFIG.staff.cap[0]!) p.staff.push({ ...p.staff[0]!, id: s.nextId++ })
+    dropCache(s)
     expect(applyAction(s, 0, { type: 'hire', candidate: c.id, branch: s.branches[0]!.id, wage: c.ask }).ok).toBe(false)
   })
   it('đào tạo mất tiền và mỗi người một lần mỗi ngày', () => {
@@ -93,6 +223,7 @@ describe('chợ tuyển dụng chung', () => {
       const st = s.players[1]!.staff[0]!
       st.mood = 30
       st.wage = 25
+      own(s, 0, s.branches[0]!.lot)
       expect(applyAction(s, 0, { type: 'poach', staff: st.id, branch: s.branches[0]!.id, wage: 60 }).ok).toBe(true)
       if (keep) applyAction(s, 1, { type: 'setWage', staff: st.id, wage: 70 })
       toClosed(s)
@@ -102,6 +233,23 @@ describe('chợ tuyển dụng chung', () => {
   it('không mời được người đang vui vẻ', () => {
     const s = game(2)
     expect(applyAction(s, 0, { type: 'poach', staff: s.players[1]!.staff[0]!.id, branch: s.branches[0]!.id, wage: 100 }).ok).toBe(false)
+  })
+  it('mời người từ bậc S trở lên phải bồi thường chủ cũ 50% số xu đã đầu tư', () => {
+    const s = game(2)
+    const st = s.players[1]!.staff[0]!
+    Object.assign(st, { mood: 10, rarity: 3, invested: 3000 })
+    expect(poachFee(st)).toBe(1500)
+    expect(poachFee({ rarity: 2, invested: 3000 })).toBe(0)
+    const wage = Math.ceil(fairWageOf(st) * 1.3)
+    const offer = () => applyAction(s, 0, { type: 'poach', staff: st.id, branch: s.branches[0]!.id, wage }).ok
+    expect(offer()).toBe(false)
+    s.players[0]!.cash = 20000
+    expect(offer()).toBe(true)
+    toClosed(s)
+    const [a, b] = s.players
+    expect(a!.staff.some((x) => x.id === st.id)).toBe(true)
+    expect(a!.cash).toBe(20000 + a!.reports[0]!.profit - 1500)
+    expect(b!.cash).toBe(CONFIG.start.cash + b!.reports[0]!.profit + 1500)
   })
   it('ứng viên không còn thì bỏ qua', () => {
     const s = game(1)

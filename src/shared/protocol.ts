@@ -1,4 +1,4 @@
-import type { AiLevel, GameEvent, GameStatus, Personality } from './types.ts'
+import type { AiLevel, Cuisine, GameEvent, GameStatus, Personality } from './types.ts'
 import type { AuctionView, BranchView, ClientView } from './view.ts'
 
 export interface SeatView {
@@ -8,6 +8,7 @@ export interface SeatView {
   isAI: boolean
   level: AiLevel
   personality: Personality
+  cuisine: Cuisine
   connected: boolean
   you: boolean
   host: boolean
@@ -47,6 +48,7 @@ export interface Live {
   phaseTime: number
   status: GameStatus
   cash: number
+  gems: number
   reputation: number
   event: GameEvent | null
   branch: BranchView | null

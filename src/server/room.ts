@@ -1,11 +1,13 @@
 import type { Socket } from 'socket.io'
 import { CONFIG } from '../shared/config.ts'
 import type { BotSetup, Live, LobbyView, Reply, RoomInfo, VoteKind } from '../shared/protocol.ts'
+import { CUISINES } from '../shared/data/dishes.ts'
 import { applyAction } from '../shared/rules/actions.ts'
 import { aiTick } from '../shared/rules/ai.ts'
 import { createGame, extendGame, finishGame, START_SHOPS, tick } from '../shared/rules/engine.ts'
+import { reputationOf } from '../shared/rules/finance.ts'
 import { normalizeHours } from '../shared/rules/pace.ts'
-import type { Action, AiLevel, GameState, Personality } from '../shared/types.ts'
+import type { Action, AiLevel, Cuisine, GameState, Personality } from '../shared/types.ts'
 import { branchView, viewFor } from '../shared/view.ts'
 import type { RoomFile, Seat, Store } from './store.ts'
 
@@ -58,9 +60,14 @@ export class Room {
 
   // ---------- phòng chờ ----------
 
-  addHuman(token: string, name: unknown, shop: unknown): number {
+  /** hướng ẩm thực chưa ai chọn, để phòng có đủ món khác nhau */
+  private freeCuisine(): Cuisine {
+    const free = CUISINES.filter((c) => !this.seats.some((s) => s.cuisine === c))
+    return free[Math.floor(Math.random() * free.length)] ?? 'chauA'
+  }
+  addHuman(token: string, name: unknown, shop: unknown, cuisine?: unknown): number {
     const i = this.seats.length
-    this.seats.push({ token, name: clean(name, 16, `Người chơi ${i + 1}`), shop: clean(shop, 22, START_SHOPS[i]!), isAI: false, level: 'vua', personality: 'chamChut' })
+    this.seats.push({ token, name: clean(name, 16, `Người chơi ${i + 1}`), shop: clean(shop, 22, START_SHOPS[i]!), isAI: false, level: 'vua', personality: 'chamChut', cuisine: CUISINES.includes(cuisine as Cuisine) ? (cuisine as Cuisine) : this.freeCuisine() })
     return i
   }
   addBot(b: Partial<BotSetup>): Reply {
@@ -70,11 +77,17 @@ export class Room {
     const free = PERSONAS.filter((p) => !used.includes(p))
     const personality = b.personality && PERSONAS.includes(b.personality) ? b.personality : free[Math.floor(Math.random() * free.length)]!
     const names = BOT_NAMES.filter((n) => !this.seats.some((s) => s.name === n))
-    this.seats.push({ token: null, name: names[Math.floor(Math.random() * names.length)]!, shop: START_SHOPS[this.seats.length]!, isAI: true, level, personality })
+    this.seats.push({ token: null, name: names[Math.floor(Math.random() * names.length)]!, shop: START_SHOPS[this.seats.length]!, isAI: true, level, personality, cuisine: this.freeCuisine() })
     return { ok: true }
   }
-  lobbyEdit(seat: number, m: { hours?: number; addBot?: Partial<BotSetup>; removeSeat?: number; botLevel?: { seat: number; level: AiLevel } }): Reply {
+  lobbyEdit(seat: number, m: { cuisine?: Cuisine; hours?: number; addBot?: Partial<BotSetup>; removeSeat?: number; botLevel?: { seat: number; level: AiLevel } }): Reply {
     if (this.state) return { ok: false, msg: 'Ván đã bắt đầu.' }
+    // ai cũng tự chọn được hướng ẩm thực của mình
+    if (m.cuisine !== undefined) {
+      if (!CUISINES.includes(m.cuisine)) return { ok: false, msg: 'Hướng ẩm thực không hợp lệ.' }
+      this.seats[seat]!.cuisine = m.cuisine
+      return { ok: true }
+    }
     if (seat !== 0) return { ok: false, msg: 'Chỉ chủ phòng được chỉnh.' }
     if (m.hours !== undefined) this.hours = normalizeHours(m.hours)
     if (m.addBot) return this.addBot(m.addBot)
@@ -93,7 +106,7 @@ export class Room {
   start(): Reply {
     if (this.state) return { ok: false, msg: 'Ván đã bắt đầu.' }
     if (this.seats.length < CONFIG.start.minPlayers) return { ok: false, msg: 'Cần ít nhất 2 người chơi. Hãy mời bạn hoặc thêm máy.' }
-    this.state = createGame({ hours: this.hours, players: this.seats.map((s) => ({ name: s.name, isAI: s.isAI, aiLevel: s.level, personality: s.personality, shop: s.shop })) })
+    this.state = createGame({ hours: this.hours, players: this.seats.map((s) => ({ name: s.name, isAI: s.isAI, aiLevel: s.level, personality: s.personality, shop: s.shop, cuisine: s.cuisine })) })
     this.save()
     for (const c of this.conns) c.dirty = true
     return { ok: true }
@@ -101,7 +114,7 @@ export class Room {
 
   lobbyView(seat: number): LobbyView {
     const on = this.connected()
-    return { code: this.code, hours: this.hours, seats: this.seats.map((s, i) => ({ id: i, name: s.name, shop: s.shop, isAI: s.isAI, level: s.level, personality: s.personality, connected: s.isAI || on.includes(i), you: i === seat, host: i === 0 })) }
+    return { code: this.code, hours: this.hours, seats: this.seats.map((s, i) => ({ id: i, name: s.name, shop: s.shop, isAI: s.isAI, level: s.level, personality: s.personality, cuisine: s.cuisine, connected: s.isAI || on.includes(i), you: i === seat, host: i === 0 })) }
   }
   pushLobby() {
     if (!this.state) for (const c of this.conns) c.socket.emit('lobby', this.lobbyView(c.seat))
@@ -258,7 +271,7 @@ export class Room {
       }
       if (c.focus === null || !s.branches.some((b) => b.id === c.focus)) c.focus = s.branches.find((b) => b.owner === c.seat)?.id ?? s.branches[0]?.id ?? null
       const live: Live = {
-        day: s.day, phase: s.phase, phaseTime: s.phaseTime, status: s.status, cash: p.cash, reputation: p.reputation, event: s.event, branch: c.focus === null ? null : branchView(s, c.focus), room,
+        day: s.day, phase: s.phase, phaseTime: s.phaseTime, status: s.status, cash: p.cash, gems: p.gems, reputation: reputationOf(s, p), event: s.event, branch: c.focus === null ? null : branchView(s, c.focus), room,
         ...this.hot(c.seat),
       }
       c.socket.emit('live', live)
