@@ -55,6 +55,20 @@ afterAll(async () => {
 })
 
 describe('phòng online qua mạng thật', () => {
+  it('chủ phòng rời phòng chờ thì người thật vào sớm nhất lên thay, kể cả khi máy ngồi trước', async () => {
+    const a = new Guest(A)
+    const b = new Guest(B)
+    const { code } = await a.send('create', { name: 'An', shop: 'Bún An', cuisine: 'chauAu', hours: 1 })
+    await a.send('lobby', { addBot: { level: 'vua' } })
+    expect((await b.send('join', { code, name: 'Bình', shop: 'Cơm Bình' })).ok).toBe(true)
+    await a.send('leave')
+    await until(() => b.lobby?.seats.length === 2)
+    expect(b.lobby!.seats[0]).toMatchObject({ name: 'Bình', isAI: false, host: true, you: true })
+    expect((await b.send('lobby', { hours: 3 })).ok).toBe(true)
+    await b.send('leave')
+    a.s.close()
+    b.s.close()
+  })
   it('tạo phòng, mời bạn, thêm máy, chơi, mất mạng, vào lại, khởi động lại máy chủ', async () => {
     let a = new Guest(A)
     let b = new Guest(B)

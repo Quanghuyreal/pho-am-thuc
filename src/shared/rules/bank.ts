@@ -150,10 +150,10 @@ export function releaseLot(state: GameState, p: Player, lot: number, money: numb
 // ---------- thu lãi và xử lý khi thiếu ----------
 
 /** Trừ tiền đang đòi từ tiền mặt; trả về số đã trừ */
-export function collect(p: Player): number {
+export function collect(p: Player, most = p.cash): number {
   const o = p.overdue
   if (!o) return 0
-  const v = Math.min(o.amount, Math.max(0, Math.floor(p.cash)))
+  const v = Math.min(o.amount, Math.max(0, Math.floor(most)))
   p.cash -= v
   o.amount -= v
   if (o.amount <= 0) p.overdue = null
@@ -162,8 +162,10 @@ export function collect(p: Player): number {
 export function payInterest(state: GameState, p: Player): ActionResult {
   if (!p.overdue) return no('Bạn không nợ lãi quá hạn.')
   if (p.cash <= 0) return no('Không có tiền mặt để trả.')
-  const v = collect(p)
-  void state
+  // tiền đang giữ cho đấu giá, mua quán hay thâu tóm thì không đem trả lãi được
+  const free = available(state, p)
+  if (free <= 0) return no('Tiền mặt đang được giữ cho đấu giá hoặc mua quán.')
+  const v = collect(p, free)
   return ok(p.overdue ? `Đã trả ${xu(v)}, còn thiếu ${xu(p.overdue.amount)}.` : `Đã trả đủ ${xu(v)} tiền lãi.`)
 }
 

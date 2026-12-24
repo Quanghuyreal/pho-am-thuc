@@ -100,6 +100,8 @@ export interface Customer {
   costMul: number
   t: number
   claimed: boolean
+  /** đã trừ tiền nguyên liệu; bếp phải nấu lại giữa chừng thì không trừ lần nữa */
+  charged?: boolean
   trip: Trip
   /** khách quen: số thứ tự trong danh sách khách quen */
   reg?: number

@@ -101,7 +101,7 @@ export const SHOP: ShopItem[] = [
 ]
 /** Quà kỷ niệm của khách quen, treo như đồ trang trí tường */
 export const KEEPSAKES: ShopItem[] = REGULARS.map((r) => i('tuong', keepsakeId(r.id), r.gift, `ky,${r.giftLook},${r.color}`, { gift: true }))
-export const ITEM: Record<string, ShopItem> = Object.fromEntries([...SHOP, ...KEEPSAKES].map((x) => [x.id, x]))
+export const ITEM: Record<string, ShopItem> = Object.assign(Object.create(null), Object.fromEntries([...SHOP, ...KEEPSAKES].map((x) => [x.id, x])))
 
 /** Thành tựu cho điểm nhà đầu tư, không tặng kim cương trực tiếp */
 export interface Achievement { id: string; name: string; desc: string; xp: number }

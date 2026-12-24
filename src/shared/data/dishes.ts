@@ -82,6 +82,7 @@ export const CUISINE_DISHES = Object.fromEntries(
 export const SNACK_DISHES = Object.fromEntries(SNACKS.map((k) => [k, parse(SNACK_DATA[k], k, 'phu')])) as Record<SnackKind, Dish[]>
 
 export const DISHES: Dish[] = [...BASIC_DISHES, ...CUISINES.flatMap((c) => CUISINE_DISHES[c]), ...SNACKS.flatMap((k) => SNACK_DISHES[k])]
-export const DISH: Record<string, Dish> = Object.fromEntries(DISHES.map((d) => [d.id, d]))
+/** Bảng tra không có khóa thừa kế, để mã lạ như "constructor" gửi lên không trúng gì */
+export const DISH: Record<string, Dish> = Object.assign(Object.create(null), Object.fromEntries(DISHES.map((d) => [d.id, d])))
 export const BASIC_IDS = BASIC_DISHES.map((d) => d.id)
 export const isSnack = (k: string): k is SnackKind => (SNACKS as string[]).includes(k)

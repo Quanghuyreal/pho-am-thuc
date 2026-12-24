@@ -101,6 +101,7 @@ io.on('connection', (socket) => {
   on('deleteSave', (m: { code: string }) => {
     const g = store.index.get(String(m.code))
     if (!g || !g.solo || !g.tokens.includes(token)) return no('Không xóa được ván này.')
+    if (rooms.get(g.code)?.conns.size) return no('Ván này đang mở, hãy thoát ván rồi mới xóa.')
     rooms.delete(g.code)
     store.remove(g.code)
   })

@@ -38,6 +38,8 @@ export function retire(state: GameState, p: Player) {
 }
 /** Nhà đầu tư nhỏ bán hết quán thì nghỉ; đất trống còn lại trả về thành phố */
 export function leaveCity(state: GameState, p: Player) {
+  // lô đang được ngân hàng bán thì phiên vẫn chạy tiếp, nhưng nay là đất của thành phố, không còn ai để đòi nợ
+  for (const a of state.auctions) if (a.source === 'bank' && state.lots[a.lot]!.owner === p.id) a.source = 'bankrupt'
   for (const l of lotsOf(state, p.id)) clearLot(state, l.id)
   retire(state, p)
   dropCache(state)

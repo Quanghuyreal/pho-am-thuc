@@ -488,8 +488,11 @@ function assign(c: BranchCache, w: Worker, cooks: number, ingredient: number): b
       const own = f('cook') + (d.cook === 'nuoc' ? f('cookNuoc') : d.cook === 'nuong' ? f('cookNuong') : d.cook === 'bot' ? f('cookBot') : 0) + (k.size >= 3 ? f('cookBig') : 0)
       k.quality = Math.min(1, S.qualityBase + S.qualityRarity * w.s.rarity + S.qualityStar * (w.s.star - 1) + S.qualityLevel * (w.s.level - 1) + f('quality'))
       const cost = Math.round(d.cost * k.size * ingredient * (1 - f('cost') - c.fx.allCost))
-      c.owner.cash -= cost
-      b.stats.ingredients += cost
+      if (!k.charged) {
+        c.owner.cash -= cost
+        b.stats.ingredients += cost
+        k.charged = true
+      }
       return start('cook', k.id, k.table, ((k.first ? CONFIG.start.firstCook : 1) * d.time * (1 + C.orderSizeTime * (k.size - 1))) / (sp * c.kitchenMul * c.stoves[cooks]! * (1 + own)))
     }
     case 'cashier':
@@ -532,6 +535,7 @@ function finish(state: GameState, c: BranchCache, task: Task) {
   if (task.kind === 'takeOrder') {
     k.state = 'waitFood'
     k.food = 'queued'
+    k.charged = false
     k.claimed = false
     k.patience = Math.min(k.maxPatience, k.patience + k.maxPatience * C.patienceRefill)
   } else if (task.kind === 'cook') k.food = 'ready'

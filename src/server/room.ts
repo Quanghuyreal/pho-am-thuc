@@ -78,7 +78,7 @@ export class Room {
   }
   addBot(b: Partial<BotSetup>): Reply {
     if (this.seats.length >= CONFIG.start.maxPlayers) return { ok: false, msg: `Phòng đã đủ ${CONFIG.start.maxPlayers} đối thủ chính.` }
-    const level: AiLevel = b.level && b.level in CONFIG.ai.levels ? b.level : 'vua'
+    const level: AiLevel = b.level && Object.hasOwn(CONFIG.ai.levels, b.level) ? b.level : 'vua'
     const used = this.seats.filter((s) => s.isAI).map((s) => s.personality)
     const free = PERSONAS.filter((p) => !used.includes(p))
     const pool = free.length ? free : PERSONAS
@@ -104,7 +104,7 @@ export class Room {
       if (!this.seats[m.removeSeat]?.isAI) return { ok: false, msg: 'Chỉ bớt được máy.' }
       this.dropSeat(m.removeSeat)
     }
-    if (m.botLevel && this.seats[m.botLevel.seat]?.isAI && m.botLevel.level in CONFIG.ai.levels) this.seats[m.botLevel.seat]!.level = m.botLevel.level
+    if (m.botLevel && this.seats[m.botLevel.seat]?.isAI && Object.hasOwn(CONFIG.ai.levels, m.botLevel.level)) this.seats[m.botLevel.seat]!.level = m.botLevel.level
     return { ok: true }
   }
   setSmall(n: unknown) {
@@ -114,6 +114,11 @@ export class Room {
   private dropSeat(i: number) {
     this.seats.splice(i, 1)
     for (const c of this.conns) if (c.seat > i) c.seat--
+    // chủ phòng luôn là người thật: chủ cũ rời đi thì người vào sớm nhất lên thay, không để máy giữ phòng
+    const h = this.seats.findIndex((s) => !s.isAI)
+    if (h <= 0) return
+    this.seats.unshift(...this.seats.splice(h, 1))
+    for (const c of this.conns) c.seat = c.seat === h ? 0 : c.seat < h ? c.seat + 1 : c.seat
   }
 
   start(): Reply {

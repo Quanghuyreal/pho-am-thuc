@@ -229,7 +229,7 @@ function sellItem(state: GameState, p: Player, b: Branch, id: number | undefined
     return v
   }
   if (chair) {
-    if (!b.chairs[chair]) return no('Không có ghế này.')
+    if (!ITEM[chair] || !b.chairs[chair]) return no('Không có ghế này.')
     if (chairCount(b) <= 1) return no('Phải giữ ít nhất một ghế.')
     if (!--b.chairs[chair]!) delete b.chairs[chair]
     refit(state, b)
@@ -251,7 +251,7 @@ function saveLayout(state: GameState, b: Branch, items: unknown): ActionResult {
   for (const old of b.items) {
     const n = (items as Placed[]).find((x) => x && x.id === old.id)
     if (!n || !isInt(n.x) || !isInt(n.y)) return no('Danh sách đồ đạc không khớp, hãy thử lại.')
-    next.push({ id: old.id, t: old.t, x: n.x, y: n.y, r: n.r === 1 ? 1 : 0, on: !!n.on })
+    next.push({ id: old.id, t: old.t, x: n.x, y: n.y, r: isInt(n.r) ? ((n.r & 3) as Placed['r']) : 0, on: !!n.on })
   }
   const on = (g: string) => next.filter((i) => i.on && groupOf(i.t) === g).length
   if (on('ban') > tableMax(b)) return no(`Phòng này chỉ đặt được ${tableMax(b)} bàn.`)
@@ -511,7 +511,7 @@ function run(state: GameState, player: number, a: Action): ActionResult {
     case 'setPrice': {
       const d = typeof a.dish === 'string' ? DISH[a.dish] : undefined
       if (!d || !p.owned.includes(d.id)) return no('Bạn chưa học món này.')
-      if (!isInt(a.price) || a.price < d.price * CONFIG.policy.minPrice - 1 || a.price > d.price * CONFIG.policy.maxPrice) return no('Giá phải từ 50% đến 200% giá gợi ý.')
+      if (!isInt(a.price) || a.price < d.price * CONFIG.policy.minPrice || a.price > d.price * CONFIG.policy.maxPrice) return no('Giá phải từ 50% đến 200% giá gợi ý.')
       p.prices[d.id] = a.price
       dropCache(state)
       return ok()
@@ -541,7 +541,7 @@ function run(state: GameState, player: number, a: Action): ActionResult {
       return ok()
     }
     case 'setWagePolicy':
-      if (!(a.policy in CONFIG.policy.wage)) return no('Chính sách không hợp lệ.')
+      if (!Object.hasOwn(CONFIG.policy.wage, a.policy)) return no('Chính sách không hợp lệ.')
       p.wagePolicy = a.policy
       return ok()
     case 'delegate': {
@@ -695,7 +695,7 @@ function run(state: GameState, player: number, a: Action): ActionResult {
     case 'build': {
       const l = lotOf(a.lot)
       if (!l) return no('Không có lô này.')
-      if (!CONFIG.buildings[a.building]) return no('Không có công trình này.')
+      if (typeof a.building !== 'string' || !Object.hasOwn(CONFIG.buildings, a.building)) return no('Không có công trình này.')
       if (a.shop !== undefined && !isKind(a.shop)) return no('Không có loại quán này.')
       if (open) {
         const why = whyNoBuild(state, p, l, a.building, a.shop)

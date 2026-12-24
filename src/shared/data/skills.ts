@@ -58,5 +58,5 @@ export const SKILLS: SkillDef[] = [
   s('manager', 'xayDung', 'Gây dựng thương hiệu', 'Quán nhận thêm 10% kinh nghiệm', { shopXp: 0.1 }),
   s('manager', 'dieuPhoi', 'Điều phối bàn', 'Khách trong quán kiên nhẫn hơn 8%', { patience: 0.08 }),
 ]
-export const SKILL: Record<string, SkillDef> = Object.fromEntries(SKILLS.map((x) => [x.id, x]))
+export const SKILL: Record<string, SkillDef> = Object.assign(Object.create(null), Object.fromEntries(SKILLS.map((x) => [x.id, x])))
 export const skillsOf = (role: Role) => SKILLS.filter((x) => x.role === role)
