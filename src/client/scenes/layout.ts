@@ -1,65 +1,132 @@
-import type { Table } from '../../shared/types.ts'
+import { ITEM } from '../../shared/data/shop.ts'
+import { doorOf, footprint, groupOf, roomSize, seating } from '../../shared/rules/layout.ts'
+import type { Placed } from '../../shared/types.ts'
 
 export interface P2 {
   x: number
   y: number
 }
+/** hướng lưng ghế: 0 phía sau, 1 phía trước, 2 bên trái, 3 bên phải */
+export interface Seat extends P2 {
+  dir: 0 | 1 | 2 | 3
+  chair: string
+}
+export interface SceneTable {
+  item: Placed
+  /** các điểm đặt món trên mặt bàn */
+  plates: P2[]
+  seats: Seat[]
+  spot: P2
+}
 export interface RoomLayout {
-  key: string
-  W: number
-  D: number
-  tables: (P2 & { large: boolean; seats: P2[]; spot: P2 })[]
-  stoves: P2[]
-  chefSpots: P2[]
-  counterLen: number
-  pickup: P2[]
-  cashier: P2
-  cashierSpot: P2
-  payQueue: P2
+  size: number
+  tables: SceneTable[]
+  stoves: { item: Placed; spot: P2 }[]
+  counter: P2 & { r: 0 | 1 }
+  counterSpot: P2
   door: P2
-  managerSpot: P2
-  idle: P2[]
+  /** đường đi tránh đồ đạc, ưu tiên lối trống hơn là lách qua ghế */
+  route: (from: P2, to: P2) => P2[]
 }
 
-const GAP = 1.95
-
-/** Xếp bàn thành lưới, chừa lối đi để đường đi của nhân viên luôn chạy trên lối đi. */
-export function roomLayout(tables: Pick<Table, 'large'>[], stations: number): RoomLayout {
-  const n = tables.length
-  const cols = n <= 4 ? 2 : n <= 9 ? 3 : n <= 16 ? 4 : 5
-  const W = Math.max(cols * GAP + 1.7, stations * 1.12 + 1.1)
-  const rows = Math.ceil(n / cols)
-  const y0 = 3.95
-  const D = y0 + (rows - 1) * GAP + 1.55
-  const x0 = 1.05
-  const colGap = cols > 1 ? Math.min((W - 1.7 - x0 * 1.2) / (cols - 1), 2.5) : 0
-  const step = Math.max(GAP, colGap)
-  const ts = tables.map((t, i) => {
-    const x = x0 + (i % cols) * step
-    const y = y0 + Math.floor(i / cols) * GAP
-    const d = t.large ? 0.74 : 0.62
-    const seats = t.large ? [{ x: x - d, y }, { x, y: y - d }, { x: x + d, y }, { x, y: y + d }] : [{ x: x - d, y }, { x: x + d, y }]
-    return { x, y, large: t.large, seats, spot: { x: x + step / 2, y: y + GAP / 2 } }
+/** Ghế quanh bàn: mỗi cạnh dài một hàng */
+export function seatsOf(i: Placed, n: number): Omit<Seat, 'chair'>[] {
+  const len = ITEM[i.t]!.seats! / 2
+  const all = Array.from({ length: len * 2 }, (_, k) => {
+    // ngồi xen kẽ hai bên để bàn ít ghế vẫn cân đối
+    const side = k % 2
+    const at = Math.floor(k / 2) + 0.5
+    return i.r ? { x: i.x + (side ? 2.4 : 0.6), y: i.y + at, dir: (side ? 3 : 2) as 2 | 3 } : { x: i.x + at, y: i.y + (side ? 2.4 : 0.6), dir: (side ? 1 : 0) as 0 | 1 }
   })
-  const stoves: P2[] = []
-  for (let i = 0; i < stations; i++) stoves.push({ x: 0.15 + i * 1.12, y: 0.05 })
-  const counterLen = Math.min(W - 1.3, Math.max(2.4, stations * 1.12))
-  const aisles = Array.from({ length: cols }, (_, c) => x0 + c * step + step / 2)
-  const doorX = Math.min(W - 0.9, aisles[aisles.length - 1]!)
+  return all.slice(0, n)
+}
+
+export function sceneLayout(b: { items: Placed[]; room: number; chairs: Record<string, number> }): RoomLayout {
+  const size = roomSize(b)
+  const cost = new Float32Array(size * size).fill(1)
+  const on = b.items.filter((i) => i.on)
+  const cells = (i: Placed) => {
+    const [w, h] = footprint(i)
+    const out: [number, number, boolean][] = []
+    const table = groupOf(i.t) === 'ban'
+    for (let dx = 0; dx < w; dx++) for (let dy = 0; dy < h; dy++) out.push([i.x + dx, i.y + dy, !table || (i.r ? dx === 1 : dy === 1)])
+    return out.filter(([x, y]) => x >= 0 && y >= 0 && x < size && y < size)
+  }
+  for (const i of on) if (groupOf(i.t) !== 'tuong') for (const [x, y, solid] of cells(i)) cost[y * size + x] = solid ? Infinity : 4
+  const [dx, dy] = doorOf(size)
+  const door = { x: dx + 0.5, y: dy + 0.5 }
+
+  // khoảng cách từ cửa tới mọi ô: dùng để chọn chỗ đứng cạnh từng món đồ
+  const spread = (sx: number, sy: number) => {
+    const dist = new Float32Array(size * size).fill(Infinity)
+    const prev = new Int16Array(size * size).fill(-1)
+    const open = [sy * size + sx]
+    dist[open[0]!] = 0
+    while (open.length) {
+      let m = 0
+      for (let k = 1; k < open.length; k++) if (dist[open[k]!]! < dist[open[m]!]!) m = k
+      const c = open.splice(m, 1)[0]!
+      const x = c % size
+      const y = (c - x) / size
+      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]] as const) {
+        if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue
+        const n = ny * size + nx
+        const d = dist[c]! + cost[n]!
+        if (d < dist[n]!) {
+          if (dist[n] === Infinity) open.push(n)
+          dist[n] = d
+          prev[n] = c
+        }
+      }
+    }
+    return { dist, prev }
+  }
+  const home = spread(dx, dy).dist
+  const spotOf = (i: Placed): P2 => {
+    let best: P2 = door
+    let bd = Infinity
+    for (const [x, y, solid] of cells(i)) {
+      if (!solid) continue
+      for (const [nx, ny] of [[x + 1, y], [x, y + 1], [x - 1, y], [x, y - 1]] as const) {
+        if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue
+        const d = home[ny * size + nx]! + (cost[ny * size + nx]! > 1 ? 40 : 0)
+        if (d < bd) {
+          bd = d
+          best = { x: nx + 0.5, y: ny + 0.5 }
+        }
+      }
+    }
+    return best
+  }
+  const memo = new Map<string, P2[]>()
+  const cell = (v: number) => Math.max(0, Math.min(size - 1, Math.floor(v)))
+  const route = (from: P2, to: P2): P2[] => {
+    const [ax, ay, bx, by] = [cell(from.x), cell(from.y), cell(to.x), cell(to.y)]
+    const key = `${ax},${ay},${bx},${by}`
+    let mid = memo.get(key)
+    if (!mid) {
+      const { prev, dist } = spread(ax, ay)
+      mid = []
+      if (dist[by * size + bx]! < Infinity) for (let c = by * size + bx; c >= 0 && c !== ay * size + ax; c = prev[c]!) mid.unshift({ x: (c % size) + 0.5, y: Math.floor(c / size) + 0.5 })
+      if (memo.size > 600) memo.clear()
+      memo.set(key, mid)
+    }
+    return [...mid.slice(0, -1), to]
+  }
+
+  const kinds = Object.entries(b.chairs).filter(([, n]) => n > 0).sort((x, y) => (ITEM[y[0]]?.comfort ?? 0) - (ITEM[x[0]]?.comfort ?? 0)).flatMap(([k, n]) => Array<string>(n).fill(k))
+  let used = 0
+  const tables = seating(b).tables.map((t): SceneTable => {
+    const item = on.find((i) => i.id === t.item)!
+    const len = ITEM[item.t]!.seats! / 2
+    const plates = Array.from({ length: len }, (_, k) => (item.r ? { x: item.x + 1.5, y: item.y + k + 0.5 } : { x: item.x + k + 0.5, y: item.y + 1.5 }))
+    return { item, plates, seats: seatsOf(item, t.seats).map((s) => ({ ...s, chair: kinds[used++] ?? 'gheGo' })), spot: spotOf(item) }
+  })
+  const quay = on.find((i) => i.t === 'quay')
   return {
-    key: `${tables.map((t) => (t.large ? 'L' : 's')).join('')}:${stations}`,
-    W,
-    D,
-    tables: ts,
-    stoves,
-    chefSpots: stoves.map((s) => ({ x: s.x + 0.62, y: 1.28 })),
-    counterLen,
-    pickup: aisles.map((x) => ({ x, y: y0 - GAP / 2 })),
-    cashier: { x: W - 0.85, y: D - 3.1 },
-    cashierSpot: { x: W - 0.95, y: D - 2.75 },
-    payQueue: { x: W - 0.55, y: D - 1.4 },
-    door: { x: doorX, y: D },
-    managerSpot: { x: W - 0.7, y: 3.05 },
-    idle: [{ x: W - 0.75, y: 2.5 }, { x: W - 1.5, y: 2.75 }, { x: 0.35, y: D - 0.4 }, { x: 0.35, y: 2.9 }],
+    size, tables, door, route,
+    stoves: on.filter((i) => groupOf(i.t) === 'bep').sort((x, y) => (ITEM[y.t]!.speed ?? 1) - (ITEM[x.t]!.speed ?? 1)).map((item) => ({ item, spot: spotOf(item) })),
+    counter: quay ? { x: quay.x, y: quay.y, r: quay.r } : { x: size - 1, y: size - 4, r: 1 },
+    counterSpot: quay ? spotOf(quay) : door,
   }
 }

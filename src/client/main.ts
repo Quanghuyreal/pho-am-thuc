@@ -1,8 +1,11 @@
 import Phaser from 'phaser'
 import './style.css'
-import { CONFIG, DISH_BY_ID } from '../shared/config.ts'
+import { CONFIG } from '../shared/config.ts'
+import { DISH, type Cuisine } from '../shared/data/dishes.ts'
 import type { LobbyView, Live, SavedGame, VoteKind } from '../shared/protocol.ts'
+import { arrange, groupOf, placeLoose, roomSize } from '../shared/rules/layout.ts'
 import { cityHour } from '../shared/rules/pace.ts'
+import { enhanceCost } from '../shared/rules/staff.ts'
 import type { Action } from '../shared/types.ts'
 import type { BranchView, ClientView } from '../shared/view.ts'
 import { initTextures } from './art/textures.ts'
@@ -14,9 +17,11 @@ import { S, saveSettings, type PanelId } from './state.ts'
 import { applyTheme, FONTS, SIZE } from './theme.ts'
 import { demoBranch } from './demo.ts'
 import { esc, morph } from './ui/html.ts'
+import { arrangeBar } from './ui/arrange.ts'
 import { homeScreen, lobbyScreen } from './ui/home.ts'
 import { auctionBoard, eventBar, modals, navBar, settingsModal, topBar } from './ui/overlays.ts'
-import { mapPanel, menuPanel, reportPanel, restaurantPanel, staffPanel } from './ui/panels.ts'
+import { PANELS } from './ui/panels.ts'
+import { skillModal, smashModal } from './ui/staff.ts'
 import { coach, TUTORIAL } from './ui/tutorial.ts'
 
 applyTheme()
@@ -63,8 +68,10 @@ function insets() {
   if (!ready) return
   const game = S.screen === 'game'
   const small = innerHeight <= 500
-  const right = game && S.panel ? $('panel').offsetWidth : 0
-  const i = { top: game ? (small ? 48 : SIZE.topbar) + 8 : 0, bottom: game ? (small ? 52 : 78) : 0, right }
+  const bar = S.edit ? (document.querySelector('.arrange') as HTMLElement | null) : null
+  const right = bar && small ? bar.offsetWidth : game && S.panel ? $('panel').offsetWidth : 0
+  const bottom = bar ? (small ? 6 : bar.offsetHeight + 14) : small ? 52 : 78
+  const i = { top: game ? (small ? 48 : SIZE.topbar) + 8 : 0, bottom: game ? bottom : 0, right }
   quan.setInsets(i)
   bando.setInsets(i)
 }
@@ -75,11 +82,23 @@ quan.onStaffClick = (id) => {
   S.roleFilter = s.role
   openPanel('nhansu')
 }
-quan.onCoins = () => S.screen === 'game' && play('xu')
+quan.onEditSelect = (id) => {
+  if (!S.edit) return
+  S.edit.sel = id
+  editChanged(false)
+}
+quan.onEditMove = (id, x, y) => {
+  const it = S.edit?.items.find((i) => i.id === id)
+  if (!it) return
+  it.x = x
+  it.y = y
+  editChanged()
+}
 bando.onSelect = (lot) => {
   play('bam')
   S.lot = lot
   S.confirm = ''
+  S.kind = null
   bando.select(lot)
   render()
   $('panel').querySelector('.body')?.scrollTo(0, 0)
@@ -87,9 +106,7 @@ bando.onSelect = (lot) => {
 
 // ---------- vẽ giao diện ----------
 
-const PANELS: Record<PanelId, (v: ClientView) => string> = { quan: restaurantPanel, bando: mapPanel, nhansu: staffPanel, thucdon: menuPanel, baocao: reportPanel }
-
-function render() {
+function render(force = false) {
   document.body.classList.toggle('still', S.settings.still)
   const inGame = S.screen === 'game' && S.view && S.live
   $('game').classList.toggle('hide', !inGame)
@@ -100,9 +117,12 @@ function render() {
     morph($('eventbar'), eventBar(v))
     $('panel').classList.toggle('hide', !S.panel)
     $('nav').classList.toggle('shift', !!S.panel)
-    if (S.panel) morph($('panel'), PANELS[S.panel](v))
+    $('nav').classList.toggle('hide', !!S.edit)
+    $('eventbar').classList.toggle('hide', !!S.edit)
+    if (S.panel) morph($('panel'), PANELS[S.panel](v), force)
     $('weather').className = v.event?.type === 'muaBao' ? 'rain' : v.event?.type === 'leHoi' ? 'flags' : ''
-    morph($('over'), auctionBoard(v) + (S.panel && innerWidth < 760 ? '' : coach(v)) + modals(v))
+    const popup = S.skillFor !== null ? skillModal(v) : S.smash ? smashModal(v) : ''
+    morph($('over'), (S.edit ? arrangeBar() : '') + auctionBoard(v) + (S.edit || popup || (S.panel && innerWidth < 760) ? '' : coach(v)) + popup + modals(v), force)
     morph($('front'), '')
   } else {
     morph($('over'), S.modal ? settingsModal(false) : '')
@@ -115,6 +135,7 @@ function openPanel(p: PanelId | null, auto = false) {
   S.panel = p
   S.autoOpened = auto
   S.confirm = ''
+  S.more = 12
   if (p === 'bando' || was === 'bando') showScene()
   render()
   insets()
@@ -130,6 +151,66 @@ export function toast(text: string, tone: 'tin' | 'tot' | 'xau' = 'tin') {
   box.append(el)
   while (box.children.length > 4) box.firstChild!.remove()
   setTimeout(() => el.remove(), 6000)
+}
+
+// ---------- sắp xếp quán ----------
+
+function editChanged(custom = true) {
+  const e = S.edit
+  if (e && custom) e.style = null
+  quan.setEdit(e ? { items: e.items, sel: e.sel } : null)
+  render()
+  insets()
+}
+/** Số món mỗi loại được bày trong phòng này */
+function editMax(): Record<string, number> {
+  const b = S.view!.branches.find((x) => x.id === S.edit!.branch)!
+  return { ban: b.tableMax, bep: b.stoveMax, san: CONFIG.shop.floorDecorMax[b.room]!, tuong: CONFIG.shop.wallDecorMax[b.room]! }
+}
+function startEdit() {
+  const b = S.live?.branch
+  const mine = S.view!.branches.find((x) => x.id === S.branch)
+  if (!mine || b?.id !== mine.id) {
+    lookAt(S.branch)
+    return toast('Đang mở quán, bấm lại sau giây lát.')
+  }
+  openPanel(null)
+  S.edit = { branch: mine.id, size: roomSize(mine), items: b.items.map((i) => ({ ...i })), sel: null, style: null }
+  editChanged(false)
+}
+function stopEdit() {
+  S.edit = null
+  editChanged(false)
+}
+
+// ---------- đập thẻ ----------
+
+let smashTimer: ReturnType<typeof setTimeout> | undefined
+async function hitCard(budget: number | undefined) {
+  const m = S.smash!
+  const s = S.view!.me.staff.find((x) => x.id === m.id)
+  if (!s || m.phase === 'dap') return
+  Object.assign(m, { phase: 'dap', result: null, from: { rarity: s.rarity, star: s.star } })
+  render()
+  const r = await act({ type: 'enhance', staff: m.id, budget })
+  if (!r.ok || !r.enhance) {
+    m.phase = 'san'
+    play('loi')
+    if (!r.ok) toast(r.msg, 'xau')
+    return render()
+  }
+  m.result = r.enhance
+  if (S.settings.still) return endSmash()
+  for (const t of [250, 620, 990]) setTimeout(() => S.smash?.phase === 'dap' && play('dap'), t)
+  smashTimer = setTimeout(endSmash, 1250)
+}
+function endSmash() {
+  clearTimeout(smashTimer)
+  const m = S.smash
+  if (m?.phase !== 'dap' || !m.result) return
+  m.phase = m.result.success ? 'ok' : 'hong'
+  play(m.result.success ? 'no' : 'nut')
+  render()
 }
 
 async function doAct(a: Action) {
@@ -149,6 +230,7 @@ function lookAt(branch: number | null) {
 // ---------- nhận dữ liệu ----------
 
 let seenNotice = 0
+let lastCash = 0
 let auctionsBefore = new Map<number, { lot: number; price: number }>()
 
 socket.on('view', (v: ClientView) => {
@@ -164,6 +246,7 @@ socket.on('view', (v: ClientView) => {
     seenNotice = v.notices[v.notices.length - 1]?.id ?? 0
     S.tut = S.settings.tutorialDone || v.day > 1 ? -1 : 0
     lookAt(S.branch)
+    bando.look(v.branches[0]?.lot ?? null)
     S.panel = null
     showScene()
   }
@@ -171,11 +254,13 @@ socket.on('view', (v: ClientView) => {
     S.branch = v.branches[0]?.id ?? null
     lookAt(S.branch)
   }
+  if (S.edit && !v.branches.some((b) => b.id === S.edit!.branch)) stopEdit()
+  S.picked = S.picked.filter((id) => v.branches.some((b) => b.id === id))
   for (const n of v.notices) {
     if (n.id <= seenNotice) continue
     seenNotice = n.id
     toast(n.text, n.tone)
-    if (/lên cấp/.test(n.text)) {
+    if (/lên cấp|Sao Bếp Vàng|công nhận/.test(n.text) && n.tone === 'tot') {
       play('lencap')
       quan.confetti()
     } else if (n.tone === 'xau') play('loi')
@@ -183,7 +268,7 @@ socket.on('view', (v: ClientView) => {
   if (old && !first) {
     if (old.phase === 'open' && v.phase === 'closed') {
       play('chuong')
-      if (S.settings.autoReport && !S.panel && v.status === 'playing') openPanel('baocao', true)
+      if (S.settings.autoReport && !S.panel && !S.edit && !S.smash && v.status === 'playing') openPanel('baocao', true)
     }
     if (old.day !== v.day && S.autoOpened) openPanel(null)
     if (!old.finalStage && v.finalStage) toast('Giai đoạn cuối! Xem bảng xếp hạng tài sản ở mục Báo cáo.', 'tin')
@@ -206,8 +291,14 @@ socket.on('live', (l: Live) => {
   for (const a of l.auctions) {
     const b = auctionsBefore.get(a.id)
     if (a.participants.includes(S.view.you) && (!b || b.price !== a.price)) play('bua')
-    if (!b) S.maxBid = ''
+    if (!b && a.participants.includes(S.view.you)) {
+      S.auctionMin = false
+      if (!auctionsBefore.size) S.maxBid = ''
+    }
   }
+  // tiền vào thì có tiếng leng keng
+  if (l.cash > lastCash && l.phase === 'open' && S.panel !== 'bando' && l.branch?.owner === S.view.you) play('xu')
+  lastCash = l.cash
   const mine = l.auctions.some((a) => a.participants.includes(S.view!.you))
   for (const [id, a] of auctionsBefore)
     if (!l.auctions.some((x) => x.id === id)) {
@@ -245,7 +336,7 @@ socket.on('connect', () => {
   S.online = true
   // mất mạng giữa ván thì tự vào lại phòng
   const code = S.screen === 'game' ? S.live?.room.code : S.screen === 'lobby' ? S.lobby?.code : null
-  if (code) void send('join', { code, name: S.form.name, shop: S.form.shop }).then((r) => {
+  if (code) void send('join', { code, name: S.form.name, shop: S.form.shop, cuisine: S.form.cuisine }).then((r) => {
     if (r.ok) S.focus !== null && lookAt(S.focus)
     else goHome()
   })
@@ -269,7 +360,12 @@ function goHome() {
   S.lobby = null
   S.panel = null
   S.modal = null
+  S.edit = null
+  S.smash = null
+  S.skillFor = null
+  S.picked = []
   S.tut = -1
+  quan.setEdit(null)
   auctionsBefore.clear()
   showScene()
   startDemo()
@@ -300,12 +396,12 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
   solo: async () => {
     const f = S.form
     saveSettings()
-    const r = await send('solo', { name: f.name || 'Ông Chủ Nhỏ', shop: f.shop, hours: f.endless ? 0 : f.hours, bots: f.bots.filter((b) => b.on).map((b) => ({ level: b.level, personality: null })) })
+    const r = await send('solo', { name: f.name || 'Ông Chủ Nhỏ', shop: f.shop, cuisine: f.cuisine, hours: f.endless ? 0 : f.hours, bots: f.bots.filter((b) => b.on).map((b) => ({ level: b.level, personality: null })) })
     if (!r.ok) toast(r.msg, 'xau')
   },
   create: async () => {
     saveSettings()
-    const r = await send('create', { name: S.form.name || 'Chủ phòng', shop: S.form.shop, hours: S.form.hours })
+    const r = await send('create', { name: S.form.name || 'Chủ phòng', shop: S.form.shop, cuisine: S.form.cuisine, hours: S.form.hours })
     if (!r.ok) toast(r.msg, 'xau')
   },
   join: () => joinRoom(S.form.code),
@@ -323,6 +419,8 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
       toast(`Hãy chép tay: ${d.t}`)
     }
   },
+  cuisine: (d) => (S.form.cuisine = d.k as Cuisine),
+  lobbycuisine: (d) => ((S.form.cuisine = d.k as Cuisine), send('lobby', { cuisine: d.k })),
   addbot: () => send('lobby', { addBot: { level: 'vua' } }),
   removeseat: (d) => send('lobby', { removeSeat: Number(d.seat) }),
   lobbylevel: (d) => send('lobby', { botLevel: { seat: Number(d.seat), level: d.l } }),
@@ -346,11 +444,98 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
       lookAt(S.branch)
       return openPanel('quan')
     }
+    if (p !== 'bando' && S.focus !== S.branch) lookAt(S.branch)
     openPanel(S.panel === p ? null : p)
   },
   close: () => openPanel(null),
   home: () => lookAt(S.branch),
-  branch: (d) => ((S.branch = Number(d.id)), lookAt(S.branch)),
+  branch: (d) => pickBranch(Number(d.id)),
+  openshop: (d) => {
+    pickBranch(Number(d.id))
+    S.listMode = false
+    openPanel('quan')
+  },
+  listmode: (d) => (S.listMode = d.k === 'ds'),
+  shopfilter: (d) => (S.shopFilter = d.k as typeof S.shopFilter),
+  pickall: (d) => (S.picked = S.picked.length ? [] : d.ids!.split(',').filter(Boolean).map(Number)),
+  lot: (d) => bando.onSelect(Number(d.id)),
+  mapview: (d) => bando.look(d.k === 'nha' ? (S.view!.branches.find((b) => b.id === S.branch)?.lot ?? null) : null),
+  kind: (d) => (S.kind = d.k as typeof S.kind),
+  more: () => (S.more += 12),
+  branchfilter: (d) => ((S.branchFilter = d.k as typeof S.branchFilter), (S.more = 12)),
+  menutab: (d) => ((S.menuTab = d.k as typeof S.menuTab), (S.more = 12), toTop()),
+  gostore: (d) => {
+    S.store = d.k as typeof S.store
+    S.confirm = ''
+    if (S.panel !== 'cuahang') openPanel('cuahang')
+  },
+  editwelcome: () => (S.welcoming = true),
+  welcome: async (d) => {
+    const text = (document.getElementById('welcome') as HTMLInputElement).value
+    if (await doAct({ type: 'setWelcome', branch: Number(d.id), text })) S.welcoming = false
+  },
+
+  // đập thẻ và skill
+  smash: (d) => (S.smash = { id: Number(d.id), phase: 'san', result: null, budget: 0, from: null }),
+  hit: (d) => hitCard(d.budget ? Number(d.budget) : undefined),
+  skipsmash: () => endSmash(),
+  closesmash: () => (endSmash(), (S.smash = null)),
+  skill: (d) => (S.skillFor = Number(d.id)),
+  closeskill: () => (S.skillFor = null),
+  learn: async (d) => {
+    const s = S.view!.me.staff.find((x) => x.id === Number(d.id))
+    if ((await doAct({ type: 'learnSkill', staff: Number(d.id), skill: d.k! })) && s && s.slots - s.skills.length <= 1) S.skillFor = null
+  },
+
+  // sắp xếp quán
+  arrange: () => startEdit(),
+  editrotate: () => {
+    const it = S.edit!.items.find((i) => i.id === S.edit!.sel)
+    if (it) it.r = it.r ? 0 : 1
+    editChanged()
+  },
+  editstore: () => {
+    const it = S.edit!.items.find((i) => i.id === S.edit!.sel)
+    if (it) it.on = false
+    S.edit!.sel = null
+    editChanged()
+  },
+  editclear: () => {
+    for (const i of S.edit!.items) i.on = false
+    S.edit!.sel = null
+    editChanged()
+  },
+  editplace: (d) => {
+    const e = S.edit!
+    const it = e.items.find((i) => i.id === Number(d.id))!
+    const g = groupOf(it.t)!
+    const room = S.view!.branches.find((b) => b.id === e.branch)!.room
+    if (e.items.filter((i) => i.on && groupOf(i.t) === g).length >= (editMax()[g] ?? 99)) return toast('Phòng này đã đủ số lượng loại đồ đó.', 'xau')
+    if (!placeLoose({ items: e.items, room }, it)) return toast('Không còn chỗ trống, hãy dời bớt đồ.', 'xau')
+    e.sel = it.id
+    editChanged()
+  },
+  edittemplate: (d) => {
+    const e = S.edit!
+    const max = editMax()
+    const used: Record<string, number> = {}
+    // giống hệt cách máy chủ tự sắp xếp, nên hình xem trước là hình thật
+    for (const i of e.items) {
+      const g = groupOf(i.t)!
+      used[g] = (used[g] ?? 0) + 1
+      i.on = used[g]! <= (max[g] ?? 99)
+    }
+    e.items = arrange(e.items, e.size, Number(d.i))
+    e.sel = null
+    editChanged()
+    e.style = Number(d.i)
+  },
+  editcancel: () => stopEdit(),
+  editsave: async () => {
+    const e = S.edit!
+    const a: Action = e.style === null ? { type: 'saveLayout', branch: e.branch, items: e.items } : { type: 'autoLayout', branch: e.branch, style: e.style }
+    if (await doAct(a)) stopEdit()
+  },
   visit: (d) => {
     const id = Number(d.id)
     if (S.view?.branches.some((b) => b.id === id)) S.branch = id
@@ -363,7 +548,7 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
   },
   confirm: (d) => (S.confirm = d.key!),
   unconfirm: () => (S.confirm = ''),
-  stafftab: (d) => (S.staffTab = d.k as typeof S.staffTab),
+  stafftab: (d) => ((S.staffTab = d.k as typeof S.staffTab), (S.more = 12), toTop()),
   hire: async (d) => {
     const c = S.view!.market.find((x) => x.id === Number(d.id))
     if (c && (await doAct({ type: 'hire', candidate: c.id, branch: S.branch!, wage: Number(d.wage) }))) delete S.wageEdit[c.id]
@@ -376,8 +561,7 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
   },
   step: (d) => step(d.what!, d.id!, Number(d.d)),
   allprice: async (d) => {
-    const v = S.view!
-    for (const id of v.me.menu) await priceStep(id, Number(d.d))
+    for (const id of S.view!.branches.find((b) => b.id === S.branch)?.menu ?? []) await priceStep(id, Number(d.d))
   },
   speed: async (d) => {
     const x = Number(d.v)
@@ -394,6 +578,8 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
     const v = (document.getElementById('maxbid') as HTMLInputElement).value
     return doAct({ type: 'maxBid', auction: Number(d.id), amount: Math.round(Number(v)) })
   },
+  pickauction: (d) => ((S.auction = Number(d.id)), (S.maxBid = '')),
+  auctionmin: () => (S.auctionMin = !S.auctionMin),
   modal: (d) => (S.modal = (d.k || null) as typeof S.modal),
   endclose: () => (S.endClosed = true),
   tutorial: () => ((S.tut = 0), (S.modal = null)),
@@ -403,6 +589,14 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
   },
   tutskip: () => endTutorial(),
 }
+function pickBranch(id: number) {
+  S.branch = id
+  S.more = 12
+  S.renaming = S.welcoming = false
+  S.confirm = ''
+  lookAt(id)
+}
+const toTop = () => $('panel').querySelector('.body')?.scrollTo(0, 0)
 function endTutorial() {
   S.tut = -1
   S.settings.tutorialDone = true
@@ -416,13 +610,13 @@ function setHours(h: number, custom: boolean) {
 }
 async function joinRoom(code: string) {
   saveSettings()
-  const r = await send('join', { code, name: S.form.name || 'Khách quen', shop: S.form.shop })
+  const r = await send('join', { code, name: S.form.name || 'Khách quen', shop: S.form.shop, cuisine: S.form.cuisine })
   if (!r.ok) toast(r.msg, 'xau')
 }
 
 const wageTimers = new Map<string, ReturnType<typeof setTimeout>>()
 async function priceStep(id: string, d: number) {
-  const base = DISH_BY_ID[id]!.price
+  const base = DISH[id]!.price
   const now = S.view!.me.prices[id] ?? base
   const price = Math.min(Math.floor(base * CONFIG.policy.maxPrice), Math.max(Math.ceil(base * CONFIG.policy.minPrice), now + d * Math.max(1, Math.round(base * 0.05))))
   S.view!.me.prices[id] = price
@@ -432,6 +626,13 @@ function step(what: string, id: string, d: number) {
   const v = S.view!
   if (what === 'price') return priceStep(id, d)
   if (what === 'loan') return (S.loan = Math.min(50000, Math.max(100, S.loan + d * (S.loan >= 5000 ? 1000 : S.loan + d * 500 > 0 ? 500 : 100))))
+  if (what === 'bulkMul') return (S.bulkMul = Math.min(1.5, Math.max(0.7, Math.round((S.bulkMul + d * 0.05) * 20) / 20)))
+  if (what === 'budget') {
+    const s = v.me.staff.find((x) => x.id === S.smash?.id)
+    if (!s) return
+    const cost = enhanceCost(v, s.rarity)
+    return (S.smash!.budget = Math.max(cost, (S.smash!.budget || cost * 5) + d * cost))
+  }
   if (what === 'branchPrice') {
     const b = v.branches.find((x) => x.id === Number(id))!
     b.priceMul = Math.min(1.5, Math.max(0.7, Math.round((b.priceMul + d * 0.05) * 20) / 20))
@@ -472,6 +673,11 @@ ui.addEventListener('input', (e) => {
   const d = el.dataset
   if (d.do === 'form') S.form[d.k as 'name'] = d.k === 'code' ? el.value.toUpperCase() : el.value
   else if (d.do === 'maxbid') S.maxBid = el.value
+  else if (d.do === 'dishq') {
+    S.dishQuery = el.value
+    S.more = 12
+    render()
+  }
   else if (d.do === 'hourslide') {
     setHours(Number(el.value), true)
     render()
@@ -490,23 +696,32 @@ ui.addEventListener('change', (e) => {
     saveSettings()
     applySettings()
   } else if (d.do === 'bot') S.form.bots[Number(d.i)]!.on = el.checked
-  else if (d.do === 'dish') void doAct({ type: 'setMenu', dish: d.id!, on: el.checked })
+  else if (d.do === 'dishq') return
+  else if (d.do === 'pick') S.picked = el.checked ? [...S.picked, Number(d.id)] : S.picked.filter((x) => x !== Number(d.id))
+  else if (d.do === 'branchsel') pickBranch(Number(el.value))
+  else if (d.do === 'pickset') {
+    S[d.k as 'roleFilter'] = el.value
+    S.more = 12
+  }
   else if (d.do === 'delegate') void doAct({ type: 'delegate', branch: Number(d.id), on: el.checked })
-  else if (d.do === 'role') S.roleFilter = el.value
-  else if (d.do === 'move') void doAct({ type: 'moveStaff', staff: Number(d.id), branch: Number(el.value) })
+  else if (d.do === 'move') void doAct({ type: 'moveStaff', staff: Number(d.id), branch: Number(el.value) }).then(() => render(true))
   el.blur()
-  render()
+  render(true)
 })
 ui.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || !(e.target instanceof HTMLInputElement)) return
   if (e.target.id === 'f-code') void joinRoom(S.form.code)
   if (e.target.id === 'maxbid') (document.querySelector('[data-do="setmax"]') as HTMLElement).click()
+  if (e.target.id === 'welcome') (document.querySelector('[data-do="welcome"]') as HTMLElement).click()
   if (e.target.id === 'rename') (document.querySelector('[data-do="rename"]') as HTMLElement).click()
 })
 addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement || S.screen !== 'game') return
   if (e.key === 'Escape') {
     if (S.modal) S.modal = null
+    else if (S.skillFor !== null) S.skillFor = null
+    else if (S.smash) DO.closesmash!({}, ui)
+    else if (S.edit) stopEdit()
     else if (S.panel) openPanel(null)
     render()
   }

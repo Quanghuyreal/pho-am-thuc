@@ -34,12 +34,16 @@ export const PLAYER_STYLES = [
   { name: 'Xanh ngọc', color: '#0B7F7C', soft: '#C4ECE8', icon: 'ca', iconName: 'Cá chép' },
 ] as const
 
-/** Viền thẻ nhân viên theo số sao (chỉ số 0 = 1 sao) */
-export const STAR_BORDERS = ['#B9A58D', '#4C8C4A', '#2F6FD0', '#8445B8', '#E0A100'] as const
+/** Độ hiếm nhân viên C, B, A, S, SS, SSS, SSS+: luôn đi kèm chữ, không chỉ dựa vào màu. [nền nhãn, chữ] */
+export const RARITY_STYLES = [
+  ['#666C73', '#FFFFFF'], ['#38703A', '#FFFFFF'], ['#2460B8', '#FFFFFF'], ['#7A3AB0', '#FFFFFF'], ['#EDB21E', '#3B2418'], ['#B8281A', '#FFFFFF'], ['#3B2418', '#FFF6E5'],
+] as const
 
 export const ZONE_COLORS = {
   ngoaiO: { ground: '#A9CF7F', groundDark: '#8FB967' },
   khuPho: { ground: '#E9CFA0', groundDark: '#D6B680' },
+  hanhChinh: { ground: '#C3D3DE', groundDark: '#A2B7C6' },
+  nhaGiau: { ground: '#CBE0B4', groundDark: '#E0A100' },
   trungTam: { ground: '#CFC6CE', groundDark: '#B4A9B6' },
 } as const
 
@@ -71,6 +75,7 @@ export const TEXT_PAIRS: [string, string][] = [
   [COLORS.loss, COLORS.cream],
   [COLORS.loss, COLORS.paper],
   [COLORS.loss, COLORS.creamDeep],
+  ...RARITY_STYLES.map((r) => [r[1], r[0]] as [string, string]),
   ...PLAYER_STYLES.map((p) => [COLORS.white, p.color] as [string, string]),
   ...PLAYER_STYLES.map((p) => [COLORS.ink, p.soft] as [string, string]),
 ]
@@ -88,7 +93,10 @@ export function applyTheme(root: HTMLElement = document.documentElement) {
     set(`--p${i}`, p.color)
     set(`--p${i}-soft`, p.soft)
   })
-  STAR_BORDERS.forEach((c, i) => set(`--star${i + 1}`, c))
+  RARITY_STYLES.forEach((c, i) => {
+    set(`--r${i}`, c[0])
+    set(`--r${i}t`, c[1])
+  })
 }
 
 export const hex = (c: string) => parseInt(c.slice(1), 16)

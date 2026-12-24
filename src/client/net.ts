@@ -1,6 +1,6 @@
 import { io } from 'socket.io-client'
 import type { Reply } from '../shared/protocol.ts'
-import type { Action } from '../shared/types.ts'
+import type { Action, EnhanceResult } from '../shared/types.ts'
 
 /** Mã riêng của trình duyệt này, dùng để nhận lại chỗ ngồi khi vào lại phòng */
 function token(): string {
@@ -24,4 +24,4 @@ export function send<T = object>(ev: string, data: object = {}): Promise<Reply<T
     socket.timeout(8000).emit(ev, data, (err: unknown, r: Reply<T>) => done(err ? { ok: false, msg: 'Máy chủ không trả lời.' } : r))
   })
 }
-export const act = (a: Action) => send<{ msg?: string }>('act', a)
+export const act = (a: Action) => send<{ msg?: string; enhance?: EnhanceResult }>('act', a)

@@ -229,7 +229,7 @@ export const CONFIG = {
     /** Cấp nhà hàng góp vào giá trị khi định giá và thâu tóm */
     levelValue: { base: 22, exp: 1.6 },
     recognize: { level: 15, reputation: 4, inviteCost: 600, wait: 3, minGroups: 8, satisfaction: 0.7 },
-    star: { max: 10, cost: 3000, mul: 1.7, gems: 5, perServing: 1 },
+    star: { max: 10, cost: 5000, mul: 1.7, gems: 5, perServing: 1 },
   },
 
   buildings: {
@@ -336,6 +336,8 @@ export const CONFIG = {
       vua: { name: 'Vừa', skipDay: 0.12, noise: 0.2, reserve: 0.3, invests: 2 },
       kho: { name: 'Khó', skipDay: 0, noise: 0.06, reserve: 0.18, invests: 4 },
     },
+    /** Tính cách dịu bớt ở ván dài hơn ván chuẩn: 0 = giữ nguyên, 1 = dịu theo đúng tỉ lệ độ dài */
+    longGameCalm: 1.4,
     personalities: {
       gomDat: { name: 'Thích gom đất', land: 1.12, care: 0.95, talent: 1.0, raid: 0.4 },
       chamChut: { name: 'Chăm chút nhà hàng', land: 1.0, care: 1.2, talent: 1.0, raid: 0.45 },

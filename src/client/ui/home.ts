@@ -1,10 +1,12 @@
 import { CONFIG } from '../../shared/config.ts'
+import { CUISINES, CUISINE_NAMES, DISH, type Cuisine } from '../../shared/data/dishes.ts'
 import { START_SHOPS } from '../../shared/rules/engine.ts'
 import { hoursToDays } from '../../shared/rules/pace.ts'
 import type { AiLevel } from '../../shared/types.ts'
 import { iconSvg } from '../art/buildings.ts'
 import { S } from '../state.ts'
 import { PLAYER_STYLES } from '../theme.ts'
+import { dishPic } from './bits.ts'
 import { esc } from './html.ts'
 
 export const daysText = (h: number) => `${h} giờ (${hoursToDays(h)} ngày)`
@@ -18,19 +20,28 @@ export function hoursPicker(h: number, custom: boolean, endless: boolean | null)
 
 const levels = (cur: AiLevel, attr: (l: AiLevel) => string) => (Object.keys(CONFIG.ai.levels) as AiLevel[]).map((l) => `<button class="${cur === l ? 'on' : ''}" ${attr(l)}>${CONFIG.ai.levels[l].name}</button>`).join('')
 
+/** Ba món tiêu biểu để người chơi hình dung từng hướng */
+const SAMPLE: Record<Cuisine, [string, string[]]> = {
+  chauA: ['Phở, bún, cơm, mì, dim sum', []], chauAu: ['Mì Ý, bánh nướng, thịt hầm, phô mai', []], chauMy: ['Bánh mì kẹp, thịt nướng, taco, gà rán', []], trungDong: ['Kebab, cơm thập cẩm, bánh dẹt, món hầm', []],
+}
+for (const c of CUISINES) SAMPLE[c][1] = Object.keys(DISH).filter((id) => DISH[id]!.cuisine === c).filter((_, i) => i === 0 || i === 45 || i === 80)
+export function cuisinePicker(cur: Cuisine, doit = 'cuisine') {
+  return `<div class="col"><div class="b">Hướng ẩm thực của quán</div><div class="cuisines">${CUISINES.map((c) => `<button class="${cur === c ? 'on' : ''}" data-do="${doit}" data-k="${c}" aria-pressed="${cur === c}"><span class="row">${SAMPLE[c][1].map((id) => dishPic(DISH[id]!, 44)).join('')}</span><b>${CUISINE_NAMES[c]}</b><span class="small">${SAMPLE[c][0]}</span></button>`).join('')}</div></div>`
+}
+
 export function homeScreen(): string {
   const f = S.form
   const tabs = [['may', 'Chơi với máy'], ['ban', 'Chơi với bạn'], ['tiep', `Chơi tiếp${S.saves.length ? ` (${S.saves.length})` : ''}`]] as const
   const who = `<div class="grid2"><label>Tên của bạn<input id="f-name" data-do="form" data-k="name" maxlength="16" value="${esc(f.name)}" placeholder="Ông Chủ Nhỏ" autocomplete="off"/></label><label>Tên quán<input id="f-shop" data-do="form" data-k="shop" maxlength="22" value="${esc(f.shop)}" placeholder="${START_SHOPS[0]}" autocomplete="off"/></label></div>`
   let body = ''
   if (S.homeTab === 'may') {
-    body = `${who}<div class="col"><div class="b">Đối thủ máy</div><div class="bots">${f.bots
+    body = `${who}${cuisinePicker(f.cuisine)}<div class="col"><div class="b">Đối thủ máy</div><div class="bots">${f.bots
       .map((b, i) => `<div class="row wrap"><label class="check" style="width:110px"><input type="checkbox" data-do="bot" data-i="${i}" ${b.on ? 'checked' : ''} ${i === 0 ? 'disabled' : ''}/> Máy ${i + 1}</label>${b.on ? `<div class="tabs" style="width:230px">${levels(b.level, (l) => `data-do="botlevel" data-i="${i}" data-l="${l}"`)}</div>` : ''}</div>`)
       .join('')}</div></div>${hoursPicker(f.hours, f.custom, f.endless)}
       ${f.endless ? '<div class="small soft">Vô tận: không giới hạn ngày, chiếm nửa số lô cũng không kết thúc, chỉ thua khi phá sản.</div>' : ''}
       <button class="main" style="font-size:20px;min-height:54px" data-do="solo">Mở quán thôi!</button>`
   } else if (S.homeTab === 'ban') {
-    body = `${who}<div class="grid2"><div class="box col"><h3>Vào phòng của bạn bè</h3><input id="f-code" data-do="form" data-k="code" maxlength="6" value="${esc(f.code)}" placeholder="Mã 6 ký tự" style="text-transform:uppercase;letter-spacing:4px;font-weight:700" autocomplete="off" aria-label="Mã phòng"/><button class="good" data-do="join">Vào phòng</button></div>
+    body = `${who}${cuisinePicker(f.cuisine)}<div class="grid2"><div class="box col"><h3>Vào phòng của bạn bè</h3><input id="f-code" data-do="form" data-k="code" maxlength="6" value="${esc(f.code)}" placeholder="Mã 6 ký tự" style="text-transform:uppercase;letter-spacing:4px;font-weight:700" autocomplete="off" aria-label="Mã phòng"/><button class="good" data-do="join">Vào phòng</button></div>
       <div class="box col"><h3>Tạo phòng mới</h3><div class="grow">Bạn nhận một mã 6 ký tự để gửi cho bạn bè. Chỗ trống có thể thêm máy.</div><button class="main" data-do="create">Tạo phòng</button></div></div>`
   } else {
     body = S.saves.length
@@ -50,9 +61,10 @@ export function lobbyScreen(): string {
   const local = /^(localhost|127\.|\[::1\])/.test(location.hostname)
   return `<div id="home"><div class="homebox"><div class="row sp wrap"><div><div class="soft">Mã phòng, gửi cho bạn bè</div><div class="code">${l.code}</div></div><button class="gold" data-do="copy" data-t="${esc(local ? l.code : url)}">${local ? 'Chép mã phòng' : 'Chép đường dẫn mời'}</button></div>
     <div class="col">${l.seats
-      .map((s) => `<div class="box row wrap"><span class="pcolor">${iconSvg(PLAYER_STYLES[s.id]!.color, PLAYER_STYLES[s.id]!.icon, 34)}</span><div class="grow"><b>${esc(s.name)}</b>${s.you ? ' (bạn)' : ''}${s.host ? ' <span class="tag">Chủ phòng</span>' : ''}<div class="small soft">${esc(s.shop)}${s.isAI ? `. ${CONFIG.ai.personalities[s.personality].name}` : ''}</div></div>${s.isAI ? (me.host ? `<div class="tabs" style="width:220px">${levels(s.level, (x) => `data-do="lobbylevel" data-seat="${s.id}" data-l="${x}"`)}</div><button data-do="removeseat" data-seat="${s.id}" aria-label="Bớt máy này">✕</button>` : `<span class="tag">Máy, mức ${CONFIG.ai.levels[s.level].name}</span>`) : ''}</div>`)
+      .map((s) => `<div class="box row wrap"><span class="pcolor">${iconSvg(PLAYER_STYLES[s.id]!.color, PLAYER_STYLES[s.id]!.icon, 34)}</span><div class="grow"><b>${esc(s.name)}</b>${s.you ? ' (bạn)' : ''}${s.host ? ' <span class="tag">Chủ phòng</span>' : ''}<div class="small soft">${esc(s.shop)}, món ${CUISINE_NAMES[s.cuisine]}${s.isAI ? `. ${CONFIG.ai.personalities[s.personality].name}` : ''}</div></div>${s.isAI ? (me.host ? `<div class="tabs" style="width:220px">${levels(s.level, (x) => `data-do="lobbylevel" data-seat="${s.id}" data-l="${x}"`)}</div><button data-do="removeseat" data-seat="${s.id}" aria-label="Bớt máy này">✕</button>` : `<span class="tag">Máy, mức ${CONFIG.ai.levels[s.level].name}</span>`) : ''}</div>`)
       .join('')}
     ${l.seats.length < 4 && me.host ? '<button data-do="addbot">Thêm máy vào chỗ trống</button>' : ''}</div>
+    ${cuisinePicker(me.cuisine, 'lobbycuisine')}
     ${me.host ? hoursPicker(l.hours, S.form.custom || !CONFIG.time.hourPresets.includes(l.hours), null) : `<div class="tip">Thời lượng: <b>${daysText(l.hours)}</b>. Đang chờ chủ phòng bắt đầu.</div>`}
     <div class="row"><button data-do="leave">Rời phòng</button>${me.host ? `<button class="main grow" style="font-size:19px" ${l.seats.length < 2 ? 'disabled' : ''} data-do="start">${l.seats.length < 2 ? 'Chờ thêm người hoặc thêm máy' : 'Bắt đầu'}</button>` : ''}</div></div></div>`
 }

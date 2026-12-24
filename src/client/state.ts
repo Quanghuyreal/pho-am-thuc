@@ -1,7 +1,10 @@
 import type { LobbyView, Live, SavedGame } from '../shared/protocol.ts'
+import type { ShopGroup } from '../shared/data/shop.ts'
+import type { Cuisine, EnhanceResult, Placed, ShopKind } from '../shared/types.ts'
 import type { ClientView } from '../shared/view.ts'
 
-export type PanelId = 'quan' | 'bando' | 'nhansu' | 'thucdon' | 'baocao'
+export type PanelId = 'quan' | 'bando' | 'nhansu' | 'thucdon' | 'cuahang' | 'baocao'
+export type ShopFilter = 'tatca' | 'vande' | 'lo' | 'sao'
 export interface Settings {
   music: number
   sfx: number
@@ -20,7 +23,7 @@ const load = (): Settings => {
 }
 const profile = () => {
   try {
-    return JSON.parse(localStorage.getItem('pat-profile') ?? '{}') as { name?: string; shop?: string }
+    return JSON.parse(localStorage.getItem('pat-profile') ?? '{}') as { name?: string; shop?: string; cuisine?: Cuisine }
   } catch {
     return {}
   }
@@ -44,6 +47,33 @@ export const S = {
   lot: null as number | null,
   staffTab: 'doi' as 'doi' | 'cho' | 'moi',
   roleFilter: 'all',
+  rarityFilter: 'all',
+  starFilter: 'all',
+  branchFilter: 'quan' as 'quan' | 'tatca',
+  staffSort: 'bac' as 'bac' | 'cap' | 'luong' | 'vui',
+  /** số thẻ đang hiện trong danh sách dài */
+  more: 12,
+  /** danh sách tóm tắt mọi quán, bộ lọc và các quán đang chọn để áp dụng hàng loạt */
+  listMode: false,
+  shopFilter: 'tatca' as ShopFilter,
+  picked: [] as number[],
+  bulkMul: 1,
+  menuTab: 'ban' as 'ban' | 'mon',
+  dishScale: 'all',
+  dishCountry: 'all',
+  dishOwned: 'all' as 'all' | 'co' | 'chua' | 'mua',
+  dishQuery: '',
+  store: 'ban' as ShopGroup | 'sao' | 'thanhtuu',
+  /** loại quán đang chọn để xây trên lô đất */
+  kind: null as ShopKind | null,
+  /** nhân viên đang chọn skill */
+  skillFor: null as number | null,
+  smash: null as null | { id: number; phase: 'san' | 'dap' | 'ok' | 'hong'; result: EnhanceResult | null; budget: number; from: { rarity: number; star: number } | null },
+  /** bản nháp khi sắp xếp quán */
+  edit: null as null | { branch: number; size: number; items: Placed[]; sel: number | null; style: number | null },
+  welcoming: false,
+  auction: null as number | null,
+  auctionMin: false,
   confirm: '',
   wageEdit: {} as Record<number, number>,
   maxBid: '',
@@ -54,7 +84,7 @@ export const S = {
   renaming: false,
   settings: load(),
   form: {
-    name: profile().name ?? '', shop: profile().shop ?? '', hours: 3, custom: false, endless: false, code: new URLSearchParams(location.search).get('phong')?.toUpperCase().slice(0, 6) ?? '',
+    name: profile().name ?? '', shop: profile().shop ?? '', cuisine: (profile().cuisine ?? 'chauA') as Cuisine, hours: 3, custom: false, endless: false, code: new URLSearchParams(location.search).get('phong')?.toUpperCase().slice(0, 6) ?? '',
     bots: [{ level: 'vua', on: true }, { level: 'vua', on: true }, { level: 'vua', on: true }] as { level: 'de' | 'vua' | 'kho'; on: boolean }[],
   },
 }
@@ -63,7 +93,7 @@ if (S.form.code) S.homeTab = 'ban'
 export function saveSettings() {
   try {
     localStorage.setItem('pat-settings', JSON.stringify(S.settings))
-    localStorage.setItem('pat-profile', JSON.stringify({ name: S.form.name, shop: S.form.shop }))
+    localStorage.setItem('pat-profile', JSON.stringify({ name: S.form.name, shop: S.form.shop, cuisine: S.form.cuisine }))
   } catch {
     /* trình duyệt chặn lưu trữ: bỏ qua */
   }

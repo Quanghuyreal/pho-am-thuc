@@ -3,7 +3,12 @@ import { circle, INK, path, rect, svgDoc } from '../art/svg.ts'
 const i = (b: string, s = 24) => svgDoc(s, s, b, '0 0 32 32')
 export const ICON = {
   xu: i(circle(16, 16, 12, '#F2A922') + rect(12.5, 12.5, 7, 7, 1, '#FFF0C9', INK, 1.6)),
-  sao: i(path('M16 3l4 8.5l9 1l-6.6 6.2l1.8 9.1L16 23.200l-8.2 4.600l1.8 -9.100L3 12.500l9 -1z', '#F2A922')),
+  /** danh tiếng: ngón tay cái giơ lên */
+  sao: i(path('M10 14l5 -11q5 0 4 6l-1 4h8q3 1 2 4l-2 8q-1 2 -4 2H10z', '#F2A922') + rect(3, 13, 7, 14, 2, '#4C8C4A')),
+  /** Sao Bếp Vàng: huy hiệu tròn có mũ đầu bếp */
+  bepvang: i(path('M10 20L7 30l5 -2l4 2.500l4 -2.500l5 2l-3 -10z', '#D9432F', INK, 1.800) + circle(16, 13, 11, '#E0A100') + circle(16, 13, 8.200, '#FFD870', '#B87A10', 1.200) + path('M11.500 14.500a3.300 3.300 0 1 1 1 -6a3.800 3.800 0 0 1 7 0a3.300 3.300 0 1 1 1 6v4h-9z', '#fff', INK, 1.500)),
+  da: i(path('M9 5h14l6 8L16 28L3 13z', '#5FC3E4') + path('M3 13h26M9 5l3 8l4 15l4 -15l3 -8M12 13l4 -8l4 8', 'none', INK, 1.300) + path('M10 7l-3 4', 'none', '#fff', 2)),
+  cuahang: i(path('M5 11h22l-2 17H7z', '#5FB7B0') + path('M11 14V9a5 5 0 0 1 10 0v5', 'none', INK, 2.600) + circle(16, 20, 4, '#F2A922', INK, 1.600), 26),
   ngay: i(rect(4, 7, 24, 21, 4, '#fff') + path('M4 14h24', 'none', INK, 2) + rect(4, 7, 24, 7, 3, '#D9432F') + path('M10 4v6M22 4v6', 'none', INK, 2.6)),
   gio: i(circle(16, 16, 12, '#fff') + path('M16 9v7l5 3', 'none', INK, 2.6)),
   quan: i(path('M5 14v13h22V14z', '#fff') + path('M3 14L6 5h20l3 9q-3 4 -6.5 0q-3 4 -6.5 0q-3 4 -6.5 0q-3 4 -6.5 0z', '#D9432F') + rect(12, 19, 8, 8, 1, '#F2A922'), 26),

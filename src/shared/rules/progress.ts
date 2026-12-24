@@ -54,7 +54,8 @@ export function recognizeMissing(b: Branch): string[] {
   return out
 }
 export const inviteCost = (state: Timed) => roundCost(H.recognize.inviteCost * costMul(state))
-export const starCost = (state: Timed, stars: number) => roundCost(H.star.cost * H.star.mul ** stars * costMul(state))
+/** Giá sao không đắt thêm ở ván dài: nhờ vậy 3 giờ được chừng 3-5 sao, còn 10 sao thì ván 10 giờ mới đủ xu */
+export const starCost = (state: Timed, stars: number) => roundCost(H.star.cost * H.star.mul ** stars * Math.min(1, costMul(state)))
 /** Những gì còn thiếu để lên sao tiếp theo (không kể tiền) */
 export function starMissing(b: Branch): string[] {
   if (isSnack(b.kind)) return ['chỉ nhà hàng mới có Sao Bếp Vàng']

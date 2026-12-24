@@ -139,7 +139,7 @@ function schedule() {
   }
 }
 
-export type Sound = 'xu' | 'bam' | 'loi' | 'bua' | 'thang' | 'chuong' | 'lencap'
+export type Sound = 'xu' | 'bam' | 'loi' | 'bua' | 'thang' | 'chuong' | 'lencap' | 'dap' | 'no' | 'nut'
 let lastCoin = 0
 export function play(s: Sound) {
   if (!ctx || ctx.state !== 'running') return
@@ -160,6 +160,19 @@ export function play(s: Sound) {
     case 'bua':
       hit(t, 300, 0.9, sfxBus, 0.14)
       hit(t + 0.02, 900, 0.5, sfxBus, 0.08)
+      break
+    case 'dap':
+      hit(t, 260, 1, sfxBus, 0.12)
+      pluck(1480, t, 0.3, 0.07, sfxBus, 'square')
+      break
+    case 'no':
+      hit(t, 700, 0.8, sfxBus, 0.5)
+      ;[0, 2, 4, 5, 7].forEach((k, i) => pluck(note(k, 587), t + i * 0.06, 0.7, 0.13, sfxBus))
+      break
+    case 'nut':
+      hit(t, 2400, 0.4, sfxBus, 0.09)
+      pluck(330, t + 0.05, 0.3, 0.1, sfxBus)
+      pluck(247, t + 0.2, 0.4, 0.1, sfxBus)
       break
     case 'chuong':
       pluck(880, t, 0.9, 0.14, sfxBus, 'sine')

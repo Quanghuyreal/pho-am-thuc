@@ -23,6 +23,8 @@ interface Ctx {
   rand: () => number
   level: (typeof CONFIG.ai.levels)[keyof typeof CONFIG.ai.levels]
   bias: { land: number; care: number; talent: number; raid: number }
+  /** 1 ở ván chuẩn, nhỏ dần ở ván dài */
+  calm: number
   smart: boolean
   /** mã những bếp loại này trong quán mình */
   stoveIds: (branch: number, item: string) => number[]
@@ -235,6 +237,7 @@ function bestShop(c: Ctx, l: LotView, dm: Demand) {
   const v = c.v
   const rep = CONFIG.start.reputation + Math.max(0, v.me.reputation - CONFIG.start.reputation) * CONFIG.reputation.inherit + 0.6
   let best: { shop: ShopKind; type: BuildingType; gain: number; cost: number } | null = null
+  let top = -Infinity
   for (const shop of [...CUISINES, ...SNACKS] as ShopKind[]) {
     const snack = isSnack(shop)
     const owned = v.me.owned.filter((d) => dishFits({ kind: shop }, d) && DISH[d]!.scale !== 'sangTrong' && DISH[d]!.scale !== 'trungLuu')
@@ -250,7 +253,14 @@ function bestShop(c: Ctx, l: LotView, dm: Demand) {
     const wages = W.chef + W.waiter + g * 3.6 * (snack ? 0.7 : 1) + CONFIG.shop.chainUpkeep * n
     const gain = g * GUESTS * m * 0.8 - wages - CONFIG.shop.upkeepBase - 8
     const cost = v.buildCosts[snack ? 'snack' : 'branch'] + learn + g * 22 * costMul(v)
-    if (!best || gain / cost > best.gain / best.cost) best = { shop, type: snack ? 'snack' : 'branch', gain, cost }
+    // lời ngang nhau thì mở loại quanh đây còn ít, để phố có đủ kiểu quán
+    let same = 0
+    for (const s of v.lots) if (s.shop?.kind === shop) same += Math.abs(s.x - l.x) + Math.abs(s.y - l.y) <= D.nearDistance + 1 ? 0.05 : 0.01
+    const score = (gain / cost) * (gain > 0 ? 1 / (1 + same) : 1)
+    if (score > top) {
+      top = score
+      best = { shop, type: snack ? 'snack' : 'branch', gain, cost }
+    }
   }
   return best!
 }
@@ -475,7 +485,7 @@ function landIdeas(c: Ctx, list: Idea[], dm: Demand) {
     const b = bestBuilding(c, l, dm)
     const use = emptyMine >= 2 ? 0 : Math.max(0, b.gain)
     // đất là bàn đạp để vào vùng đông khách hơn; muốn thâu tóm thì phải có đất kề bên
-    const reach = (l.zone === 'khuPho' ? 7 : 1) * (c.bias.land - 0.4) + (c.bias.raid >= 1 ? neighbors(l.id).filter((n) => v.lots[n]!.owner !== null && v.lots[n]!.owner !== v.you && !v.lots[n]!.start).length * 12 : 0)
+    const reach = (l.zone === 'khuPho' ? 7 : 1) * (c.bias.land - 0.4) + (c.bias.raid >= 1 ? neighbors(l.id).filter((n) => v.lots[n]!.owner !== null && v.lots[n]!.owner !== v.you && !v.lots[n]!.start).length * 12 * c.calm : 0)
     list.push({
       key: 'dat', cost: l.price + (use > 0 ? b.cost : 0), gain: (use + landDrift(v, l) + reach) * c.bias.land, sunk: use > 0 ? (0.4 * b.cost) / (l.price + b.cost) : 0,
       run: () => {
@@ -563,9 +573,9 @@ function raid(c: Ctx): number {
   const left = daysLeft(v)
   const best = adjacentLots(v, v.you, false)
     .filter((l) => !l.start && !l.shop?.stars && l.protectedUntil <= v.day && !v.takeovers.some((t) => t.lot === l.id) && l.value * 2 < cash(v) * 1.5 + v.me.creditLimit)
-    .map((l) => ({ l, price: l.value * CONFIG.takeover.priceFactor, worth: (rivalLotGain(c, l) * left * 0.6 + (isSpecial(l.zone) ? 900 : 120)) * c.bias.raid }))
+    .map((l) => ({ l, price: l.value * CONFIG.takeover.priceFactor, worth: (rivalLotGain(c, l) * Math.min(left, 45) * 0.6 + (isSpecial(l.zone) ? 900 : 120)) * Math.min(1.15, c.bias.raid) }))
     // nửa giá là phần mất đi (trả gấp đôi giá trị), nên lãi về sau phải bù được phần đó
-    .filter((x) => noisy(c, x.worth) > x.price * 0.55)
+    .filter((x) => noisy(c, x.worth) > x.price * (0.95 - 0.4 * c.calm))
     .sort((a, b) => b.worth / b.price - a.worth / a.price)[0]
   if (!best) return 0
   const short = best.price - (cash(v) - v.me.wages)
@@ -579,7 +589,7 @@ function raid(c: Ctx): number {
     if (c.act({ type: 'borrow', amount: Math.ceil(short / 100) * 100 }).ok) c.act({ type: 'takeover', lot: best.l.id })
     return 0
   }
-  return c.bias.raid >= 1 && short < income * 5 ? best.price : 0
+  return c.bias.raid >= 1 && short < income * 5 * c.calm ? best.price : 0
 }
 
 /** Giá trị một lô với riêng mình, dùng khi đấu giá */
@@ -639,6 +649,16 @@ function survive(c: Ctx) {
 
 const BALANCED = { land: 1, care: 1, talent: 1, raid: 0.3 }
 
+const calmFor = (paceDays: number) => Math.min(1, CONFIG.time.referenceDays / Math.max(1, paceDays)) ** CONFIG.ai.longGameCalm
+/** Ván càng dài thì chênh lệch nhỏ về cách chơi càng cộng dồn lớn, nên tính cách được làm dịu lại để không ai áp đảo */
+export function biasFor(p: Pick<Player, 'isAI' | 'personality'>, paceDays: number) {
+  if (!p.isAI) return BALANCED
+  const { land, care, talent, raid } = CONFIG.ai.personalities[p.personality]
+  const k = calmFor(paceDays)
+  const soft = (x: number) => 1 + (x - 1) * k
+  return { land: soft(land), care: soft(care), talent: soft(talent), raid }
+}
+
 export function thinkFor(state: GameState, p: Player, log?: (a: Action, r: ActionResult) => void) {
   const level = CONFIG.ai.levels[p.isAI ? p.aiLevel : 'vua']
   const ctx: Ctx = {
@@ -652,7 +672,8 @@ export function thinkFor(state: GameState, p: Player, log?: (a: Action, r: Actio
     refresh: () => (ctx.v = viewFor(state, p.id)),
     rand: () => rnd(state),
     level,
-    bias: p.isAI ? CONFIG.ai.personalities[p.personality] : BALANCED,
+    bias: biasFor(p, state.paceDays),
+    calm: calmFor(state.paceDays),
     smart: !p.isAI || p.aiLevel !== 'de',
   }
   survive(ctx)
@@ -683,7 +704,7 @@ export function aiTick(state: GameState) {
     if (hot && second && (state.clock + p.id) % 3 === 0) {
       const ctx: Ctx = {
         v: viewFor(state, p.id), act: (a) => applyAction(state, p.id, a), refresh: () => (ctx.v = viewFor(state, p.id)), rand: () => rnd(state),
-        level: CONFIG.ai.levels[p.isAI ? p.aiLevel : 'vua'], bias: p.isAI ? CONFIG.ai.personalities[p.personality] : BALANCED, smart: true, stoveIds: () => [],
+        level: CONFIG.ai.levels[p.isAI ? p.aiLevel : 'vua'], bias: biasFor(p, state.paceDays), calm: calmFor(state.paceDays), smart: true, stoveIds: () => [],
       }
       react(ctx)
       if (state.status !== 'playing') return

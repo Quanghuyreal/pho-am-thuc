@@ -1,4 +1,4 @@
-import type { BuildingType, Zone } from '../../shared/types.ts'
+import type { BuildingType, SnackKind, Zone } from '../../shared/types.ts'
 import { circle, ellipse, INK, Iso, path, pick, poly, rect, seeded, shade, svgDoc, type Pt } from './svg.ts'
 
 /** Khung hình của mọi vật trên ô đất: đáy ô là hình thoi 128x64, tâm ô ở (B_CX, B_CY) */
@@ -190,7 +190,40 @@ function tower(v: number) {
   return s
 }
 
+/** Khu hành chính: công sở có hàng cột và tháp đồng hồ */
+function civic(v: number) {
+  const i = iso()
+  const c = ['#E9DFC8', '#D9E2E6', '#EAD3B4'][v % 3]!
+  const roof = ['#7A8FA0', '#A5542A', '#5E7E72'][(v >> 1) % 3]!
+  let s = i.shadow(0.55, 0.55, 0.6) + i.box(0.04, 0.04, 0.96, 0.96, 0, 7, '#C9C2B4') + i.box(0.12, 0.12, 0.88, 0.84, 7, 62, c)
+  for (let k = 0; k < 4; k++) {
+    if (k !== 1) s += i.wallY(0.84, 0.17 + k * 0.18, 0.28 + k * 0.18, 38, 54, '#9FD0DC', INK, 1.5)
+    s += i.wallX(0.88, 0.17 + k * 0.17, 0.27 + k * 0.17, 14, 30, '#8CC0CF', INK, 1.5) + i.wallX(0.88, 0.17 + k * 0.17, 0.27 + k * 0.17, 38, 54, '#8CC0CF', INK, 1.5)
+  }
+  s += i.wallY(0.84, 0.36, 0.54, 7, 31, '#7A5230')
+  for (let k = 0; k < 5; k++) s += i.box(0.13 + k * 0.17, 0.88, 0.18 + k * 0.17, 0.93, 7, 36, '#FFF6E5', undefined, 1.4)
+  s += i.box(0.1, 0.8, 0.9, 0.95, 36, 42, shade(c, 0.3)) + i.box(0.09, 0.09, 0.91, 0.87, 62, 68, roof)
+  if (v % 2) s += i.box(0.36, 0.34, 0.64, 0.62, 68, 104, c) + circle(...i.p(0.5, 0.62, 88), 7, '#FFFBF1', INK, 1.6) + path(`M${i.p(0.5, 0.62, 88)}v-5M${i.p(0.5, 0.62, 88)}l3 2`, 'none', INK, 1.4) + poly([i.p(0.33, 0.65, 104), i.p(0.67, 0.65, 104), i.p(0.5, 0.48, 128)], roof) + poly([i.p(0.67, 0.65, 104), i.p(0.67, 0.31, 104), i.p(0.5, 0.48, 128)], shade(roof, -0.2))
+  else s += i.box(0.28, 0.26, 0.72, 0.66, 68, 80, shade(c, -0.05)) + bush(...i.p(0.06, 1), 0.6) + bush(...i.p(0.98, 0.98), 0.6)
+  return s
+}
+/** Khu nhà giàu: biệt thự sân vườn có hồ bơi */
+function villa(v: number) {
+  const i = iso()
+  const c = ['#FFF6E5', '#F2E3EA', '#E6EFE0'][v % 3]!
+  const roof = ['#3E6E86', '#A63A2B', '#6B4A78'][(v >> 1) % 3]!
+  let s = i.floor(0.04, 0.04, 0.96, 0.96, '#9CCB76', INK) + tree(...i.p(0.12, 0.2), 0.6, v % 2)
+  s += i.box(0.2, 0.12, 0.84, 0.56, 0, 32, c) + i.box(0.3, 0.14, 0.84, 0.52, 32, 60, shade(c, -0.04))
+  for (let k = 0; k < 3; k++) s += i.wallY(0.56, 0.25 + k * 0.2, 0.39 + k * 0.2, k === 1 ? 0 : 8, 25, k === 1 ? '#7A5230' : '#9FD0DC', INK, 1.5) + i.wallY(0.52, 0.35 + k * 0.17, 0.46 + k * 0.17, 38, 54, '#FFE3A0', INK, 1.5)
+  s += i.wallX(0.84, 0.2, 0.34, 8, 25, '#8CC0CF', INK, 1.5) + i.wallX(0.84, 0.2, 0.44, 38, 54, '#FFD98A', INK, 1.5)
+  s += gable(i, 0.3, 0.14, 0.84, 0.52, 60, 18, roof, c, 7)
+  s += i.floor(0.14, 0.68, 0.6, 0.9, '#FFF6E5', INK) + i.floor(0.18, 0.71, 0.56, 0.87, '#6CC5DC', INK, 0, 1.4) + path(`M${i.p(0.26, 0.78)}q5 -3 10 0`, 'none', '#FFFFFF', 1.8)
+  return s + bush(...i.p(0.78, 0.9), 0.62) + bush(...i.p(0.93, 0.66), 0.55, '#E3508F')
+}
+
 export function lotSvg(zone: Zone, v: number) {
+  if (zone === 'hanhChinh') return svgDoc(B_W, B_H, civic(v))
+  if (zone === 'nhaGiau') return svgDoc(B_W, B_H, villa(v))
   if (zone === 'ngoaiO') {
     const i = iso()
     if (v % 5 === 4) return svgDoc(B_W, B_H, i.shadow(0.5, 0.5, 0.5) + tree(...i.p(0.25, 0.3), 1, 0) + tree(...i.p(0.8, 0.35), 0.85, 1) + tree(...i.p(0.45, 0.85), 0.9, 2) + bush(...i.p(0.85, 0.85), 0.9))
@@ -264,17 +297,28 @@ export function restaurantSvg(tier: number) {
   return svgDoc(B_W, B_H, s)
 }
 
-export function buildingSvg(type: BuildingType, tier = 2) {
+const SNACK_LOOK: Record<SnackKind, [string, string]> = { che: ['#4C8C4A', '#F2D06B'], traSua: ['#B8845A', '#5B3A28'], caPhe: ['#7A4A2C', '#FFF6E5'], banhNgot: ['#E58AA8', '#FFF6E5'], kem: ['#5FB3D9', '#FFF0C9'] }
+/** Quán món phụ: ki ốt nhỏ, biểu tượng to trên nóc cho biết bán gì */
+export function snackSvg(kind: SnackKind) {
+  const i = iso()
+  const [c, d] = SNACK_LOOK[kind]
+  let s = i.shadow(0.55, 0.55, 0.55) + i.box(0.16, 0.18, 0.84, 0.76, 0, 40, shade(c, 0.55))
+  s += i.wallY(0.76, 0.24, 0.76, 14, 32, '#FFE9B5', INK, 1.6) + i.box(0.22, 0.76, 0.78, 0.86, 9, 14, '#C98B52', undefined, 1.6) + i.wallX(0.84, 0.3, 0.62, 0, 30, '#7A5230', INK, 1.6)
+  s += i.box(0.12, 0.14, 0.88, 0.8, 40, 47, c) + awningY(i, 0.78, 0.14, 0.86, 42, 0.2, 9, c, '#FFF6E5', 7)
+  const [x, y] = i.p(0.5, 0.47, 49)
+  s += ellipse(x, y, 24, 9, shade(c, -0.15))
+  if (kind === 'kem') s += path(`M${x - 11} ${y - 24}L${x} ${y + 2}L${x + 11} ${y - 24}z`, '#E3A95A') + circle(x - 6, y - 29, 10, '#F7B9C8') + circle(x + 7, y - 30, 10, d) + circle(x, y - 40, 10, '#FFFFFF')
+  else if (kind === 'banhNgot') s += path(`M${x - 18} ${y - 4}v-14q18 -9 36 0v14q-18 9 -36 0z`, '#F6D9A8') + ellipse(x, y - 18, 18, 7, '#FFF6E5') + circle(x, y - 27, 6, '#D9432F') + path(`M${x - 18} ${y - 11}q18 9 36 0`, 'none', c, 3)
+  else if (kind === 'traSua') s += path(`M${x - 13} ${y - 34}h26l-4 34q-9 4 -18 0z`, '#D9A878') + rect(x - 15, y - 39, 30, 6, 2, '#FFF6E5') + path(`M${x + 3} ${y - 39}l5 -14`, 'none', '#D9432F', 4) + [-6, 1, 7].map((k) => circle(x + k, y - 5, 2.8, d, null)).join('')
+  else if (kind === 'caPhe') s += path(`M${x + 13} ${y - 20}q12 -2 8 8q-3 5 -10 4`, 'none', INK, 5) + path(`M${x - 17} ${y - 24}q0 24 11 25h12q11 -1 11 -25z`, d) + ellipse(x, y - 24, 17, 6, '#6A432C') + path(`M${x - 5} ${y - 34}q-4 -5 0 -10M${x + 6} ${y - 34}q-4 -5 0 -10`, 'none', '#FFFFFF', 3)
+  else s += path(`M${x - 19} ${y - 20}q2 22 14 22h10q12 0 14 -22z`, '#FFFFFF') + ellipse(x, y - 20, 19, 7, d) + circle(x - 7, y - 22, 4, '#B5472E', INK, 1.3) + circle(x + 3, y - 24, 4, '#7DBB55', INK, 1.3) + circle(x + 10, y - 20, 3.4, '#FFFFFF', INK, 1.3)
+  return svgDoc(B_W, B_H, s)
+}
+
+export function buildingSvg(type: Exclude<BuildingType, 'branch' | 'snack'>) {
   const i = iso()
   let s = i.shadow(0.55, 0.55, 0.58)
   switch (type) {
-    case 'branch':
-      return restaurantSvg(tier)
-    case 'extension':
-      s += i.box(0.1, 0.1, 0.9, 0.84, 0, 36, '#BFD693')
-      for (let k = 0; k < 3; k++) s += i.wallY(0.84, 0.16 + k * 0.25, 0.34 + k * 0.25, 5, 27, '#FFE08A') + i.wallX(0.9, 0.16 + k * 0.23, 0.32 + k * 0.23, 9, 27, '#9FD0DC')
-      s += gable(i, 0.1, 0.1, 0.9, 0.84, 36, 16, '#C0563B', '#BFD693', 9) + awningY(i, 0.84, 0.12, 0.88, 34, 0.14, 6, '#4C8C4A', '#FFF6E5', 7)
-      break
     case 'kitchen': {
       s += i.box(0.14, 0.14, 0.86, 0.82, 0, 38, '#E9C5A7')
       s += i.wallY(0.82, 0.22, 0.46, 0, 26, '#7A5230') + i.wallY(0.82, 0.54, 0.78, 10, 26, '#FFB65C') + i.wallX(0.86, 0.3, 0.64, 10, 26, '#FFB65C')
@@ -338,6 +382,8 @@ export const iconPaths: Record<string, string> = {
   trong: circle(16, 16, 11, '#fff', INK, 1.8) + circle(16, 16, 6, 'none', INK, 1.4) + path('M16 11l1.5 3.4l3.6 .4l-2.7 2.4l.8 3.6l-3.2 -1.9l-3.2 1.9l.8 -3.6l-2.7 -2.4l3.6 -.4z', INK, null),
   ca: path('M4 16Q12 6 22 14L29 8Q27 16 29 24L22 18Q12 26 4 16z', '#fff', INK, 1.8) + circle(10, 15, 1.6, INK, null) + path('M15 12Q18 16 15 20', 'none', INK, 1.3),
 }
+/** Búa đấu giá đánh dấu lô sắp lên sàn */
+export const gavelSvg = () => svgDoc(56, 62, path('M28 60l-6 -9Q4 48 4 26Q4 3 28 3Q52 3 52 26Q52 48 34 51z', '#FFE08A', INK, 2.4) + path('M38 40L24 24', 'none', INK, 7) + path('M38 40L24 24', 'none', '#9A5B2F', 3.6) + `<g transform="rotate(-42 22 21)">${rect(11, 14, 23, 13, 3, '#B5673F', INK, 2)}</g>`)
 /** Cờ hiệu của người chơi, cắm trên lô đất */
 export function flagSvg(color: string, icon: string) {
   return svgDoc(40, 54, ellipse(20, 50, 7, 2.6, INK, null, 0, 'opacity=".25"') + path('M20 34V50', 'none', INK, 3.4) + circle(20, 19, 17, color) + `<g transform="translate(4 3)">${iconPaths[icon]}</g>`)

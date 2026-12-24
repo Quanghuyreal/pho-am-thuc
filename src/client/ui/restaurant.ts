@@ -1,0 +1,108 @@
+import { CONFIG, ROLE_NAMES } from '../../shared/config.ts'
+import { isSnack } from '../../shared/data/dishes.ts'
+import { dec, num, pct, xu } from '../../shared/format.ts'
+import { inviteCost, starCost } from '../../shared/rules/progress.ts'
+import type { Role, WagePolicy } from '../../shared/types.ts'
+import type { ClientView, MyBranch } from '../../shared/view.ts'
+import { S, type ShopFilter } from '../state.ts'
+import { act, badge, branchTabs, can, current, free, head, kindName, lotName, medals, money, plansBox, profitOf, rank, rep, stepper, tabs, troubles } from './bits.ts'
+import { bar, esc } from './html.ts'
+
+const R = CONFIG.shop.rooms
+const check = (ok: boolean, t: string) => `<div class="req ${ok ? 'ok' : ''}"><i>${ok ? '✓' : '✕'}</i><span>${t}</span></div>`
+
+/** Danh hiệu: được công nhận rồi tới Sao Bếp Vàng, nói rõ còn thiếu gì */
+export function titleBox(v: ClientView, b: MyBranch): string {
+  if (isSnack(b.kind)) return ''
+  const Q = CONFIG.shop.recognize
+  if (!b.recognized) {
+    const cost = inviteCost(v)
+    const wait = b.criticWait > v.day
+    return `<div class="box col"><div class="row sp"><h3>Danh hiệu</h3><span class="tag">Chưa được công nhận</span></div>
+      <div>Được nhà phê bình công nhận thì bán được món sang trọng và mở đường lên Sao Bếp Vàng.</div>
+      ${check(b.level >= Q.level, `Nhà hàng cấp ${Q.level} (đang cấp ${b.level})`)}${check(b.reputation >= Q.reputation, `Danh tiếng từ ${dec(Q.reputation)} (đang ${dec(b.reputation)})`)}${check(false, `Phục vụ từ ${Q.minGroups} nhóm và hài lòng từ ${pct(Q.satisfaction)} trong ngày được chấm`)}
+      ${b.criticDay ? `<div class="tip">Nhà phê bình sẽ chấm trong ngày ${b.criticDay}. Kết quả có khi đóng cửa.</div>` : wait ? `<div class="warn small">Ngày ${b.criticWait} mới mời lại được.</div>` : `<button class="gold" ${b.recognizeMissing.length || free(v) < cost ? 'disabled' : ''} ${act({ type: 'inviteCritic', branch: b.id })}>Mời nhà phê bình, ${xu(cost)}</button>`}</div>`
+  }
+  if (b.stars >= CONFIG.shop.star.max) return `<div class="box col"><div class="row sp"><h3>Danh hiệu</h3>${medals(b.stars, 26)}</div><div>Đã đạt mức cao nhất, 10 Sao Bếp Vàng!</div></div>`
+  const cost = starCost(v, b.stars)
+  return `<div class="box col"><div class="row sp"><h3>Danh hiệu</h3>${b.stars ? medals(b.stars, 26) : '<span class="tag">Đã được công nhận</span>'}</div>
+    ${b.stars ? '' : check(true, 'Được nhà phê bình công nhận') + check(b.level >= CONFIG.shop.maxLevel, `Nhà hàng cấp ${CONFIG.shop.maxLevel} (đang cấp ${b.level})`) + check(b.room >= R.length - 1, 'Phòng ăn mở rộng tối đa')}
+    ${check(free(v) >= cost, `Có đủ ${xu(cost)}`)}
+    <div class="small">Mỗi sao: nhận ${CONFIG.shop.star.gems} đá quý, mỗi suất bán ra được thêm ${CONFIG.shop.star.perServing} xu, khách đông hơn và không bị thâu tóm.</div>
+    <button class="main" ${b.starMissing.length || free(v) < cost ? 'disabled' : ''} ${act({ type: 'buyStar', branch: b.id })}>Lên ${b.stars + 1} Sao Bếp Vàng, ${xu(cost)}</button></div>`
+}
+
+const FILTERS: [ShopFilter, string][] = [['tatca', 'Tất cả'], ['vande', 'Có vấn đề'], ['lo', 'Đang lỗ'], ['sao', 'Có sao']]
+/** Bảng tóm tắt cho người có nhiều quán: lọc, chọn nhiều quán rồi áp dụng chính sách một lần */
+function shopList(v: ClientView): string {
+  const rows = v.branches.map((b) => ({ b, bad: troubles(v, b), profit: profitOf(v, b) }))
+  const list = rows.filter((r) => S.shopFilter === 'tatca' || (S.shopFilter === 'vande' ? r.bad.length : S.shopFilter === 'lo' ? r.profit < 0 : r.b.stars > 0))
+  const picked = S.picked.filter((id) => v.branches.some((b) => b.id === id))
+  return `<div class="tabs">${FILTERS.map(([k, t]) => `<button class="${S.shopFilter === k ? 'on' : ''}" data-do="shopfilter" data-k="${k}">${t}${k === 'vande' ? ` (${rows.filter((r) => r.bad.length).length})` : ''}</button>`).join('')}</div>
+    <div class="row sp"><button data-do="pickall" data-ids="${list.map((r) => r.b.id).join(',')}">${picked.length ? 'Bỏ chọn' : `Chọn cả ${list.length} quán`}</button><span class="small soft">Đã chọn ${picked.length}</span></div>
+    ${picked.length ? `<div class="box col"><div class="b">Áp dụng cho ${picked.length} quán đã chọn</div>
+      <div class="row sp"><span>Mức giá</span>${stepper('bulkMul', 0, `${Math.round(S.bulkMul * 100)}%`)}</div>
+      <button class="gold" ${act({ type: 'bulk', branches: picked, mul: S.bulkMul })}>Đặt mức giá này</button>
+      <button ${act({ type: 'bulk', branches: picked, autoMenu: true })}>Tự chọn thực đơn lời nhất</button>
+      <div class="row"><button class="grow" ${act({ type: 'bulk', branches: picked, delegated: true })}>Giao cho quản lý</button><button class="grow" ${act({ type: 'bulk', branches: picked, delegated: false })}>Tự lo lại</button></div></div>` : ''}
+    ${list.map(({ b, bad, profit }) => `<div class="box shoprow"><label class="check"><input type="checkbox" data-do="pick" data-id="${b.id}" ${picked.includes(b.id) ? 'checked' : ''} aria-label="Chọn ${esc(b.name)}"/></label>
+      <button class="ghost grow" data-do="openshop" data-id="${b.id}"><span class="grow"><span class="b">${esc(b.name)}</span> ${medals(b.stars, 18)}<br><span class="small soft">${kindName(b.kind)}, cấp ${b.level}, danh tiếng ${dec(b.reputation)}</span>${bad.length ? `<br><span class="small minus">${bad.slice(0, 2).join(', ')}</span>` : ''}</span><span class="right small">${num(b.stats.served)} khách<br>${money(profit)}</span></button></div>`).join('') || '<div class="tip">Không có quán nào trong nhóm này.</div>'}`
+}
+
+export function restaurantPanel(v: ClientView): string {
+  const other = S.live?.branch && S.live.branch.owner !== v.you ? S.live.branch : null
+  if (other) {
+    const o = v.players[other.owner]!
+    return `${head('Ghé thăm quán')}<div class="body">
+      <div class="box col"><h3>${esc(other.name)}</h3><div>${badge(v, o.id)} Quán của <b>${esc(o.name)}</b></div><div class="quote">${esc(other.welcome)}</div>
+      ${isSnack(other.kind) ? '' : `<div class="starboard">${Array.from({ length: 10 }, (_, i) => `<i class="${i < other.stars ? 'on' : ''}">${medals(1, 28)}</i>`).join('')}</div>`}
+      <div class="kv"><span>Loại quán</span><span>${kindName(other.kind)}</span><span>Danh hiệu</span><span>${rank(other)}</span><span>Cấp</span><span>${other.level}</span><span>Danh tiếng</span><span>${rep(other.reputation)}</span><span>Phòng ăn</span><span>${R[other.room]!.size} x ${R[other.room]!.size} ô, ${other.tables.length} bàn</span><span>Số món đang bán</span><span>${other.menu.length}</span><span>Nhân viên</span><span>${other.staff.length} người</span></div></div>
+      <div class="small soft">Khách ghé thăm chỉ ngắm quán, không xem được sổ sách.</div>
+      <button class="gold" data-do="home">Về quán của tôi</button></div>`
+  }
+  const b = current(v)
+  if (!b) return `${head('Nhà hàng')}<div class="body"><div class="warn">Bạn không còn quán nào. Hãy xây quán mới trên đất của mình.</div></div>`
+  const listTabs = v.branches.length > 1 ? tabs('listmode', S.listMode ? 'ds' : 'xem', [['xem', 'Quán đang xem'], ['ds', `Mọi quán (${v.branches.length})`]]) : ''
+  if (S.listMode && v.branches.length > 1) return `${head('Nhà hàng')}<div class="body">${listTabs}${shopList(v)}${plansBox(v)}</div>`
+
+  const lost = Object.values(b.stats.lost).reduce((a, n) => a + n, 0)
+  const staff = v.me.staff.filter((s) => s.branchId === b.id)
+  const live = S.live?.branch?.id === b.id ? S.live.branch : null
+  const queue = live?.customers.filter((c) => c.state === 'queue').length ?? 0
+  const missing = (['chef', 'waiter', 'cleaner', 'cashier'] as Role[]).filter((r) => !staff.some((s) => s.role === r))
+  const extras = [b.extras.kitchen && `${b.extras.kitchen} bếp phụ`, b.extras.garden && `${b.extras.garden} sân vườn`, b.extras.parking && `${b.extras.parking} bãi xe`, b.extras.takeaway && `${b.extras.takeaway} quầy mang đi`].filter(Boolean)
+  const planned = v.me.plans.some((p) => p.kind === 'expand' && p.branch === b.id)
+  const maxLv = b.level >= CONFIG.shop.maxLevel
+  return `${head('Nhà hàng')}<div class="body">
+    ${listTabs}${branchTabs(v)}
+    <div class="box col">
+      ${S.renaming ? `<div class="row"><input id="rename" maxlength="22" value="${esc(b.name)}" aria-label="Tên quán"/><button class="good" data-do="rename" data-id="${b.id}">Lưu</button></div>` : `<div class="row sp"><h3>${esc(b.name)}</h3><button class="ghost" data-do="editname">Đổi tên</button></div>`}
+      <div class="row wrap"><span class="tag">${kindName(b.kind)}</span><span class="tag">${lotName(v.lots[b.lot]!)}</span></div>
+      <div class="row"><b class="t" style="font-size:19px;white-space:nowrap">Cấp ${b.level}</b><div class="grow">${bar(maxLv ? 1 : b.xp / b.xpNeed)}</div><span class="small num">${maxLv ? 'cao nhất' : `${num(b.xp)}/${num(b.xpNeed)}`}</span></div>
+      <div class="kv">
+        <span>Danh tiếng</span><span>${rep(b.reputation)}</span>
+        <span>Hôm nay phục vụ</span><span>${num(b.stats.served)} khách</span>
+        <span>Tiền món</span><span>${xu(b.stats.revenue)}</span>
+        <span>Khách bỏ về</span><span class="${lost ? 'minus' : ''}">${lost} nhóm</span>
+        <span>Đang xếp hàng</span><span>${queue} nhóm</span>
+        <span>Nhân viên</span><span>${staff.length} / ${b.staffCap} người</span>
+      </div>
+      ${extras.length ? `<div class="small soft">Có thêm: ${extras.join(', ')}.</div>` : ''}
+    </div>
+    ${missing.length ? `<div class="warn small">Còn thiếu ${missing.map((r) => ROLE_NAMES[r].toLowerCase()).join(', ')}. ${missing.includes('chef') || missing.includes('waiter') ? 'Không có đầu bếp hoặc phục vụ thì quán không đón được khách.' : 'Phục vụ đang làm thay nhưng chậm hơn.'}</div>` : ''}
+    <div class="box col"><div class="row sp"><h3>Phòng ăn</h3><span class="tag">${R[b.room]!.size} x ${R[b.room]!.size} ô</span></div>
+      <div class="kv"><span>Bàn đang dùng</span><span>${b.tables} / ${b.tableMax}</span><span>Ghế</span><span class="${b.seats < b.seatMax ? 'minus' : ''}">${b.seats} / ${b.seatMax}</span><span>Bếp</span><span>${b.stoves.length} / ${b.stoveMax}</span></div>
+      ${b.bigTable ? '' : `<div class="small minus">Chưa có bàn nào đủ ${CONFIG.customers.familySeats} ghế nên khách gia đình không vào.</div>`}
+      <div class="row"><button class="gold grow" data-do="gostore" data-k="ban">Mua đồ</button><button class="grow" data-do="arrange">Sắp xếp</button></div>
+      ${isSnack(b.kind) || b.room >= R.length - 1 ? '' : planned ? '<div class="small plus">Đã lên kế hoạch mở rộng khi đóng cửa.</div>' : `<button class="good" ${can(v, b.expandCost) ? '' : 'disabled'} ${act({ type: 'expandRoom', branch: b.id })}>Mở rộng lên ${R[b.room + 1]!.size} x ${R[b.room + 1]!.size}, ${xu(b.expandCost)}</button><div class="small soft">Thêm chỗ cho ${R[b.room + 1]!.tables} bàn, ${R[b.room + 1]!.stoves} bếp và ${CONFIG.staff.cap[b.room + 1]} nhân viên.</div>`}</div>
+    ${titleBox(v, b)}
+    ${plansBox(v)}
+    <div class="box col"><h3>Chính sách</h3>
+      <div class="row sp"><span>Mức giá ở quán này<br><span class="small soft">so với giá từng món</span></span>${stepper('branchPrice', b.id, `${Math.round(b.priceMul * 100)}%`)}</div>
+      <div><div class="b">Mức lương chung</div><div class="tabs" style="margin-top:6px">${(['thap', 'chuan', 'cao'] as WagePolicy[]).map((w) => `<button class="${v.me.wagePolicy === w ? 'on' : ''}" ${act({ type: 'setWagePolicy', policy: w })}>${{ thap: 'Thấp', chuan: 'Chuẩn', cao: 'Cao' }[w]}</button>`).join('')}</div></div>
+      <button ${act({ type: 'fairWages' })}>Áp dụng mức lương chung cho mọi người</button>
+      <label class="check"><input type="checkbox" data-do="delegate" data-id="${b.id}" ${b.delegated ? 'checked' : ''}/> Giao cho quản lý tự tuyển người và chỉnh lương</label>
+    </div>
+    <div class="box col"><h3>Bảng chào khách</h3>${S.welcoming ? `<div class="row"><input id="welcome" maxlength="40" value="${esc(live?.welcome ?? '')}" aria-label="Lời chào"/><button class="good" data-do="welcome" data-id="${b.id}">Lưu</button></div>` : `<div class="quote">${esc(live?.welcome ?? '')}</div><button data-do="editwelcome">Đổi lời chào</button>`}</div>
+  </div>`
+}

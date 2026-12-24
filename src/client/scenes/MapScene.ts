@@ -1,13 +1,17 @@
 import Phaser from 'phaser'
 import type { ClientView, LotView } from '../../shared/view.ts'
+import { CONFIG } from '../../shared/config.ts'
+import { isSnack } from '../../shared/data/dishes.ts'
 import { num } from '../../shared/format.ts'
-import { B_CX, B_CY, B_H, B_W, buildingSvg, flagSvg, lotSvg } from '../art/buildings.ts'
+import { B_CX, B_CY, B_H, B_W, buildingSvg, flagSvg, gavelSvg, lotSvg, restaurantSvg, snackSvg } from '../art/buildings.ts'
 import { Iso, svgDoc } from '../art/svg.ts'
 import { setTex } from '../art/textures.ts'
 import { COLORS, FONTS, hex, PLAYER_STYLES, ZONE_COLORS } from '../theme.ts'
 
+const N = CONFIG.land.size
 const HW = 64
 const HH = 32
+const MID = HH * N - 30
 const cx = (x: number, y: number) => (x - y) * HW
 const cy = (x: number, y: number) => (x + y) * HH + HH
 
@@ -16,7 +20,10 @@ interface Cell {
   img: Phaser.GameObjects.Image
   flag: Phaser.GameObjects.Image
   label: Phaser.GameObjects.Text
+  gavel: Phaser.GameObjects.Image
 }
+/** Kiểu nhà hàng trên bản đồ lớn dần theo cấp và danh hiệu */
+const tierOf = (s: NonNullable<LotView['shop']>) => (s.recognized ? 4 : s.level >= 10 ? 3 : s.level >= 5 ? 2 : 1)
 
 export class MapScene extends Phaser.Scene {
   private view: ClientView | null = null
@@ -25,6 +32,7 @@ export class MapScene extends Phaser.Scene {
   private marks!: Phaser.GameObjects.Graphics
   private outline!: Phaser.GameObjects.Graphics
   private roomy = true
+  private gavelScale = 1
   private tint!: Phaser.GameObjects.Rectangle
   private selected: number | null = null
   private userZoom = 1
@@ -64,8 +72,8 @@ export class MapScene extends Phaser.Scene {
       const z = this.cameras.main.zoom
       moved += Math.abs(p.x - p.prevPosition.x) + Math.abs(p.y - p.prevPosition.y)
       if (moved < 8) return
-      this.pan.x = Phaser.Math.Clamp(this.pan.x - (p.x - p.prevPosition.x) / z, -620, 620)
-      this.pan.y = Phaser.Math.Clamp(this.pan.y - (p.y - p.prevPosition.y) / z, -380, 380)
+      this.pan.x = Phaser.Math.Clamp(this.pan.x - (p.x - p.prevPosition.x) / z, -HW * N, HW * N)
+      this.pan.y = Phaser.Math.Clamp(this.pan.y - (p.y - p.prevPosition.y) / z, -HH * N, HH * N)
       this.fit()
     })
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
@@ -75,19 +83,20 @@ export class MapScene extends Phaser.Scene {
       const fy = w.y / HH
       const x = Math.floor((fx + fy) / 2)
       const y = Math.floor((fy - fx) / 2)
-      if (x >= 0 && y >= 0 && x < 10 && y < 10) this.onSelect(y * 10 + x)
+      if (x >= 0 && y >= 0 && x < N && y < N) this.onSelect(y * N + x)
     })
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => this.zoomTo(this.userZoom * (dy > 0 ? 0.9 : 1.1)))
     this.scale.on('resize', () => this.fit())
-    for (let i = 0; i < 100; i++) {
-      const x = i % 10
-      const y = Math.floor(i / 10)
+    for (let i = 0; i < N * N; i++) {
+      const x = i % N
+      const y = Math.floor(i / N)
       const d = (x + y) * 10
       this.cells.push({
         key: '',
         img: this.add.image(cx(x, y), cy(x, y), 'blank').setOrigin(B_CX / B_W, B_CY / B_H).setDepth(d),
         flag: this.add.image(cx(x, y) - 40, cy(x, y) + 6, 'blank').setOrigin(0.5, 0.94).setDepth(d + 1).setVisible(false),
         label: this.add.text(cx(x, y), cy(x, y) + 8, '', { fontFamily: FONTS.body, fontSize: '30px', fontStyle: '700', color: COLORS.ink, backgroundColor: COLORS.cream, padding: { x: 10, y: 4 } }).setOrigin(0.5).setScale(0.5).setDepth(9500).setVisible(false),
+        gavel: this.add.image(cx(x, y), cy(x, y) - 34, 'blank').setOrigin(0.5, 1).setDepth(9450).setVisible(false),
       })
     }
     this.live = true
@@ -96,7 +105,13 @@ export class MapScene extends Phaser.Scene {
   }
 
   private zoomTo(z: number) {
-    this.userZoom = Phaser.Math.Clamp(z, 0.8, 3.2)
+    this.userZoom = Phaser.Math.Clamp(z, 0.8, 5)
+    this.fit()
+  }
+  /** Phóng tới một lô, hoặc xem cả thành phố nếu không chỉ định */
+  look(lot: number | null) {
+    this.userZoom = lot === null ? 1 : 2.4
+    this.pan = lot === null ? { x: 0, y: 0 } : { x: cx(lot % N, Math.floor(lot / N)), y: cy(lot % N, Math.floor(lot / N)) - MID }
     this.fit()
   }
   setInsets(i: Partial<typeof this.insets>) {
@@ -113,14 +128,18 @@ export class MapScene extends Phaser.Scene {
     const ins = this.insets
     const aw = this.scale.width - (ins.left + ins.right) * dpr
     const ah = this.scale.height - (ins.top + ins.bottom) * dpr
-    const z = Math.min(aw / 1330, ah / 790) * this.userZoom
+    const z = Math.min(aw / (HW * 2 * N + 50), ah / (HH * 2 * N + 150)) * this.userZoom
     cam.setZoom(z)
     const x = this.pan.x + ((ins.right - ins.left) * dpr) / 2 / z
-    const y = 285 + this.pan.y + ((ins.bottom - ins.top) * dpr) / 2 / z
+    const y = MID + this.pan.y + ((ins.bottom - ins.top) * dpr) / 2 / z
     cam.centerOn(x, y)
     // nhãn giá luôn đúng 14px trên màn hình; màn hình nhỏ thì chỉ hiện nhãn của lô đang chọn
+    this.gavelScale = Math.min(2.4, (0.62 * dpr) / z)
     this.roomy = (HW * z) / dpr > 34
-    for (const c of this.cells) c.label.setScale((14 * dpr) / (30 * z))
+    for (const c of this.cells) {
+      c.label.setScale((14 * dpr) / (30 * z))
+      if (c.gavel.texture.key === 'gavel') c.gavel.setScale(this.gavelScale / 2)
+    }
     this.drawMarks()
     this.tint.setPosition(x, y).setSize(this.scale.width / z + 40, this.scale.height / z + 40)
   }
@@ -128,7 +147,7 @@ export class MapScene extends Phaser.Scene {
   select(lot: number | null) {
     this.selected = lot
     if (lot !== null && this.live && this.userZoom > 1.3) {
-      this.pan = { x: cx(lot % 10, Math.floor(lot / 10)), y: cy(lot % 10, Math.floor(lot / 10)) - 285 }
+      this.pan = { x: cx(lot % N, Math.floor(lot / N)), y: cy(lot % N, Math.floor(lot / N)) - MID }
       this.fit()
     }
     this.drawMarks()
@@ -141,13 +160,18 @@ export class MapScene extends Phaser.Scene {
     for (const l of v.lots) {
       const c = this.cells[l.id]!
       const color = l.owner === null ? -1 : v.players[l.owner]!.color
-      const key = `${l.building ?? (l.owner === null ? 'nha' : 'trong')}:${l.tier}:${color}`
+      const look = !l.building ? (l.owner === null ? 'nha' : 'trong') : l.shop ? (isSnack(l.shop.kind) ? l.shop.kind : `branch${tierOf(l.shop)}`) : l.building
+      const key = `${look}:${color}`
       if (key !== c.key) {
         c.key = key
-        if (l.building) setTex(c.img, `b:${l.building}:${l.tier}`, () => buildingSvg(l.building!, l.tier), 0.94)
-        else if (l.owner === null) {
+        const shop = l.shop
+        if (shop) setTex(c.img, `b:${look}`, () => (isSnack(shop.kind) ? snackSvg(shop.kind) : restaurantSvg(tierOf(shop))), 0.94)
+        else if (l.building && l.building !== 'branch' && l.building !== 'snack') {
+          const kind = l.building
+          setTex(c.img, `b:${kind}`, () => buildingSvg(kind), 0.94)
+        } else if (l.owner === null) {
           const variant = (l.id * 7 + (l.id >> 3)) % 12
-          setTex(c.img, `lot:${l.zone}:${variant}`, () => lotSvg(l.zone, variant), { ngoaiO: 0.72, khuPho: 0.62, trungTam: 0.64 }[l.zone])
+          setTex(c.img, `lot:${l.zone}:${variant}`, () => lotSvg(l.zone, variant), { ngoaiO: 0.72, khuPho: 0.62, hanhChinh: 0.7, nhaGiau: 0.78, trungTam: 0.64 }[l.zone])
         } else setTex(c.img, 'b:dattrong', emptyLot, 0.94)
         c.flag.setVisible(color >= 0)
         if (color >= 0) setTex(c.flag, `flag:${color}`, () => flagSvg(PLAYER_STYLES[color]!.color, PLAYER_STYLES[color]!.icon), 0.82)
@@ -170,7 +194,7 @@ export class MapScene extends Phaser.Scene {
     const g = this.ground.clear()
     // nền phố viền nâu
     const big = (o: number, c: string, dy = 0) =>
-      g.fillStyle(hex(c)).beginPath().moveTo(0, -o * HH + dy).lineTo((10 + o) * HW, 10 * HH + dy).lineTo(0, (20 + o) * HH + dy).lineTo(-(10 + o) * HW, 10 * HH + dy).closePath().fillPath()
+      g.fillStyle(hex(c)).beginPath().moveTo(0, -o * HH + dy).lineTo((N + o) * HW, N * HH + dy).lineTo(0, (2 * N + o) * HH + dy).lineTo(-(N + o) * HW, N * HH + dy).closePath().fillPath()
     big(0.5, '#6B4A36', 16)
     big(0.5, '#C9AE8B')
     big(0.28, '#8F8790')
@@ -194,8 +218,10 @@ export class MapScene extends Phaser.Scene {
     const mine = (id: number | undefined) => id !== undefined && v.lots[id]!.owner === v.you
     for (const l of v.lots) {
       const c = this.cells[l.id]!
-      const near = [l.x > 0 && l.id - 1, l.x < 9 && l.id + 1, l.y > 0 && l.id - 10, l.y < 9 && l.id + 10].some((n) => n !== false && mine(n))
-      const buy = near && l.owner === null
+      const near = [l.x > 0 && l.id - 1, l.x < N - 1 && l.id + 1, l.y > 0 && l.id - N, l.y < N - 1 && l.id + N].some((n) => n !== false && mine(n))
+      const special = CONFIG.zones[l.zone].special
+      const buy = near && l.owner === null && !special
+      const soon = !!v.schedule.lots?.includes(l.id)
       const hot = v.auctions.some((a) => a.lot === l.id) || v.landRequests.some((r) => r.lot === l.id) || v.takeovers.some((t) => t.lot === l.id)
       if (buy) {
         g.fillStyle(hex(COLORS.leaf), 0.35)
@@ -210,11 +236,13 @@ export class MapScene extends Phaser.Scene {
         this.diamond(g, l, 0.12)
         g.strokePath()
       }
-      const show = l.id === this.selected || (buy && this.roomy)
+      c.gavel.setVisible(soon || hot)
+      if (soon || hot) setTex(c.gavel, 'gavel', gavelSvg, this.gavelScale)
+      const show = l.id === this.selected || ((buy || !!l.shop) && this.roomy)
       c.label.setVisible(show)
-      if (show) c.label.setText(num(l.owner === null ? l.price : l.value))
+      if (show) c.label.setText(l.shop ? `Cấp ${l.shop.level}${l.shop.stars ? `, ${l.shop.stars} sao` : ''}` : num(l.owner === null ? l.price : l.value))
       // nhà dân mờ bớt để đất đã có chủ nổi lên; nhà đứng chắn trước quán thì mờ hẳn
-      const behind = [[1, 1], [1, 0], [0, 1], [2, 2]].some(([a, b]) => l.x >= a! && l.y >= b! && v.lots[l.id - a! - b! * 10]!.owner !== null)
+      const behind = [[1, 1], [1, 0], [0, 1], [2, 2]].some(([a, b]) => l.x >= a! && l.y >= b! && v.lots[l.id - a! - b! * N]!.owner !== null)
       c.img.setAlpha(l.owner !== null || l.id === this.selected ? 1 : behind ? 0.5 : 0.86)
     }
     if (this.selected !== null) {
@@ -235,7 +263,7 @@ export class MapScene extends Phaser.Scene {
     const c = Phaser.Display.Color.Interpolate.ColorWithColor(Phaser.Display.Color.ValueToColor(0xffffff), Phaser.Display.Color.ValueToColor(h > 16 && h < 19 ? 0xf6c1a0 : 0xbdb8e6), 100, night * 100)
     this.tint.setFillStyle(Phaser.Display.Color.GetColor(c.r, c.g, c.b), 1)
     const bob = this.reduceMotion ? 0 : Math.abs(Math.sin(this.t * 3)) * 5
-    this.cells.forEach((k, i) => (k.img.y = cy(i % 10, Math.floor(i / 10)) - (i === this.selected ? bob : 0)))
+    this.cells.forEach((k, i) => (k.img.y = cy(i % N, Math.floor(i / N)) - (i === this.selected ? bob : 0)))
   }
 }
 

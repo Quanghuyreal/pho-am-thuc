@@ -174,6 +174,32 @@ export function placeFree(b: Pick<Branch, 'items' | 'room'>, item: Placed): bool
   return false
 }
 
+/** Lấy đồ từ kho ra khi đang sắp xếp dở: ưu tiên chỗ hợp lệ, chưa có thì chỉ cần không đè lên đồ khác */
+export function placeLoose(b: Pick<Branch, 'items' | 'room'>, item: Placed): boolean {
+  if (placeFree(b, item)) return true
+  if (groupOf(item.t) === 'tuong') return false
+  const size = roomSize(b)
+  const used = new Uint8Array(size * size)
+  used[size * size - 1] = 1
+  for (const i of b.items) {
+    if (i === item || !i.on || groupOf(i.t) === 'tuong') continue
+    const [w, h] = footprint(i)
+    for (let y = i.y; y < Math.min(size, i.y + h); y++) for (let x = i.x; x < Math.min(size, i.x + w); x++) used[y * size + x] = 1
+  }
+  for (const r of [0, 1] as const) {
+    const [w, h] = footprint({ t: item.t, r })
+    for (let y = 0; y + h <= size; y++)
+      for (let x = 0; x + w <= size; x++) {
+        let free = true
+        for (let k = 0; k < w * h && free; k++) free = !used[(y + Math.floor(k / w)) * size + x + (k % w)]
+        if (!free) continue
+        Object.assign(item, { x, y, r, on: true })
+        return true
+      }
+  }
+  return false
+}
+
 /** Ghế tự xếp vào bàn theo thứ tự, ghế êm nhất trước. Trả về số ghế từng bàn và độ êm trung bình. */
 export function seating(b: Pick<Branch, 'items' | 'chairs'>): { tables: { item: number; seats: number }[]; comfort: number } {
   const stock = Object.entries(b.chairs).filter(([, n]) => n > 0).sort((x, y) => (ITEM[y[0]]?.comfort ?? 0) - (ITEM[x[0]]?.comfort ?? 0))

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { CONFIG } from '../src/shared/config.ts'
 import { ITEM, SHOP, SHOP_GROUPS } from '../src/shared/data/shop.ts'
 import { applyAction, stoveMax, tableMax } from '../src/shared/rules/actions.ts'
-import { arrange, footprint, groupOf, LAYOUTS, layoutProblem, roomSize } from '../src/shared/rules/layout.ts'
+import { arrange, footprint, groupOf, LAYOUTS, layoutProblem, placeLoose, roomSize } from '../src/shared/rules/layout.ts'
 import { satisfaction } from '../src/shared/rules/restaurant.ts'
 import type { Placed } from '../src/shared/types.ts'
 import { forceClosed, game, grow, seconds, toClosed } from './helpers.ts'
@@ -120,6 +120,19 @@ describe('sắp xếp quán', () => {
         for (const g of ['ban', 'bep', 'coDinh']) expect(out.filter((i) => groupOf(i.t) === g).every((i) => i.on), `phòng ${r.size} mẫu ${name} thiếu chỗ cho ${g}`).toBe(true)
       })
     })
+  })
+  it('cất hết vào kho rồi lấy từng món ra: luôn có chỗ và không đè nhau', () => {
+    const { b } = rich()
+    for (const i of b.items) i.on = false
+    for (const i of b.items) expect(placeLoose(b, i), i.t).toBe(true)
+    const cells = new Set<string>()
+    for (const i of b.items) {
+      const [w, h] = footprint(i)
+      for (let x = i.x; x < i.x + w; x++) for (let y = i.y; y < i.y + h; y++) {
+        expect(cells.has(`${x},${y}`)).toBe(false)
+        cells.add(`${x},${y}`)
+      }
+    }
   })
   it('di chuyển, xoay, cất kho; không cho lưu khi thiếu bếp, chồng nhau hoặc bít lối', () => {
     const { s, b } = rich()

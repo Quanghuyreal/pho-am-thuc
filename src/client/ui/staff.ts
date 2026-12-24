@@ -1,0 +1,125 @@
+import { CONFIG, RARITY, ROLE_NAMES } from '../../shared/config.ts'
+import { skillsOf } from '../../shared/data/skills.ts'
+import { dec, num, pct, xu } from '../../shared/format.ts'
+import { canEnhance, enhanceCost, fairWageOf, MAX_RARITY, staffSpeed, starUpCost } from '../../shared/rules/staff.ts'
+import type { Role } from '../../shared/types.ts'
+import type { ClientView, MyStaff } from '../../shared/view.ts'
+import { S } from '../state.ts'
+import { act, badge, branchTabs, can, confirmBtn, current, free, head, select, stepper, tabs } from './bits.ts'
+import { esc, stars } from './html.ts'
+import { ICON } from './icons.ts'
+import { portrait, rarityTag, staffCard } from './staffCard.ts'
+
+const roles = [['all', 'Mọi vị trí'], ...(Object.keys(ROLE_NAMES) as Role[]).map((r) => [r, ROLE_NAMES[r]])] as [string, string][]
+const rarities = [['all', 'Mọi độ hiếm'], ...RARITY.map((r, i) => [String(i), `Bậc ${r}`])] as [string, string][]
+const starList = [['all', 'Mọi sao'], ...[1, 2, 3, 4, 5].map((n) => [String(n), `${n} sao`])] as [string, string][]
+const sorts = [['bac', 'Độ hiếm cao trước'], ['cap', 'Cấp cao trước'], ['luong', 'Lương cao trước'], ['vui', 'Buồn nhất trước']] as const
+
+/** Nâng cấp luôn nói trước lương hợp lý sẽ lên bao nhiêu */
+function upgradeRow(v: ClientView, s: MyStaff): string {
+  const fee = s.star < CONFIG.staff.maxStar ? starUpCost(v, s) : 0
+  if (s.star < CONFIG.staff.maxStar) {
+    const next = { ...s, star: s.star + 1 }
+    return `<button class="gold" style="width:100%" ${free(v) >= fee ? '' : 'disabled'} ${act({ type: 'starUp', staff: s.id })}>Lên ${s.star + 1} sao, ${xu(fee)}</button><div class="small soft">Tốc độ x${dec(staffSpeed(s), 2)} thành x${dec(staffSpeed(next), 2)}. Lương hợp lý ${num(s.fair)} thành ${num(fairWageOf(next))} xu.</div>`
+  }
+  if (!canEnhance(s)) return '<div class="tag">Bậc cao nhất, không ai hơn được</div>'
+  return `<button class="main" style="width:100%" data-do="smash" data-id="${s.id}">Đập thẻ lên bậc ${RARITY[s.rarity + 1]}</button><div class="small soft">Tỉ lệ ${pct(s.rate)}, mỗi lần ${xu(enhanceCost(v, s.rarity))}.</div>`
+}
+
+function mine(v: ClientView, list: MyStaff[]) {
+  const shown = list.slice(0, S.more)
+  return (
+    shown
+      .map((s) => {
+        const wage = S.wageEdit[s.id] ?? s.wage
+        const trained = s.trainedDay === v.day
+        const planned = v.me.plans.some((p) => p.kind === 'train' && p.staff === s.id)
+        const openSlots = s.slots - s.skills.length
+        const foot = `${openSlots > 0 ? `<button class="good" style="width:100%;margin-top:8px" data-do="skill" data-id="${s.id}">Chọn skill mới (${openSlots} ô trống)</button>` : ''}
+        <div class="col" style="margin-top:8px">${upgradeRow(v, s)}</div>
+        <div class="row sp" style="margin-top:8px"><span class="small">Lương hợp lý ${num(s.fair)}<br>Bận rộn ${pct(s.load)}</span>${stepper('wage', s.id, num(wage))}</div>
+        <div class="row wrap" style="margin-top:8px">
+          ${s.level >= CONFIG.staff.maxLevel ? '<span class="tag">Cấp cao nhất</span>' : `<button class="good grow" ${trained || planned || !can(v, s.trainCost) ? 'disabled' : ''} ${act({ type: 'train', staff: s.id })}>${planned ? 'Sẽ học khi đóng cửa' : trained ? 'Đã học hôm nay' : `Đào tạo ${num(s.trainCost)} xu`}</button>`}
+          ${confirmBtn('nghi' + s.id, { type: 'fire', staff: s.id }, 'Cho nghỉ', 'Cho nghỉ thật?', false)}
+          ${v.branches.length > 1 ? `<select data-do="move" data-id="${s.id}" aria-label="Chuyển sang quán khác">${v.branches.map((x) => `<option value="${x.id}" ${x.id === s.branchId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}
+        </div>`
+        return staffCard(s, foot)
+      })
+      .join('') + (list.length > shown.length ? `<button data-do="more">Xem thêm ${Math.min(12, list.length - shown.length)} người (còn ${list.length - shown.length})</button>` : '')
+  )
+}
+
+export function staffPanel(v: ClientView): string {
+  const list = [['doi', `Đội của tôi (${v.me.staff.length})`], ['cho', `Chợ việc (${v.market.length})`], ['moi', `Mời về (${v.poachable.length})`]] as const
+  const ok = (s: { role: Role; rarity: number; star: number }) => (S.roleFilter === 'all' || S.roleFilter === s.role) && (S.rarityFilter === 'all' || Number(S.rarityFilter) === s.rarity) && (S.starFilter === 'all' || Number(S.starFilter) === s.star)
+  const filters = `<div class="filters">${select('roleFilter', 'Lọc theo vị trí', S.roleFilter, roles)}${select('rarityFilter', 'Lọc theo độ hiếm', S.rarityFilter, rarities)}${select('starFilter', 'Lọc theo sao', S.starFilter, starList)}${S.staffTab === 'doi' ? select('staffSort', 'Sắp xếp', S.staffSort, sorts) : ''}</div>`
+  const b = current(v)
+  let body = ''
+  if (S.staffTab === 'doi') {
+    const all = v.me.staff.filter((s) => ok(s) && (v.branches.length < 2 || S.branchFilter === 'tatca' || s.branchId === b?.id))
+    const key = { bac: (s: MyStaff) => -(s.rarity * 100 + s.star * 10 + s.level / 10), cap: (s: MyStaff) => -s.level, luong: (s: MyStaff) => -s.wage, vui: (s: MyStaff) => s.mood }[S.staffSort]
+    all.sort((x, y) => key(x) - key(y))
+    body = `${v.branches.length > 1 ? tabs('branchfilter', S.branchFilter, [['quan', 'Ở một quán'], ['tatca', 'Ở mọi quán']]) + (S.branchFilter === 'quan' ? branchTabs(v) : '') : ''}<div class="small soft">Tổng lương ${xu(v.me.wages)} mỗi ngày.${b ? ` ${esc(b.name)}: ${v.me.staff.filter((s) => s.branchId === b.id).length}/${b.staffCap} chỗ.` : ''}</div>${mine(v, all)}`
+    if (!all.length) body += '<div class="tip">Chưa có ai khớp bộ lọc. Sang Chợ việc để tuyển thêm.</div>'
+  } else if (S.staffTab === 'cho') {
+    body = branchTabs(v) + `<div class="tip small">Chợ dùng chung cho mọi người chơi, mỗi ngày làm mới một lần. Ai trả lương cao hơn sẽ được. Người mời về sẽ làm ở ${esc(b?.name ?? 'quán đang chọn')}.</div>`
+    body += v.market
+      .filter(ok)
+      .slice(0, S.more)
+      .map((c) => {
+        const wage = S.wageEdit[c.id] ?? c.myOffer ?? Math.max(c.ask, c.fair)
+        const rivals = c.rivals ? `<span class="minus small">${c.rivals} chủ quán khác đang mời</span>` : '<span class="small soft">Chưa ai mời</span>'
+        const foot = `<div class="row sp" style="margin-top:8px"><span>${rivals}${c.endsIn !== null ? `<br><span class="small">Chọn quán sau ${Math.ceil(c.endsIn)} giây</span>` : ''}</span>${stepper('wage', c.id, num(wage))}</div>
+        <div class="row" style="margin-top:8px"><button class="good grow" data-do="hire" data-id="${c.id}" data-wage="${wage}">${c.myOffer !== null ? `Đã mời ${num(c.myOffer)} xu${wage !== c.myOffer ? ', đổi giá' : ''}` : `Mời với lương ${num(wage)} xu`}</button>${c.myOffer !== null ? `<button ${act({ type: 'cancelHire', candidate: c.id })}>Rút lại</button>` : ''}</div>`
+        return staffCard({ ...c, wage: c.ask, wageLabel: 'Muốn ít nhất', mood: null }, foot)
+      })
+      .join('')
+    const total = v.market.filter(ok).length
+    if (total > S.more) body += `<button data-do="more">Xem thêm (còn ${total - S.more})</button>`
+  } else {
+    body = '<div class="tip small">Nhân viên đang chán nản ở quán đối thủ. Cuối ngày họ sẽ sang nếu chủ cũ không kịp tăng lương. Người từ bậc S trở lên thì phải bồi thường cho chủ cũ một nửa số xu đã đầu tư.</div>'
+    body += v.poachable
+      .filter(ok)
+      .slice(0, S.more)
+      .map((s) => {
+        const wage = S.wageEdit[s.id] ?? s.myOffer ?? s.need
+        return staffCard({ ...s, wage: s.need, wageLabel: 'Trả ít nhất' }, `<div class="row sp" style="margin-top:8px"><span class="small">Đang làm cho<br>${badge(v, s.owner, 20)} ${esc(v.players[s.owner]!.name)}</span>${stepper('wage', s.id, num(wage))}</div>${s.fee ? `<div class="small minus">Bồi thường chủ cũ ${xu(s.fee)} khi mời thành công.</div>` : ''}<button class="good" style="width:100%;margin-top:8px" ${free(v) >= s.fee ? '' : 'disabled'} data-do="poach" data-id="${s.id}" data-wage="${wage}">${s.myOffer !== null ? `Đã mời ${num(s.myOffer)} xu` : 'Mời về làm'}</button>`)
+      })
+      .join('')
+    if (!v.poachable.length) body += '<div class="box">Hiện không có ai muốn đổi chỗ làm.</div>'
+  }
+  return `${head('Nhân sự')}<div class="body">${tabs('stafftab', S.staffTab, list)}${filters}${body}</div>`
+}
+
+/** Cảnh đập thẻ: búa gõ, thẻ rung, thành công thì bung sáng, thất bại thì thẻ nứt nhẹ rồi lành */
+export function smashModal(v: ClientView): string {
+  const m = S.smash!
+  const s = v.me.staff.find((x) => x.id === m.id)
+  if (!s) return ''
+  const hitting = m.phase === 'dap'
+  // trong lúc búa đang gõ vẫn hiện bậc cũ, không để lộ kết quả
+  const { rarity: shown, star } = hitting && m.from ? m.from : s
+  const cost = enhanceCost(v, s.rarity)
+  const up = { ...s, rarity: Math.min(MAX_RARITY, s.rarity + 1), star: 1 }
+  const ready = canEnhance(s)
+  const budget = Math.max(cost, m.budget || cost * 5)
+  const word = m.phase === 'ok' ? `<div class="big plus">Lên bậc ${RARITY[s.rarity]}!</div><div>Dùng ${xu(m.result!.spent)} sau ${m.result!.tries} lần đập. ${s.slots > s.skills.length ? 'Có thêm ô skill mới.' : ''} Lương hợp lý giờ là ${num(s.fair)} xu.</div>` : m.phase === 'hong' ? `<div class="big minus">Chưa thành công</div><div>Đã dùng ${xu(m.result!.spent)} sau ${m.result!.tries} lần đập. Thẻ vẫn nguyên, lần sau tỉ lệ cao hơn.</div>` : ''
+  return `<div class="veil"><div class="modal smash" ${hitting ? 'data-do="skipsmash"' : ''}><div class="row sp"><h2>Đập thẻ</h2><button class="ghost" data-do="closesmash" aria-label="Đóng">✕</button></div>
+    <div class="anvil ${m.phase}"><div class="bigcard card r${shown}">${portrait(s.role, s.look, m.phase === 'ok' ? 'vui' : 'thuong', 116)}<div class="row sp">${rarityTag(shown)}${stars(star)}</div><div class="b">${esc(s.name)}</div><i class="crack"></i></div><span class="rays"></span><span class="hammer">${ICON.bua}</span></div>
+    ${hitting ? '<div class="center">Đang đập... <button data-do="skipsmash">Bỏ qua cảnh này</button></div>' : `<div class="center">${word}</div>${ready ? `
+      <div class="odds"><div><span class="small">Tỉ lệ lần này</span><b>${pct(s.rate)}</b></div><div><span class="small">Nếu thất bại, lần sau</span><b>${pct(s.nextRate)}</b></div><div><span class="small">Giá một lần</span><b>${num(cost)} xu</b></div></div>
+      <div class="small soft">Thành công: bậc ${RARITY[s.rarity]} thành ${RARITY[s.rarity + 1]}, về 1 sao, tốc độ x${dec(staffSpeed(s), 2)} thành x${dec(staffSpeed(up), 2)}, lương hợp lý ${num(s.fair)} thành ${num(fairWageOf(up))} xu. Thất bại chỉ mất xu.</div>
+      <button class="main" ${free(v) >= cost ? '' : 'disabled'} data-do="hit" data-n="1">Đập một lần, ${xu(cost)}</button>
+      <div class="row wrap"><span class="grow">Đập liên tiếp, dừng khi thành công hoặc hết</span>${stepper('budget', s.id, num(budget))}</div>
+      <button class="gold" ${free(v) >= budget ? '' : 'disabled'} data-do="hit" data-budget="${budget}">Đập liên tiếp, tối đa ${xu(budget)}</button>
+      <div class="small soft">Bạn đang có ${xu(free(v))}.</div>` : `<div class="row">${s.slots > s.skills.length ? `<button class="good grow" data-do="skill" data-id="${s.id}">Chọn skill mới</button>` : ''}<button class="grow" data-do="closesmash">Xong</button></div>`}`}</div></div>`
+}
+
+export function skillModal(v: ClientView): string {
+  const s = v.me.staff.find((x) => x.id === S.skillFor)
+  if (!s) return ''
+  const left = s.slots - s.skills.length
+  return `<div class="veil"><div class="modal wide"><div class="row sp"><h2>Chọn skill cho ${esc(s.name)}</h2><button class="ghost" data-do="closeskill" aria-label="Đóng">✕</button></div>
+    <div>${rarityTag(s.rarity)} ${ROLE_NAMES[s.role]}, còn ${left} ô trống. Skill đã học thì giữ mãi, không đổi được.</div>
+    <div class="grid2">${skillsOf(s.role).map((k) => { const has = s.skills.includes(k.id); return `<div class="box row sp"><div class="grow"><div class="b">${k.name}</div><div class="small soft">${k.desc}.</div></div>${has ? '<span class="tag">Đã có</span>' : `<button class="good" ${left > 0 ? '' : 'disabled'} data-do="learn" data-id="${s.id}" data-k="${k.id}">Học</button>`}</div>` }).join('')}</div></div></div>`
+}
