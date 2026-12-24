@@ -1,0 +1,32 @@
+{
+  "name": "pho-am-thuc",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Phố Ẩm Thực - game quản lý chuỗi nhà hàng có cạnh tranh đất đai",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node scripts/start.mjs",
+    "dev": "node scripts/dev.mjs",
+    "build": "vite build",
+    "server": "node src/server/index.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "simulate": "node scripts/simulate.ts"
+  },
+  "dependencies": {
+    "@fontsource/baloo-2": "^5.3.1",
+    "@fontsource/be-vietnam-pro": "^5.3.1",
+    "phaser": "^3.90.0",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4",
+    "vite": "^8.4.6"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

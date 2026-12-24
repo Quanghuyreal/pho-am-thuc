@@ -1,0 +1,77 @@
+import { mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { deserialize } from '../shared/rules/save.ts'
+import type { SavedGame } from '../shared/protocol.ts'
+import type { AiLevel, GameState, Personality } from '../shared/types.ts'
+
+export interface Seat {
+  token: string | null
+  name: string
+  shop: string
+  isAI: boolean
+  level: AiLevel
+  personality: Personality
+}
+export interface RoomFile {
+  code: string
+  solo: boolean
+  hours: number
+  seats: Seat[]
+  updated: number
+  state: GameState
+}
+
+export const CODE = /^[A-HJ-NP-Z2-9]{6}$/
+
+export class Store {
+  dir: string
+  index = new Map<string, SavedGame & { tokens: string[] }>()
+  constructor(dir: string) {
+    this.dir = dir
+    mkdirSync(dir, { recursive: true })
+    for (const f of readdirSync(dir)) {
+      const code = f.replace(/\.json$/, '')
+      if (!f.endsWith('.json') || !CODE.test(code)) continue
+      try {
+        this.note(this.load(code))
+      } catch (e) {
+        console.warn(`Bỏ qua tệp lưu ${f}: ${(e as Error).message}`)
+      }
+    }
+  }
+  private note(r: RoomFile) {
+    this.index.set(r.code, {
+      code: r.code, solo: r.solo, day: r.state.day, totalDays: r.state.totalDays, status: r.state.status, names: r.seats.map((s) => s.name), updated: r.updated,
+      tokens: r.seats.flatMap((s) => (s.token ? [s.token] : [])),
+    })
+  }
+  private path(code: string) {
+    if (!CODE.test(code)) throw new Error('Mã phòng không hợp lệ.')
+    return join(this.dir, `${code}.json`)
+  }
+  load(code: string): RoomFile {
+    const raw = JSON.parse(readFileSync(this.path(code), 'utf8')) as Omit<RoomFile, 'state'> & { state: unknown }
+    return { ...raw, code, state: deserialize(JSON.stringify(raw.state)) }
+  }
+  /** Ghi ra tệp tạm rồi đổi tên để không bao giờ để lại tệp dở dang */
+  save(r: RoomFile) {
+    const p = this.path(r.code)
+    writeFileSync(p + '.tmp', JSON.stringify(r))
+    renameSync(p + '.tmp', p)
+    this.note(r)
+  }
+  remove(code: string) {
+    this.index.delete(code)
+    try {
+      unlinkSync(this.path(code))
+    } catch {
+      /* chưa từng lưu */
+    }
+  }
+  listFor(token: string): SavedGame[] {
+    return [...this.index.values()]
+      .filter((g) => g.tokens.includes(token))
+      .sort((a, b) => b.updated - a.updated)
+      .map(({ tokens: _t, ...g }) => g)
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "game", "runtimeExecutable": "C:/Program Files/nodejs/node.exe", "runtimeArgs": ["scripts/dev.mjs"], "port": 5173 },
+    { "name": "ban-chinh-thuc", "runtimeExecutable": "C:/Program Files/nodejs/node.exe", "runtimeArgs": ["scripts/start.mjs"], "port": 3000 }
+  ]
+}

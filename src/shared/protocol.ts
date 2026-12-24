@@ -1,0 +1,72 @@
+import type { AiLevel, GameEvent, GameStatus, Personality } from './types.ts'
+import type { AuctionView, BranchView, ClientView } from './view.ts'
+
+export interface SeatView {
+  id: number
+  name: string
+  shop: string
+  isAI: boolean
+  level: AiLevel
+  personality: Personality
+  connected: boolean
+  you: boolean
+  host: boolean
+}
+export interface LobbyView {
+  code: string
+  hours: number
+  seats: SeatView[]
+}
+export interface VoteView {
+  kind: VoteKind
+  value: number
+  by: number
+  yes: number[]
+  need: number[]
+  endsIn: number
+}
+export type VoteKind = 'speed' | 'pause' | 'resume' | 'extend'
+
+export interface RoomInfo {
+  code: string
+  solo: boolean
+  speed: number
+  /** tốc độ đang chạy thật: tự về x1 khi có đấu giá hoặc thâu tóm liên quan tới người chơi */
+  running: number
+  paused: boolean
+  vote: VoteView | null
+  /** ai đã chọn gia hạn khi hết giờ */
+  extend: number[]
+  connected: number[]
+}
+
+/** Gói nhỏ gửi 5 lần mỗi giây */
+export interface Live {
+  day: number
+  phase: 'open' | 'closed'
+  phaseTime: number
+  status: GameStatus
+  cash: number
+  reputation: number
+  event: GameEvent | null
+  branch: BranchView | null
+  auctions: AuctionView[]
+  takeovers: ClientView['takeovers']
+  landRequests: ClientView['landRequests']
+  room: RoomInfo
+}
+
+export interface SavedGame {
+  code: string
+  solo: boolean
+  day: number
+  totalDays: number
+  status: GameStatus
+  names: string[]
+  updated: number
+}
+export interface BotSetup {
+  level: AiLevel
+  personality: Personality | null
+}
+export type Reply<T = object> = ({ ok: true } & T) | { ok: false; msg: string }

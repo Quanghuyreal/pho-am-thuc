@@ -1,0 +1,36 @@
+Đã chạy 144 ván trong 66.8 giây, lỗi/treo: 0
+
+Tất cả (144 ván): Thích gom đất 39% | Chăm chút nhà hàng 19% | Săn nhân viên giỏi 22% | Hay thâu tóm 19%
+  chưa ngã ngũ trước nửa ván: 99%; người dẫn đầu nửa ván thua: 35%; tỉ số nhất/nhì nửa ván TB: 1.17
+  kết thúc: {"time":140,"land":4}; phá sản: 0/576; thâu tóm TB: 9.1; đấu giá TB: 4.8; lâu nhất 15.0 giây
+  tài sản cuối TB 485261, lô TB 15.1, danh tiếng TB 4.07
+
+Ván 1 giờ (48 ván): Thích gom đất 35% | Chăm chút nhà hàng 17% | Săn nhân viên giỏi 25% | Hay thâu tóm 23%
+  chưa ngã ngũ trước nửa ván: 100%; người dẫn đầu nửa ván thua: 33%; tỉ số nhất/nhì nửa ván TB: 1.06
+  kết thúc: {"time":48}; phá sản: 0/192; thâu tóm TB: 0.0; đấu giá TB: 0.3; lâu nhất 0.4 giây
+  tài sản cuối TB 28097, lô TB 5.1, danh tiếng TB 3.87
+
+Ván 3 giờ (48 ván): Thích gom đất 31% | Chăm chút nhà hàng 19% | Săn nhân viên giỏi 31% | Hay thâu tóm 19%
+  chưa ngã ngũ trước nửa ván: 100%; người dẫn đầu nửa ván thua: 52%; tỉ số nhất/nhì nửa ván TB: 1.14
+  kết thúc: {"time":48}; phá sản: 0/192; thâu tóm TB: 0.6; đấu giá TB: 3.6; lâu nhất 3.1 giây
+  tài sản cuối TB 185649, lô TB 15.4, danh tiếng TB 3.82
+
+Ván 10 giờ (48 ván): Thích gom đất 50% | Chăm chút nhà hàng 23% | Săn nhân viên giỏi 10% | Hay thâu tóm 17%
+  chưa ngã ngũ trước nửa ván: 96%; người dẫn đầu nửa ván thua: 21%; tỉ số nhất/nhì nửa ván TB: 1.30
+  kết thúc: {"time":44,"land":4}; phá sản: 0/192; thâu tóm TB: 26.8; đấu giá TB: 10.5; lâu nhất 15.0 giây
+  tài sản cuối TB 1242035, lô TB 24.8, danh tiếng TB 4.52
+
+Mức Dễ (48 ván): Thích gom đất 35% | Chăm chút nhà hàng 21% | Săn nhân viên giỏi 19% | Hay thâu tóm 25%
+  chưa ngã ngũ trước nửa ván: 100%; người dẫn đầu nửa ván thua: 31%; tỉ số nhất/nhì nửa ván TB: 1.09
+  kết thúc: {"time":48}; phá sản: 0/192; thâu tóm TB: 13.0; đấu giá TB: 5.9; lâu nhất 11.3 giây
+  tài sản cuối TB 375352, lô TB 12.1, danh tiếng TB 3.79
+
+Mức Vừa (48 ván): Thích gom đất 44% | Chăm chút nhà hàng 23% | Săn nhân viên giỏi 17% | Hay thâu tóm 17%
+  chưa ngã ngũ trước nửa ván: 96%; người dẫn đầu nửa ván thua: 35%; tỉ số nhất/nhì nửa ván TB: 1.25
+  kết thúc: {"time":45,"land":3}; phá sản: 0/192; thâu tóm TB: 8.7; đấu giá TB: 4.5; lâu nhất 15.0 giây
+  tài sản cuối TB 514060, lô TB 16.2, danh tiếng TB 4.20
+
+Mức Khó (48 ván): Thích gom đất 38% | Chăm chút nhà hàng 15% | Săn nhân viên giỏi 31% | Hay thâu tóm 17%
+  chưa ngã ngũ trước nửa ván: 100%; người dẫn đầu nửa ván thua: 40%; tỉ số nhất/nhì nửa ván TB: 1.17
+  kết thúc: {"time":47,"land":1}; phá sản: 0/192; thâu tóm TB: 5.6; đấu giá TB: 4.0; lâu nhất 14.5 giây
+  tài sản cuối TB 566370, lô TB 17.0, danh tiếng TB 4.21
