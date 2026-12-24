@@ -34,6 +34,16 @@ export function totalAssets(state: GameState, p: Player): number {
   const escrow = state.takeovers.reduce((s, t) => s + (t.attacker === p.id ? t.price : 0), 0)
   return Math.round(p.cash + escrow + a.land + a.buildings + a.reputation - debtOf(p) - Math.round(p.accrued) - (p.overdue?.amount ?? 0))
 }
+/** Từng dòng tài sản để hiện cho chính chủ; cộng lại luôn đúng bằng totalAssets, phần lẻ do làm tròn nằm ở dòng đất */
+export function assetSheet(state: GameState, p: Player) {
+  const total = totalAssets(state, p)
+  const cash = Math.round(p.cash)
+  const escrow = state.takeovers.reduce((s, t) => s + (t.attacker === p.id ? t.price : 0), 0)
+  const debt = debtOf(p)
+  const interest = Math.round(p.accrued) + (p.overdue?.amount ?? 0)
+  const reputation = p.bankrupt ? 0 : assetParts(state, p).reputation
+  return { total, cash, escrow, debt, interest, reputation, property: total - cash - escrow - reputation + debt + interest }
+}
 /** Xếp hạng chỉ tính đối thủ chính */
 export const ranking = (state: GameState) => board(state, state.players.filter((p) => p.small === null))
 /** Bảng riêng của nhà đầu tư nhỏ */

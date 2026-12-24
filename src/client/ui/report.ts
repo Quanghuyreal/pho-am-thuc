@@ -6,6 +6,7 @@ import { S } from '../state.ts'
 import { COLORS, PLAYER_STYLES } from '../theme.ts'
 import { badge, nameTag, head, money, plansBox, profitOf } from './bits.ts'
 import { esc } from './html.ts'
+import { ICON } from './icons.ts'
 
 /** Quán nào kéo cả chuỗi đi lên, quán nào kéo xuống */
 function shopsToday(v: ClientView) {
@@ -37,10 +38,10 @@ function profitChart(v: ClientView) {
   const r = v.me.reports.slice(-14)
   if (r.length < 2) return ''
   const W = 300
-  const H = 120
+  const H = 136
   const hi = Math.max(1, ...r.map((x) => x.profit))
   const lo = Math.min(0, ...r.map((x) => x.profit))
-  const y = (n: number) => 16 + ((hi - n) / (hi - lo)) * (H - 36)
+  const y = (n: number) => 16 + ((hi - n) / (hi - lo)) * (H - 52)
   const slot = W / r.length
   const bw = Math.min(16, slot - 3)
   const best = r.reduce((a, b) => (b.profit > a.profit ? b : a))
@@ -49,7 +50,7 @@ function profitChart(v: ClientView) {
     .map((x, i) => {
       const x0 = i * slot + (slot - bw) / 2
       const [a, b] = [y(Math.max(0, x.profit)), y(Math.min(0, x.profit))]
-      const lab = x === lastR || (x === best && r.length - i > 4) ? `<text x="${Math.min(W - 24, Math.max(24, x0 + bw / 2))}" y="${x.profit >= 0 ? a - 4 : b + 14}" text-anchor="middle" font-size="14" font-weight="600" fill="${COLORS.ink}">${signed(x.profit)}</text>` : ''
+      const lab = x === lastR || (x === best && r.length - i > 4) ? `<text x="${Math.min(W - 30, Math.max(30, x0 + bw / 2))}" y="${x.profit >= 0 ? a - 4 : b + 14}" text-anchor="middle" font-size="14" font-weight="600" fill="${COLORS.ink}" stroke="${COLORS.paper}" stroke-width="3" paint-order="stroke">${signed(x.profit)}</text>` : ''
       return `<g><title>Ngày ${x.day}: ${signed(x.profit)} xu</title><rect x="${i * slot}" y="0" width="${slot}" height="${H - 18}" fill="transparent"/><rect x="${x0}" y="${a}" width="${bw}" height="${Math.max(2, b - a)}" rx="3" fill="${x.profit >= 0 ? COLORS.leaf : COLORS.tomato}"/>${lab}</g>`
     })
     .join('')
@@ -74,6 +75,13 @@ export function rankTable(v: ClientView, r = v.ranking) {
   return `<table class="t2"><tr><th>Hạng</th><th>Người chơi</th><th>Lô</th><th>Tổng tài sản</th></tr>${r.map((x, i) => `<tr><td><b>${i + 1}</b></td><td>${badge(v, x.player, 22)} ${nameTag(v, x.player)}${x.player === v.you ? ' (bạn)' : ''}</td><td>${x.lots}</td><td><b>${v.players[x.player]!.bankrupt && !x.assets ? 'Phá sản' : num(x.assets)}</b></td></tr>`).join('')}</table>`
 }
 
+/** Từng phần tài sản lúc này; tổng lấy từ đúng công thức xếp hạng ở luật chơi */
+function assetBox(v: ClientView) {
+  const a = v.me.sheet
+  const row = (t: string, n: number, always = false) => (n || always ? `<tr><td>${t}</td><td>${n ? money(n) : '0 xu'}</td></tr>` : '')
+  return `<div class="box"><h3>Tài sản của bạn lúc này</h3><table class="t2">${row('Tiền', a.cash, true)}${row('Tiền đang đặt cọc thâu tóm', a.escrow)}${row('Đất và công trình', a.property, true)}${row('Thưởng danh tiếng', a.reputation, true)}${row('Nợ vay', -a.debt)}${row('Lãi vay chưa trả', -a.interest)}<tr class="sum"><td><b>Tổng</b></td><td><b class="num">${xu(a.total)}</b></td></tr></table><div class="small soft">Biểu đồ Tổng tài sản ghi số lúc cuối mỗi ngày nên có thể khác một chút.</div></div>`
+}
+
 export function reportPanel(v: ClientView): string {
   const r = v.me.reports[v.me.reports.length - 1]
   const line = (t: string, n: number) => `<tr><td>${t}</td><td>${n ? money(n) : '0 xu'}</td></tr>`
@@ -88,7 +96,7 @@ export function reportPanel(v: ClientView): string {
     ${v.branches.length > 1 ? shopsToday(v) : ''}
     ${profitChart(v)}${assetChart(v)}
     ${plansBox(v)}
-    <div class="box row sp"><span>${v.me.debt ? `Đang nợ ngân hàng <b>${xu(v.me.debt)}</b>, ngày ${v.me.bank.interest.day} trừ ${xu(v.me.bank.interest.amount)} tiền lãi.` : 'Không nợ ngân hàng.'}</span><button data-do="nav" data-k="nganhang">Ngân hàng</button></div>
-    <div class="box"><h3>Tài sản của bạn</h3><table class="t2">${line('Tiền', Math.round(v.me.cash))}${line('Đất và công trình', v.lots.filter((l) => l.owner === v.you).reduce((a, l) => a + l.value, 0))}${line('Thưởng danh tiếng', Math.round(v.me.reputation * CONFIG.win.reputationBonus))}${line('Nợ vay', -v.me.debt)}</table></div>
+    <div class="box row sp"><span>${v.me.debt ? `Đang nợ ngân hàng <b>${xu(v.me.debt)}</b>, ngày ${v.me.bank.interest.day} trừ ${xu(v.me.bank.interest.amount)} tiền lãi.` : 'Không nợ ngân hàng.'}</span>${v.me.locks.moRong ? `<button class="lockd" style="white-space:nowrap" data-do="locked" data-f="moRong" aria-label="Ngân hàng, mở ở cấp ${v.me.locks.moRong}">${ICON.khoa} Ngân hàng, cấp ${v.me.locks.moRong}</button>` : '<button data-do="nav" data-k="nganhang">Ngân hàng</button>'}</div>
+    ${assetBox(v)}
   </div>`
 }
