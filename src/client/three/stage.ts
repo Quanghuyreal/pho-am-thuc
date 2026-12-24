@@ -233,6 +233,7 @@ export class Stage {
   private slow = 0
   private bg = ''
   private veil: HTMLElement
+  private turning: ReturnType<typeof setTimeout> | undefined
 
   constructor(el: HTMLElement) {
     this.el = el
@@ -262,13 +263,15 @@ export class Stage {
   }
   /** Chuyển cảnh: màn mờ che lúc đổi, có thể phóng vào trước */
   show(v: View, fade = 0) {
-    if (this.view === v) return
-    if (!fade || !this.view) {
+    // lệnh mới nhất thắng: bỏ lần chuyển cảnh đang chờ, để bấm nhanh không bị kẹt ở cảnh cũ
+    clearTimeout(this.turning)
+    if (this.view === v || !fade || !this.view) {
       this.view = v
+      this.veil.classList.remove('on')
       return
     }
     this.veil.classList.add('on')
-    setTimeout(() => {
+    this.turning = setTimeout(() => {
       this.view = v
       this.last = 0
       setTimeout(() => this.veil.classList.remove('on'), 60)

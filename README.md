@@ -1,6 +1,6 @@
 # Phố Ẩm Thực
 
-Game web quản lý chuỗi nhà hàng có cạnh tranh đất đai. Bạn là ông bà chủ: chọn hướng ẩm thực, học món, thuê và rèn người, bày trí quán, lên Sao Bếp Vàng, mua đất, đấu giá và thâu tóm. Nhân viên tự làm mọi việc trong quán, bạn không bao giờ phải bấm để nấu hay bưng bê. Hình 3D chạy thẳng trong trình duyệt.
+Game web quản lý chuỗi nhà hàng có cạnh tranh đất đai. Bạn là ông bà chủ: chọn hướng ẩm thực, học món, thuê và rèn người, bày trí quán, lên Sao Bếp Vàng, mua đất, đấu giá và thâu tóm. Nhân viên tự làm mọi việc trong quán, bạn không bao giờ phải bấm để nấu hay bưng bê. Hình 3D chạy thẳng trong trình duyệt web, hợp nhất với máy tính.
 
 ![Quán ăn buổi sáng](docs/anh/3d-quan-sang.jpg)
 
@@ -46,18 +46,47 @@ Một ngày dài 3 phút: 2 phút mở cửa, 1 phút đóng cửa.
 
 Mẹo cho người mới:
 
-- Quán bắt đầu có 500 xu, một đầu bếp và một phục vụ. Nên thuê thêm người dọn bàn và mua một bàn 4 chỗ để đón khách gia đình.
+- Bấm **Chơi ngay** là vào ván với thiết lập mặc định. Khách đầu tiên trả tiền sau chừng 15 giây ở tốc độ x1.
+- Thẻ **Mục tiêu tiếp theo** ở góc trên bên trái luôn ghi một việc nên làm. Bấm vào thẻ là mở đúng màn hình.
+- Quán bắt đầu có 500 xu, một đầu bếp và một phục vụ. Nên thuê thêm người dọn bàn trước. Ba ngày đầu, hoặc tới khi quán đạt cấp 3, chưa phải trả lương.
+- Mua bàn thì nhớ mua ghế, bàn không ghế không ai ngồi được. Bàn 4 chỗ mới đón được khách gia đình.
 - Đọc phần **Điểm nghẽn** trong Báo cáo và sửa đúng chỗ đó trước.
-- Quán cấp 5 thì được mở quán thứ hai. Vay ngân hàng để mở quán là hợp lý nếu trả được sớm.
+- Vay ngân hàng để mở quán thứ hai là hợp lý nếu trả được sớm.
 - Trước khi mua đất, mở Bản đồ và bấm các lớp Mật độ, Thu nhập, Giá đất, Cạnh tranh. Bấm vào một lô để xem khoảng lãi ước tính.
 - Kéo để xoay, lăn chuột hoặc chụm hai ngón để phóng to. Đã phóng to thì kéo để dời khung nhìn, xoay bằng chuột phải hoặc hai nút xoay ở góc màn hình.
 
+### Tính năng mở dần
+
+Mỗi phần mở ra khi nhà hàng đầu tiên lên cấp, kèm một thẻ giới thiệu ngắn bỏ qua được. Phần chưa mở vẫn hiện mờ và ghi cấp cần đạt.
+
+| Cấp | Mở phần |
+|---|---|
+| 2 | Cửa hàng và sắp xếp quán |
+| 3 | Bản đồ và mua đất |
+| 4 | Nâng sao, đập thẻ |
+| 5 | Mở thêm quán, quán món phụ, ngân hàng |
+| 6 | Đấu giá khu đặc biệt, mua lại quán của nhà đầu tư nhỏ |
+| 8 | Thâu tóm |
+
+Ván ngắn thì các mốc thấp hơn: ở ván 1 giờ là 2, 3, 3, 4, 5, 6. Ai quen rồi thì chọn **Mở hết tính năng từ đầu** lúc tạo ván, áp dụng cho cả phòng.
+
+### Đối thủ chính và nhà đầu tư nhỏ
+
+- **Đối thủ chính:** 2 đến 6 chỗ, người hoặc máy, mặc định 4. Chỉ họ tranh ngôi đầu.
+- **Nhà đầu tư nhỏ:** 0 đến 8 người, mặc định 6, luôn do máy chơi. Cùng số vốn và cùng luật, nhưng tối đa 3 quán, không thâu tóm và không vào khu đặc biệt. Tổng cả hai loại không quá 12.
+- Có đất kề bên thì hỏi mua lại được quán của họ, giữ nguyên cấp, đồ đạc và nhân viên. Quán đang lãi đòi 130 đến 180% giá trị, quán khó khăn đòi 90%. Nhiều người cùng muốn thì đấu giá. Mỗi người mua lại tối đa một quán trong 5 ngày.
+
+### Các phần khác
+
 | Việc | Cách làm |
 |---|---|
+| **Cấp nhà đầu tư** | Một thang 30 cấp cho mỗi ván, gộp luôn thành tựu. Mỗi cấp tặng 2 kim cương, cấp chia hết cho 5 tặng 5. Có danh hiệu và khung tên, không làm quán mạnh hơn. |
+| **Kim cương** | Chỉ mua đồ làm đẹp: đồng phục, biển hiệu, mặt tiền, hiệu ứng đập thẻ, khung tên, vài món trang trí. Bấm **Ngắm thử** để xem trước khi mua. Không đổi ra xu, không nạp tiền. |
+| **Khách quen** | 24 người, ai cũng có món ruột. Phục vụ tốt 2 và 5 lần thì họ kể chuyện, đủ 9 lần thì tặng món kỷ niệm để bày trong quán. Khách thân rủ thêm bạn và boa 8%. Xem ở **Hồ sơ → Khách quen**. |
 | **Món ăn** | 4 hướng: châu Á, châu Âu, châu Mỹ, Trung Đông và châu Phi. Mỗi hướng 100 món (40 bình dân, 35 trung lưu, 25 sang trọng), học dần bằng xu. Thêm 4 món cơ bản có sẵn và 60 món của 5 loại quán phụ. |
 | **Cấp quán** | Tăng khi phục vụ khách, tối đa 20. Số món bán cùng lúc tăng từ 4 đến 20. Món trung lưu mở ở cấp 8. |
 | **Được công nhận** | Cấp 15 và danh tiếng từ 4,0 thì mời được nhà phê bình đến chấm một ngày. Đạt thì mở món sang trọng. |
-| **Sao Bếp Vàng** | Đã công nhận, cấp 20, phòng rộng nhất và đủ xu. Tối đa 10 sao. Mỗi sao cho 5 đá quý, thêm 1 xu mỗi suất bán ra, đông khách hơn và không bị thâu tóm. |
+| **Sao Bếp Vàng** | Đã công nhận, cấp 20, phòng rộng nhất và đủ xu. Tối đa 10 sao. Mỗi sao cho 5 kim cương, thêm 1 xu mỗi suất bán ra, đông khách hơn và không bị thâu tóm. |
 | **Nhân viên** | 7 bậc C, B, A, S, SS, SSS, SSS+; mỗi bậc 5 sao; 10 cấp. Đủ 5 sao thì đập thẻ để lên bậc. |
 | **Cửa hàng** | Bàn, ghế, bếp, đồ trang trí sàn và tường, kiểu lát sàn, kiểu tường. Bấm **Sắp xếp** để kéo thả, xoay, cất kho hoặc dùng mẫu có sẵn. |
 | **Khu đặc biệt** | Trung tâm, hành chính, nhà giàu chỉ bán qua đấu giá 4 ngày một phiên. Muốn xây cần quán đầu tiên cấp 15, cấp 10, hoặc được công nhận. |
@@ -104,11 +133,31 @@ Bản mô tả để ngỏ các điểm sau, và đây là cách game đang làm
 - Mua đồ, học món, lên sao nhân viên và đập thẻ có hiệu lực ngay. Mua đất, xây, mở rộng phòng, đào tạo đặt lúc mở cửa thì thành kế hoạch, tự làm khi đóng cửa.
 - Đồ mới mua tự vào chỗ trống, hết chỗ thì vào kho. Ghế tự xếp vào bàn. Mỗi cỡ phòng có giới hạn số bàn, bếp và đồ trang trí.
 - Vị trí đồ chỉ để ngắm, không ảnh hưởng tốc độ. Chỉ lưu được khi có bếp, bàn, quầy, tủ lạnh và mọi thứ đều có lối đi.
-- Bán lại đồ được 50% xu. Đồ mua bằng đá quý thì bỏ đi không được hoàn.
-- Đá quý chỉ kiếm được trong ván, chỉ mua đồ trang trí, không đổi thành xu và không tính vào tài sản.
+- Bán lại đồ được 50% xu. Đồ mua bằng kim cương thì bỏ đi không được hoàn.
+- Kim cương chỉ kiếm được trong ván, không đổi thành xu và không tính vào tài sản.
+- Mặt tiền chỉ thấy trên bản đồ, nên khi ngắm thử mặt tiền thì game tự mở bản đồ.
+
+**Người mới bắt đầu**
+- Chợ việc ba ngày đầu có nhiều người dọn bàn và thu ngân hơn, vì quán nào cũng cần hai nghề này trước.
+- Học món mới khi thực đơn đã đầy thì món mới thay món cơ bản kém lời nhất. Món đã bỏ tiền học thì không bị gỡ.
+- Mỗi lúc chỉ có một mục tiêu, chọn theo tình trạng thật của quán (thiếu người, hết bàn, sắp mở phần mới...). Thưởng tối đa 4 lần mỗi ngày. Đầu ngày, mục tiêu không còn hợp thì được đổi. Máy cũng nhận thưởng theo cùng luật.
+- Trước ngày bắt đầu trả lương, game nhắc trước một ngày.
+
+**Đối thủ và nhà đầu tư nhỏ**
+- Chỗ khởi đầu của đối thủ chính được bốc thăm mỗi ván. Các chỗ này đã được đo để ngang sức nhau.
+- Nhiều máy cùng tới lượt thì bốc thăm thứ tự, để không máy nào luôn được thấy giá của máy khác rồi mới trả.
+- Nhà đầu tư nhỏ mở quán đầu tiên ở ngoại ô, cách nhà đối thủ chính ít nhất 5 lô khi còn chỗ. Hết chỗ thì mới vào khu phố.
+- Tất cả nhà đầu tư nhỏ dùng chung một màu xám nâu kèm tên. Sáu đối thủ chính có sáu màu và sáu biểu tượng riêng.
+- Tin của người khác được gom vào **Tin trong phố**. Chỉ chuyện liên quan tới bạn mới hiện thành thông báo.
+- Mỗi chủ đất nhận tối đa một đề nghị thâu tóm trong 3 ngày. Vừa trả phí giữ đất trong 10 ngày thì lần sau chỉ trả một nửa.
+- Thắng nhờ đất cần 50% số lô khi có 2 đến 4 đối thủ chính, 40% khi có 5, 35% khi có 6.
+
+**Bốn ca và thời tiết**
+- Sáng 5 đến 10 giờ, trưa 10 đến 14 giờ, chiều 14 đến 18 giờ, sau đó là tối. Ánh sáng, nhạc nền và lượng khách đổi theo ca. Lượng khách theo giờ cao điểm của từng khu.
+- Mưa chỉ có khi sự kiện mưa bão diễn ra. Khách và người đi đường cầm ô, mặt đường ướt.
 
 **Khu vực và khách**
-- Thành phố đối xứng bốn phía để chỗ ngồi nào cũng công bằng. Mật độ và thu nhập của lô đổi dần theo dự án quy hoạch, giá đất nhích theo mỗi ngày chứ không nhảy một lần.
+- Thành phố đối xứng bốn phía. Mật độ và thu nhập của lô đổi dần theo dự án quy hoạch, giá đất nhích theo mỗi ngày chứ không nhảy một lần.
 - Dự án giải tỏa chỉ làm khu đó vắng khách một thời gian, không lấy đất hay quán của ai.
 - Độ đói, tiền mang theo và số quán đã ghé đi cùng từng nhóm khách. Lượng khách ra đường tự chỉnh để tổng chi tiêu cả thành phố gần bằng lúc mỗi người chỉ ăn một quán.
 - Quán mở sau được thừa hưởng 40% số cấp của quán giỏi nhất, để mở quán ở khu mới không phải làm lại từ đầu.
@@ -133,7 +182,6 @@ Bản mô tả để ngỏ các điểm sau, và đây là cách game đang làm
 - Người đăng ký trước được tính là đang dẫn đầu ở giá khởi điểm. Tiền đang dẫn đầu bị giữ lại, không tiêu việc khác được.
 - Lô ở khu đặc biệt không ai mua thì vẫn thuộc thành phố và có thể lên sàn ở phiên sau.
 - Công trình phụ phục vụ quán gần nhất của cùng chủ. Mỗi quán lo được tối đa 2 quầy mang đi. Mỗi người chỉ có một trường đào tạo.
-- 2 và 4 người chơi bắt đầu đối xứng, ai cũng có một láng giềng gần. 3 người thì cách đều nhau.
 
 **Thâu tóm và phá sản**
 - Bên thâu tóm phải đặt cọc đủ tiền. Phí giữ đất là 30% giá đề nghị và nộp cho thành phố.
@@ -148,7 +196,7 @@ Bản mô tả để ngỏ các điểm sau, và đây là cách game đang làm
 **Thời gian và online**
 - Ván dài thì mọi khoản đầu tư đắt hơn và lên cấp chậm hơn, để cuối ván vẫn còn việc để làm. Riêng giá Sao Bếp Vàng giữ nguyên, nên 10 sao chỉ hợp với ván từ 10 giờ.
 - Trong phòng chờ, mỗi người tự chọn hướng ẩm thực. Máy chọn hướng chưa ai dùng.
-- Ván lưu từ bản cũ không mở được ở bản này.
+- Ván lưu từ bản liền trước mở được và tự chuyển sang luật mới. Ván cũ hơn thì game báo rõ lý do và giữ nguyên tệp.
 - Khi người chơi đang có đấu giá, thâu tóm hoặc đăng ký đất, tốc độ tự về x1 để kịp quyết định.
 - Bỏ phiếu chỉ tính người đang kết nối và chưa phá sản, trong 30 giây.
 - Hết giờ, chỉ cần một người chọn kết thúc là ván kết thúc. Kết quả ở mốc cũ vẫn được giữ.
@@ -162,7 +210,7 @@ Bản mô tả để ngỏ các điểm sau, và đây là cách game đang làm
 | `npm run dev` | Chạy máy chủ và giao diện, tự tải lại khi sửa mã, ở <http://localhost:5173> |
 | `npm test` | Toàn bộ kiểm thử |
 | `npm run typecheck` | Kiểm tra kiểu |
-| `npm run simulate -- 144` | Mô phỏng 144 ván toàn máy. Thêm `kho` hoặc `h=1,3` để lọc |
+| `npm run simulate -- 144` | Mô phỏng 144 ván toàn máy. Thêm `kho`, `h=1,3` (giờ), `n=2,4,6` (đối thủ chính), `m=0,6` (nhà đầu tư nhỏ) để lọc |
 | `node scripts/perf.ts` | Đo tốc độ máy chủ khi thành phố có 100 quán |
 | `npm run build` | Đóng gói giao diện vào `dist` |
 

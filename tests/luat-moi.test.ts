@@ -427,3 +427,20 @@ describe('lưu và tải ván với luật mới', () => {
   })
 })
 void makeBranch
+
+describe('sửa sau khi chơi thử như người mới', () => {
+  it('học món khi thực đơn đầy thì món mới thay một món cơ bản, không gỡ món đã mua', () => {
+    const s = game(2, 3, 5)
+    const b = s.branches.find((x) => x.owner === 0)!
+    const size = b.menu.length
+    s.players[0]!.cash = 5000
+    const list = Object.values(DISH).filter((d) => d.cuisine === b.kind && d.scale === 'binhDan').slice(0, size + 1)
+    for (const d of list) expect(applyAction(s, 0, { type: 'buyDish', dish: d.id }).ok).toBe(true)
+    expect(b.menu.length).toBe(size)
+    expect(b.menu).toEqual(list.slice(0, size).map((d) => d.id))
+  })
+  it('chợ việc mấy ngày đầu đủ người dọn bàn cho mọi chủ quán', () => {
+    const s = game(4, 3, 9)
+    expect(s.market.filter((c) => c.role === 'cleaner').length).toBeGreaterThanOrEqual(s.players.length)
+  })
+})

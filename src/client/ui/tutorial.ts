@@ -1,3 +1,4 @@
+import { DISH } from '../../shared/data/dishes.ts'
 import { FEATURE_INFO } from '../../shared/rules/unlock.ts'
 import type { Feature } from '../../shared/types.ts'
 import type { ClientView } from '../../shared/view.ts'
@@ -14,7 +15,7 @@ interface Step {
 export const TUTORIAL: Step[] = [
   { title: 'Chào ông bà chủ!', text: 'Khách đầu tiên đang vào quán. Nhân viên tự ghi món, nấu, bưng và thu tiền, bạn chỉ việc ra quyết định. Thẻ Mục tiêu ở góc trên bên trái luôn chỉ việc nên làm tiếp.' },
   { title: 'Tuyển thêm người', text: 'Phục vụ đang phải kiêm dọn bàn và thu ngân nên chậm. Mở Nhân sự, sang Chợ việc và mời một người Dọn bàn. Mấy ngày đầu bạn chưa phải trả lương.', nav: 'nhansu', done: (v) => v.me.staff.length > 2 || v.market.some((m) => m.myOffer !== null) },
-  { title: 'Học món mới', text: 'Quán mới có vài món cơ bản. Mở Thực đơn, sang Học món để mua thêm món của hướng ẩm thực mình chọn. Lên cấp thì bán được nhiều món hơn.', nav: 'thucdon', done: (v) => S.panel === 'thucdon' && (S.menuTab === 'mon' || v.me.owned.length > 6) },
+  { title: 'Học món mới', text: 'Quán mới có vài món cơ bản. Mở Thực đơn, sang Học món để mua thêm món của hướng ẩm thực mình chọn. Lên cấp thì bán được nhiều món hơn.', nav: 'thucdon', done: (v) => v.me.owned.some((id) => DISH[id]!.learn > 0) },
   { title: 'Đọc báo cáo', text: 'Khi đóng cửa, sổ thu chi cho biết lãi lỗ và điểm nghẽn. Sửa đúng điểm nghẽn là cách lớn nhanh nhất. Phục vụ khách thì nhà hàng lên cấp và mở thêm nhiều phần mới.', nav: 'baocao' },
 ]
 export function coach(v: ClientView): string {

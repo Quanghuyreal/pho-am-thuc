@@ -76,6 +76,7 @@ export function staffPanel(v: ClientView): string {
       })
       .join('')
     const total = v.market.filter(ok).length
+    if (!total) body += '<div class="box">Hôm nay chợ không có ai đúng bộ lọc này. Chợ có người mới mỗi sáng.</div>'
     if (total > S.more) body += `<button data-do="more">Xem thêm (còn ${total - S.more})</button>`
   } else {
     body = '<div class="tip small">Nhân viên đang chán nản ở quán đối thủ. Cuối ngày họ sẽ sang nếu chủ cũ không kịp tăng lương. Người từ bậc S trở lên thì phải bồi thường cho chủ cũ một nửa số xu đã đầu tư.</div>'

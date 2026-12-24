@@ -130,7 +130,11 @@ io.on('connection', (socket) => {
   })
   on('join', (m: { code: string; name: string; shop: string; cuisine: string }) => {
     const r = findRoom(m.code)
-    if (!r) return no('Không tìm thấy phòng với mã này.')
+    if (!r) {
+      // ván cũ không mở được thì nói rõ lý do cho đúng người từng chơi ván đó
+      const old = store.index.get(String(m.code ?? '').trim().toUpperCase())
+      return no(old?.problem && old.tokens.includes(token) ? old.problem : 'Không tìm thấy phòng với mã này.')
+    }
     if (conn.room === r) return { ok: true, code: r.code }
     const mine = r.seats.findIndex((s) => s.token === token)
     if (mine < 0) {

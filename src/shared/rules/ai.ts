@@ -11,7 +11,7 @@ import { chainOf, demandMap, fitCurve, GUESTS, levelOf, matureShop, menuMargin, 
 import { isSpecial, neighbors } from './land.ts'
 import { costMul, dishCost } from './pace.ts'
 import { startLevel, bestMenu, dishFits, dishLock, inviteCost, starCost, starterMenu } from './progress.ts'
-import { rnd } from './rng.ts'
+import { rnd, rndInt } from './rng.ts'
 import { thinkSmall } from './smallAi.ts'
 import { enhanceCost, enhanceRate, MAX_RARITY, staffSpeed, starUpCost } from './staff.ts'
 
@@ -791,10 +791,15 @@ export function aiTick(state: GameState) {
   if (state.status !== 'playing') return
   const hot = state.landRequests.length || state.auctions.length || state.takeovers.length || state.buyouts.length
   const second = state.clock % 1 === 0
-  for (const p of state.players) {
-    if (p.bankrupt || !(p.isAI || p.substitute)) continue
+  // nhiều máy cùng tới lượt thì bốc thăm thứ tự, để ghế sau không luôn được thấy giá của ghế trước
+  const turn = state.players.filter((p) => !p.bankrupt && (p.isAI || p.substitute) && (state.clock >= p.nextThink || (hot && second && p.small === null && (state.clock + p.id) % 3 === 0)))
+  for (let i = turn.length - 1; i > 0; i--) {
+    const j = rndInt(state, 0, i)
+    ;[turn[i], turn[j]] = [turn[j]!, turn[i]!]
+  }
+  for (const p of turn) {
+    if (p.bankrupt) continue
     if (p.small !== null) {
-      if (state.clock < p.nextThink) continue
       // mỗi buổi nghĩ một lần là đủ
       const rest = state.phase === 'open' ? CONFIG.time.openSeconds - state.phaseTime : CONFIG.time.closedSeconds - state.phaseTime
       p.nextThink = state.clock + rest + 5 + Math.floor(rnd(state) * 25)

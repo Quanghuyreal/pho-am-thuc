@@ -35,7 +35,7 @@ function dishCard(v: ClientView, b: MyBranch, d: Dish): string {
   const cost = dishCost(v, d.id)
   const full = b.menu.length >= b.menuSlots
   const btn = own
-    ? `<button class="${on ? 'on' : 'good'}" ${lock || (!on && full) ? 'disabled' : ''} ${act({ type: 'setMenu', branch: b.id, dish: d.id, on: !on })}>${on ? 'Đang bán' : full ? 'Thực đơn đầy' : 'Bán món này'}</button>`
+    ? `<button class="${on ? 'on' : 'good'}" ${lock || (!on && full) ? 'disabled' : ''} ${act({ type: 'setMenu', branch: b.id, dish: d.id, on: !on })}>${on ? 'Đang bán' : full ? 'Thực đơn đầy, bỏ bớt một món' : 'Bán món này'}</button>`
     : lock
       ? `<span class="small minus">${lock}</span>`
       : `<button class="gold" ${free(v) >= cost ? '' : 'disabled'} ${act({ type: 'buyDish', dish: d.id })}>Học, ${xu(cost)}</button>`

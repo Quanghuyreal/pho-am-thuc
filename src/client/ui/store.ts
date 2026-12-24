@@ -15,7 +15,7 @@ import { ICON } from './icons.ts'
 const gem = (n: number) => `<span class="gem">${ICON.da}${n}</span>`
 const effect = (i: ShopItem) =>
   i.group === 'hieuUng' ? 'Hiện khi bạn đập thẻ' : i.group === 'khungTen' ? 'Hiện quanh tên bạn, ai cũng thấy' : STYLE_GROUPS.includes(i.group) ? 'Mua một lần, dùng cho mọi quán' :
-  i.group === 'ban' ? `Đủ chỗ cho ${i.seats} ghế` : i.group === 'ghe' ? (i.comfort ? `Khách kiên nhẫn hơn ${Math.round(i.comfort * 100)}%` : 'Ghế thường') : i.group === 'bep' ? (i.speed! > 1 ? `Nấu nhanh hơn ${Math.round((i.speed! - 1) * 100)}%` : 'Bếp thường') : 'Để ngắm cho đẹp'
+  i.group === 'ban' ? `Đủ chỗ cho ${i.seats} ghế, ghế mua riêng` : i.group === 'ghe' ? (i.comfort ? `Khách kiên nhẫn hơn ${Math.round(i.comfort * 100)}%` : 'Ghế thường') : i.group === 'bep' ? (i.speed! > 1 ? `Nấu nhanh hơn ${Math.round((i.speed! - 1) * 100)}%` : 'Bếp thường') : 'Để ngắm cho đẹp'
 
 function card(v: ClientView, b: MyBranch, i: ShopItem, items: Placed[], chairs: Record<string, number>): string {
   const g = i.group
@@ -50,6 +50,14 @@ function card(v: ClientView, b: MyBranch, i: ShopItem, items: Placed[], chairs: 
   return `<div class="dcard ${i.gem ? 'gemmy' : ''}">${pic}<div class="b">${i.name}</div><div class="small soft">${effect(i)}</div>${look}${btn}${sold}</div>`
 }
 
+/** Bàn chưa đủ ghế thì khách không ngồi được: nhắc ngay và cho mua đủ bằng một nút */
+export function chairBox(v: ClientView, b: MyBranch) {
+  const need = b.seatMax - b.chairs
+  if (need <= 0) return ''
+  const cost = need * itemCost(v, 'gheGo')
+  return `<div class="tip"><b>Bàn đang thiếu ${need} ghế.</b> Bàn không có ghế thì khách không ngồi được.<button class="good" ${free(v) < cost ? 'disabled' : ''} ${act({ type: 'buyItem', branch: b.id, item: 'gheGo', n: need })}>Mua đủ ${need} ghế gỗ, ${xu(cost)}</button></div>`
+}
+
 /** Trả một quán về kiểu mặc định */
 function plain(v: ClientView, b: MyBranch, g: string) {
   if (g === 'hieuUng') return v.me.cardFx ? `<button ${act({ type: 'wear', slot: 'cardFx', item: '' })}>Về hiệu ứng thường</button>` : ''
@@ -72,7 +80,7 @@ export function storePanel(v: ClientView): string {
   else {
     const stored = live.items.filter((x) => !x.on)
     const seats = g === 'ghe' ? `<div class="small ${b.seats < b.seatMax ? 'minus' : 'soft'}">Các bàn chứa được ${b.seatMax} ghế, đang có ${b.chairs}. Ghế tự xếp vào bàn.</div>` : g === 'ban' ? `<div class="small soft">Đang bày ${live.items.filter((x) => x.on && groupOf(x.t) === 'ban').length}/${b.tableMax} bàn. Bàn từ ${CONFIG.customers.familySeats} ghế mới đón được khách gia đình.</div>` : g === 'bep' ? `<div class="small soft">Đang có ${b.stoves.length}/${b.stoveMax} bếp. Mỗi đầu bếp cần một bếp.</div>` : ''
-    body = `${seats}<div class="dgrid">${SHOP.filter((i) => i.group === (g as ShopGroup)).map((i) => card(v, b, i, live.items, live.chairs)).join('')}</div>${stored.length ? `<div class="tip small">Trong kho có ${stored.length} món: ${[...new Set(stored.map((x) => ITEM[x.t]?.name ?? x.t))].join(', ')}.</div>` : ''}${STYLE_GROUPS.includes(g as ShopGroup) ? plain(v, b, g) + (SHOP.some((i) => i.group === g && i.gem) ? '<div class="small soft">Kim cương có được khi lên cấp nhà đầu tư và khi quán lên Sao Bếp Vàng. Không mua được bằng xu và không đổi ra xu.</div>' : '') : '<button class="good" data-do="arrange">Sắp xếp quán</button>'}`
+    body = `${g === 'ban' ? chairBox(v, b) : ''}${seats}<div class="dgrid">${SHOP.filter((i) => i.group === (g as ShopGroup)).map((i) => card(v, b, i, live.items, live.chairs)).join('')}</div>${stored.length ? `<div class="tip small">Trong kho có ${stored.length} món: ${[...new Set(stored.map((x) => ITEM[x.t]?.name ?? x.t))].join(', ')}.</div>` : ''}${STYLE_GROUPS.includes(g as ShopGroup) ? plain(v, b, g) + (SHOP.some((i) => i.group === g && i.gem) ? '<div class="small soft">Kim cương có được khi lên cấp nhà đầu tư và khi quán lên Sao Bếp Vàng. Không mua được bằng xu và không đổi ra xu.</div>' : '') : '<button class="good" data-do="arrange">Sắp xếp quán</button>'}`
   }
   return `${head('Cửa hàng')}<div class="body"><div class="row sp"><span class="b">Bạn có ${xu(free(v))}</span>${gem(v.me.gems)}</div>${branchTabs(v)}<div class="small b">Để quán chạy tốt</div>${row([...all.filter(([k]) => !pretty.includes(k as ShopGroup)), ...(isSnack(b.kind) ? [] : [['sao', 'Lên Sao Bếp Vàng'] as [string, string]])])}<div class="small b">Làm đẹp</div>${row(all.filter(([k]) => pretty.includes(k as ShopGroup)))}${S.preview && ITEM[S.preview] ? `<div class="tip row sp"><span>Đang ngắm thử <b>${ITEM[S.preview]!.name}</b>. Chỉ mình bạn thấy.</span><button data-do="preview" data-id="${S.preview}">Thôi ngắm</button></div>` : ''}${body}</div>`
 }

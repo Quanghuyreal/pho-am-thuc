@@ -58,8 +58,14 @@ export function createGame(setup: { hours: number; players: PlayerSetup[]; small
   state.nextEvent = planEvent(state, 1, null)
   state.nextProject = rndInt(state, CONFIG.projects.firstDay[0]!, CONFIG.projects.firstDay[1]!)
   const ready = CUISINES.filter((c) => CUISINE_DISHES[c].length)
+  // các chỗ khởi đầu ngang sức nhau; ai ngồi chỗ nào thì bốc thăm mỗi ván
+  const spots = [...CONFIG.land.starts[players.length]!]
+  for (let i = spots.length - 1; i > 0; i--) {
+    const j = rndInt(state, 0, i)
+    ;[spots[i], spots[j]] = [spots[j]!, spots[i]!]
+  }
   players.forEach((s, i) => {
-    const [x, y] = CONFIG.land.starts[players.length]![i]!
+    const [x, y] = spots[i]!
     settle(state, i, { ...s, shop: s.shop ?? START_SHOPS[i]!, cuisine: s.cuisine ?? ready[i % ready.length]! }, state.lots[lotId(x, y)]!)
   })
   for (let i = 0; i < smalls; i++) spawnSmall(state, players.length + i)

@@ -20,6 +20,8 @@ export interface Result extends Job {
   winner: Personality | null
   /** chỗ ngồi thắng, chỗ đứng cuối nửa ván có thắng hoặc thoát đáy không */
   winSeat: number | null
+  /** vị trí khởi đầu thắng, theo thứ tự trong CONFIG.land.starts */
+  winSpot: number | null
   lastHalf: 'thang' | 'thoat' | 'cuoi' | null
   /** số lần mua lại quán của nhà đầu tư nhỏ: cả ván và riêng người thắng */
   buyouts: number
@@ -63,6 +65,7 @@ export function runGame(job: Job): Result {
   const t0 = performance.now()
   const state = createGame({ hours: job.hours, seed: job.seed, small: job.small, players: job.people.map((p, i) => ({ name: `Máy ${i + 1}`, isAI: true, aiLevel: job.level, personality: p, cuisine: job.cuisines[i] })) })
   const mains = state.players.slice(0, state.mains)
+  const spots = mains.map((p) => { const l = state.lots[state.branches.find((b) => b.owner === p.id)!.lot]!; return CONFIG.land.starts[mains.length]!.findIndex(([x, y]) => x === l.x && y === l.y) })
   let lastSeat: number | null = null
   const bought = state.players.map(() => 0)
   let smallLeft = 0
@@ -156,7 +159,7 @@ export function runGame(job: Job): Result {
   const decidedEarly = state.day <= half || (halfRatio >= 2 && halfLeader === winner)
   const order = ranking(state)
   return {
-    ...job, winner, winSeat: state.winner, buyouts: bought.reduce((a, x) => a + x, 0), winBuyouts: state.winner === null ? 0 : bought[state.winner]!, smallLeft, slowDay,
+    ...job, winner, winSeat: state.winner, winSpot: state.winner === null ? null : spots[state.winner]!, buyouts: bought.reduce((a, x) => a + x, 0), winBuyouts: state.winner === null ? 0 : bought[state.winner]!, smallLeft, slowDay,
     lastHalf: lastSeat === null ? null : state.winner === lastSeat ? 'thang' : order[order.length - 1]!.player !== lastSeat ? 'thoat' : 'cuoi',
     allOpen: opened.reduce((a, x) => a + (x || state.totalDays), 0) / opened.length, rank: mains.reduce((a, p) => a + p.rank, 0) / mains.length,
     winCuisine, growth, reason: state.endReason, day: state.day, days: state.totalDays, halfLeader, halfRatio, decidedEarly, curve, takeovers, auctions, bankSales, zones, trips, spend, snackShare: snack / Math.max(1, allProfit), winZone: state.winner === null ? null : (Object.entries(mine[state.winner]!).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null), ms: performance.now() - t0,
@@ -242,6 +245,8 @@ function report(rs: Result[], errors: string[], sec: number, verbose: boolean) {
     if (ns.length === 1) {
       const k = ns[0]!
       const seat = Array.from({ length: k }, (_, i) => g.filter((r) => r.winSeat === i).length)
+      const spot = Array.from({ length: k }, (_, i) => g.filter((r) => r.winSpot === i).length)
+      console.log(`  thắng theo vị trí khởi đầu: ${CONFIG.land.starts[k]!.map((q, i) => `(${q}) ${pc(spot[i]!, g.length)}`).join(' / ')} (cao nhất gấp ${((Math.max(...spot) * k) / g.length).toFixed(2)} lần)`)
       console.log(`  thắng theo chỗ ngồi: ${seat.map((x) => pc(x, g.length)).join(' / ')} (trung bình ${pc(1, k)}, cao nhất gấp ${((Math.max(...seat) * k) / g.length).toFixed(2)} lần)`)
     }
     // tính cách có thể ngồi nhiều chỗ nên so theo số lượt ngồi

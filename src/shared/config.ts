@@ -186,6 +186,8 @@ export const CONFIG = {
     /** Chợ đông hơn khi thành phố có nhiều quán */
     marketPerShop: 0.35,
     marketMax: 52,
+    /** số ngày đầu chợ việc có nhiều người dọn bàn, thu ngân */
+    marketEarlyDays: 3,
     cap: [6, 8, 11, 14, 18],
     poachPayFrom: 3,
     poachPayShare: 0.5,

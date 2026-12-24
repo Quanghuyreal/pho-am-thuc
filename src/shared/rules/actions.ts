@@ -468,9 +468,19 @@ function run(state: GameState, player: number, a: Action): ActionResult {
       p.cash -= cost
       p.owned.push(d.id)
       gainXp(state, p, 'mon')
-      for (const b of open1) if (b.menu.length < menuSlots(b)) b.menu.push(d.id)
+      // thực đơn đầy thì món mới thay món cơ bản kém lời nhất; món đã bỏ tiền học thì không tự ý gỡ
+      let out = ''
+      for (const b of open1) {
+        if (b.menu.length >= menuSlots(b)) {
+          const weak = b.menu.filter((id) => !DISH[id]!.learn).sort((x, y) => DISH[x]!.price - DISH[x]!.cost - DISH[y]!.price + DISH[y]!.cost)[0]
+          if (!weak) continue
+          b.menu.splice(b.menu.indexOf(weak), 1)
+          out ||= DISH[weak]!.name
+        }
+        b.menu.push(d.id)
+      }
       dropCache(state)
-      return ok(`Đã học được món ${d.name}!`)
+      return ok(out ? `Đã học được món ${d.name}, bán thay cho ${out}.` : `Đã học được món ${d.name}!`)
     }
     case 'setMenu': {
       const b = myBranch(a.branch)

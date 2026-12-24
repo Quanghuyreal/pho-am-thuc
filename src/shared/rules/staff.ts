@@ -135,10 +135,13 @@ export function makeCandidate(state: GameState, role: Role): Candidate {
 }
 
 const CYCLE: Role[] = ['chef', 'waiter', 'cleaner', 'cashier', 'chef', 'waiter', 'manager', 'chef', 'waiter', 'cleaner', 'chef', 'waiter', 'cashier', 'manager', 'chef', 'waiter', 'cleaner', 'chef']
+/** Mấy ngày đầu ai cũng cần người dọn bàn và thu ngân cho quán đầu tiên, nên chợ có nhiều hai nghề này hơn */
+const EARLY: Role[] = ['cleaner', 'chef', 'waiter', 'cleaner', 'cashier', 'cleaner', 'waiter', 'chef', 'cleaner']
 export function refreshMarket(state: GameState) {
   const alive = state.players.filter((p) => !p.bankrupt).length
   const n = Math.min(S.marketMax, S.marketBase + S.marketPerPlayer * alive + Math.floor(S.marketPerShop * state.branches.length))
-  state.market = Array.from({ length: n }, (_, i) => makeCandidate(state, CYCLE[i % CYCLE.length]!))
+  const cycle = state.day <= S.marketEarlyDays ? EARLY : CYCLE
+  state.market = Array.from({ length: n }, (_, i) => makeCandidate(state, cycle[i % cycle.length]!))
   state.offers = []
   state.offerEnds = {}
 }

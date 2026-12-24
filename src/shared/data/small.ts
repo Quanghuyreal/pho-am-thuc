@@ -20,7 +20,7 @@ export const SMALL_INVESTORS: SmallInvestor[] = [
   s('bichTram', 'Bích Trâm', 'Tiệm Bánh Trâm Anh', 'banhNgot', 'Bánh ngọt nướng sớm', 5, 'Bánh ra lò lúc năm giờ, hết lúc chín giờ, không để qua đêm.'),
   s('ti', 'Anh Tí Kem Dừa', 'Kem Dừa Anh Tí', 'kem', 'Kem dừa', 6, 'Trời càng nắng tôi càng vui, xin lỗi mọi người trước.'),
   s('ngocLan', 'Ngọc Lan', 'Trà Sữa Lan Man', 'traSua', 'Trà sữa', 7, 'Ít đường hay nhiều đường, tôi nhớ hết khách quen.'),
-  s('sau', 'Ông Sáu Bún', 'Bún Ông Sáu', 'chauA', 'Bún nước', 8, 'Ba đời bán bún, tôi là đời biết tính sổ đầu tiên.'),
+  s('sau', 'Ông Tám Nước Lèo', 'Bún Ông Tám', 'chauA', 'Bún nước', 8, 'Ba đời bán bún, tôi là đời biết tính sổ đầu tiên.'),
   s('giao', 'Cậu Giao Hàng Hải', 'Bếp Xúc Xích Hải', 'chauAu', 'Đồ Âu ăn nhanh', 0, 'Tôi từng giao đồ ăn nên biết khách ghét nhất là chờ.'),
   s('linhBap', 'Linh Bắp Nướng', 'Bắp Nướng Linh', 'chauMy', 'Đồ nướng đường phố', 9, 'Khói bay tới đâu, khách theo tới đó.'),
   s('ram', 'Ông Ram Bánh Dẹt', 'Bếp Bánh Dẹt', 'trungDong', 'Bánh dẹt và đậu gà', 2, 'Bột phải nghỉ đủ giấc, người cũng vậy.'),
