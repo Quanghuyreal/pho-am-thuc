@@ -77,7 +77,7 @@ export function mapPanel(v: ClientView): string {
   const l = S.lot === null ? null : v.lots[S.lot]!
   const legend = `<div class="box"><table class="t2"><tr><th>Người chơi</th><th>Sao</th><th>Quán</th><th>Lô</th></tr>${v.players
     .map((p) => `<tr><td>${badge(v, p.id)} <b>${esc(p.name)}</b>${p.id === v.you ? ' (bạn)' : ''}${p.bankrupt ? ' <span class="minus">phá sản</span>' : ''}<div class="small soft">Danh tiếng ${dec(p.reputation)}${p.personality ? `. ${CONFIG.ai.personalities[p.personality].name}` : p.substitute ? '. Máy đang quản lý thay' : ''}</div></td><td>${p.stars}</td><td>${p.branches}</td><td>${p.lots}</td></tr>`)
-    .join('')}</table><div class="small soft" style="margin-top:6px">Sao là tổng Sao Bếp Vàng. Chiếm ${Math.ceil(v.lots.length * CONFIG.win.landShare)} lô là thắng ngay${v.totalDays ? '' : ' (không áp dụng ở chế độ Vô tận)'}.</div></div>`
+    .join('')}</table><div class="small soft" style="margin-top:6px">Sao là tổng Sao Bếp Vàng. Chiếm ${v.lotsToWin} lô là thắng ngay${v.totalDays ? '' : ' (không áp dụng ở chế độ Vô tận)'}.</div></div>`
   return `${head('Bản đồ')}<div class="body"><div class="row"><button class="grow" data-do="mapview" data-k="nha">Về quán tôi</button><button class="grow" data-do="mapview" data-k="all">Cả thành phố</button></div>${layerBox(v)}${l ? lotBox(v, l) : '<div class="tip">Chạm vào một lô đất để xem. Viền xanh lá là lô bạn mua được, biểu tượng búa là lô sắp hoặc đang đấu giá. Kéo để xoay, phóng to rồi thì kéo để di chuyển. Cuộn chuột hoặc chụm hai ngón để phóng to.</div>'}${news(v)}${plansBox(v)}${calendar(v)}${legend}</div>`
 }
 

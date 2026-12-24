@@ -11,6 +11,10 @@ export type BuildingType = 'branch' | 'snack' | 'kitchen' | 'garden' | 'parking'
 export type EventType = 'leHoi' | 'muaBao' | 'giaTang' | 'duLich' | 'phebinh'
 export type Personality = 'gomDat' | 'chamChut' | 'sanNguoi' | 'thauTom'
 export type AiLevel = 'de' | 'vua' | 'kho'
+/** Những phần của game mở dần theo cấp nhà hàng đầu tiên */
+export type Feature = 'cuaHang' | 'banDo' | 'nangSao' | 'moRong' | 'khuDacBiet' | 'thauTom'
+/** Nguồn điểm của cấp nhà đầu tư */
+export type XpSource = 'khach' | 'haiLong' | 'moQuan' | 'capQuan' | 'saoQuan' | 'nhanVien' | 'mon' | 'duAn' | 'thanhTuu'
 export type WagePolicy = 'thap' | 'chuan' | 'cao'
 
 export type TaskKind = 'cook' | 'takeOrder' | 'serve' | 'clean' | 'pay'
@@ -97,6 +101,10 @@ export interface Customer {
   t: number
   claimed: boolean
   trip: Trip
+  /** khách quen: số thứ tự trong danh sách khách quen */
+  reg?: number
+  /** nhóm khách đầu tiên của ván: món nấu và ăn nhanh hơn */
+  first?: boolean
 }
 
 /** Một chuyến đi ăn của một nhóm khách */
@@ -205,6 +213,10 @@ export interface Branch {
   menu: string[]
   priceMul: number
   delegated: boolean
+  /** đồ làm đẹp đang dùng: đồng phục, biển hiệu, mặt tiền; rỗng = kiểu mặc định */
+  uniform: string
+  sign: string
+  facade: string
   customers: Customer[]
   tables: Table[]
   stats: DayStats
@@ -293,6 +305,45 @@ export interface Player {
   reports: DayReport[]
   nextThink: number
   history: { day: number; assets: number }[]
+  /** nhà đầu tư nhỏ: mã nhân vật; null = đối thủ chính */
+  small: string | null
+  /** ngày vào ván và ngày rời ván (0 = còn chơi) */
+  joined: number
+  left: number
+  /** cấp cao nhất nhà hàng đầu tiên từng đạt; quyết định những phần đã mở */
+  best: number
+  /** từ ngày này mới phải trả lương */
+  wageStart: number
+  lastBuyout: number
+  /** ngày gần nhất nhận đề nghị thâu tóm, và ngày gần nhất trả phí giữ đất */
+  lastTargeted: number
+  lastDefend: number
+  /** cấp nhà đầu tư 1..30 và điểm đang có của cấp này */
+  rank: number
+  xp: number
+  xpFrom: Record<XpSource, number>
+  /** hiệu ứng đập thẻ và khung tên đang dùng */
+  cardFx: string
+  frame: string
+  goal: Goal | null
+  goalsDone: number
+  /** loại mục tiêu đã xong gần nhất và ngày xong, để không lặp lại ngay */
+  goalLog: Record<string, number>
+  /** khách quen: số lần được phục vụ tốt; đủ mốc thì kể thêm chuyện */
+  regulars: Record<string, number>
+  /** khách quen đã gặp hôm nay, và số mục tiêu đã thưởng hôm nay */
+  metToday: string[]
+  goalsToday: number
+}
+
+export interface Goal {
+  kind: string
+  /** quán hoặc nhân viên liên quan, nếu có */
+  arg: number
+  from: number
+  target: number
+  reward: number
+  day: number
 }
 
 export interface LandRequest {
@@ -304,7 +355,7 @@ export interface LandRequest {
 export interface Auction {
   id: number
   lot: number
-  source: 'empty' | 'bankrupt' | 'special' | 'bank'
+  source: 'empty' | 'bankrupt' | 'special' | 'bank' | 'buyout'
   startPrice: number
   price: number
   leader: number | null
@@ -323,6 +374,15 @@ export interface Takeover {
   endsIn: number
 }
 
+/** Lời mua lại quán của nhà đầu tư nhỏ đã được đồng ý, chờ xem có ai khác muốn mua không */
+export interface Buyout {
+  lot: number
+  seller: number
+  ask: number
+  offers: { player: number; price: number }[]
+  endsIn: number
+}
+
 export interface GameEvent {
   type: EventType
   startDay: number
@@ -336,6 +396,8 @@ export interface Notice {
   player: number | null
   tone: 'tin' | 'tot' | 'xau'
   text: string
+  /** tin chung nhưng liên quan trực tiếp tới những người này */
+  about?: number[]
 }
 
 export interface Ranking {
@@ -386,6 +448,12 @@ export interface GameState {
   /** phiên đấu giá khu đặc biệt sắp tới */
   schedule: { day: number; lots: number[] }
   takeovers: Takeover[]
+  buyouts: Buyout[]
+  /** mở hết tính năng ngay từ đầu */
+  openAll: boolean
+  /** số đối thủ chính lúc bắt đầu và số chỗ cho nhà đầu tư nhỏ */
+  mains: number
+  smalls: number
   event: GameEvent | null
   nextEvent: GameEvent
   projects: Project[]
@@ -424,7 +492,8 @@ export type Action =
   | { type: 'buyItem'; branch: number; item: string; n?: number }
   | { type: 'sellItem'; branch: number; id?: number; chair?: string }
   | { type: 'buyStyle'; item: string }
-  | { type: 'setStyle'; branch: number; item: string }
+  /** item rỗng kèm slot = trả về kiểu mặc định */
+  | { type: 'setStyle'; branch: number; item: string; slot?: 'uniform' | 'sign' | 'facade' }
   | { type: 'expandRoom'; branch: number }
   | { type: 'saveLayout'; branch: number; items: Placed[] }
   | { type: 'autoLayout'; branch: number; style: number }
@@ -445,6 +514,10 @@ export type Action =
   | { type: 'mergeLoans'; loans: number[]; lots: number[] }
   | { type: 'setCollateral'; loan: number; lots: number[] }
   | { type: 'payInterest' }
+  /** gửi đề nghị mua lại quán của nhà đầu tư nhỏ */
+  | { type: 'buyout'; lot: number; price: number }
+  /** hiệu ứng đập thẻ và khung tên; rỗng = kiểu mặc định */
+  | { type: 'wear'; slot: 'cardFx' | 'frame'; item: string }
 
 export interface EnhanceResult { tries: number; success: boolean; spent: number; rarity: number }
 export type ActionResult = { ok: true; msg?: string; enhance?: EnhanceResult } | { ok: false; msg: string }

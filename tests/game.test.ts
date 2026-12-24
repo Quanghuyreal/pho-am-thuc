@@ -184,7 +184,8 @@ describe('lưu và tải ván', () => {
   it('báo lỗi khi tệp hỏng hoặc khác phiên bản', () => {
     expect(() => deserialize('{')).toThrow('hỏng')
     expect(() => deserialize('{}')).toThrow('hỏng')
-    expect(() => deserialize(serialize({ ...game(1), version: 99 }))).toThrow('phiên bản')
+    expect(() => deserialize(serialize({ ...game(1), version: 99 }))).toThrow('bản game mới hơn')
+    expect(() => deserialize(serialize({ ...game(1), version: 2 }))).toThrow('quá cũ')
   })
 })
 

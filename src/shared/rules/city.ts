@@ -2,6 +2,7 @@ import { CONFIG, ZONE_NAMES } from '../config.ts'
 import { DISH, type Scale } from '../data/dishes.ts'
 import type { Branch, CustomerType, GameState, Lot, Project, ProjectType, Zone } from '../types.ts'
 import { notify } from './events.ts'
+import { gainXp } from './investor.ts'
 import { rnd, rndInt, rndPick } from './rng.ts'
 
 const N = CONFIG.land.size
@@ -60,6 +61,7 @@ export function updateCity(state: GameState, settle = false) {
 const where = (l: Lot) => `${ZONE_NAMES[l.zone]} (${l.x + 1}, ${l.y + 1})`
 /** Gọi lúc sang ngày mới. Kết quả chỉ được bốc thăm đúng ngày khởi công, trước đó không ai biết. */
 export function rollProjects(state: GameState) {
+  const done: Project[] = []
   for (const p of state.projects) {
     const D = P.defs[p.type]
     const at = where(state.lots[p.lot]!)
@@ -70,6 +72,7 @@ export function rollProjects(state: GameState) {
       notify(state, null, ok ? `${D.name} ở ${at} khởi công, ${D.days} ngày nữa xong.` : `Dự án ${D.name.toLowerCase()} ở ${at} bị hủy.`, ok ? 'tot' : 'xau')
     } else if (p.status === 'dangLam' && state.day >= p.doneDay) {
       p.status = 'xong'
+      done.push(p)
       notify(state, null, `${D.name} ở ${at} đã xong. ${D.desc}`, 'tot')
     }
   }
@@ -88,6 +91,10 @@ export function rollProjects(state: GameState) {
     notify(state, null, `Tin quy hoạch: ${P.defs[type].name.toLowerCase()} ở ${where(l)}, dự kiến ngày ${p.startDay}, khả năng thành ${p.chance}%.`)
   }
   updateCity(state)
+  // ai giữ đất quanh dự án vừa xong mà giá đang lên thì khoản đầu tư đó có lãi
+  for (const pr of done)
+    for (const p of state.players)
+      if (!p.bankrupt && state.lots.some((l) => l.owner === p.id && projectWeight(pr, l.x, l.y) > 0.2 && priceTrend(l) > 0.01)) gainXp(state, p, 'duAn')
 }
 
 // ---------- khẩu vị theo thu nhập ----------

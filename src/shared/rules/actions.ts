@@ -1,11 +1,13 @@
 import { CONFIG, ROLE_NAMES, ZONE_NAMES } from '../config.ts'
 import { CUISINES, CUISINE_NAMES, DISH, isSnack, SNACK_NAMES, SNACKS } from '../data/dishes.ts'
 import { SKILL } from '../data/skills.ts'
-import { ITEM } from '../data/shop.ts'
+import { BRANCH_STYLE, ITEM, STYLE_GROUPS } from '../data/shop.ts'
 import { num, xu } from '../format.ts'
-import type { Action, ActionResult, Branch, BuildingType, GameState, Lot, Placed, Plan, Player, ShopKind, Staff } from '../types.ts'
+import type { Action, ActionResult, Branch, BuildingType, Feature, GameState, Lot, Placed, Plan, Player, ShopKind, Staff } from '../types.ts'
 import { placeBid, setMaxBid } from './auction.ts'
+import { offerBuyout } from './buyout.ts'
 import { notify } from './events.ts'
+import { gainXp } from './investor.ts'
 import { borrow, mergeLoans, payInterest, pledgeLock, repay, setCollateral } from './bank.ts'
 import { available, reputationOf } from './finance.ts'
 import { branchAt, branchesOf, buildCost, extrasOf, hasSchool, isAdjacent, isShop, isSpecial, landPrice, lotsOf, staffCap, staffOf } from './land.ts'
@@ -16,6 +18,7 @@ import { startLevel, bestMenu, dishFits, dishLock, inviteCost, menuSlots, recogn
 import { dropCache, dropShops, emptyStats } from './restaurant.ts'
 import { canEnhance, checkLevel, enhance, enhanceCost, fairWageOf, poachFee, rankName, skillSlots, starUpCost, trainCost, xpNeeded } from './staff.ts'
 import { resolveTakeover, startTakeover } from './takeover.ts'
+import { featureLock, unlocked, unlockLevel } from './unlock.ts'
 
 const ok = (msg?: string): ActionResult => (msg ? { ok: true, msg } : { ok: true })
 const no = (msg: string): ActionResult => ({ ok: false, msg })
@@ -38,7 +41,7 @@ export function makeBranch(state: GameState, owner: number, lot: number, name: s
     id, owner, lot, name, kind, level: startLevel(mine.map((x) => x.level)), xp: 0, reputation: mine.length ? start + Math.max(0, reputationOf(state, p) - start) * CONFIG.reputation.inherit : start,
     yesterdayGroups: CONFIG.reputation.minGroupsPerDay, recognized: false, stars: 0, criticDay: 0, criticWait: 0, room: 0,
     items: arrange([item('tuLanh'), item('quay'), item('bepDon'), item('banGo'), item('banGo')], H.rooms[0]!.size), autoLayout: 0, chairs: { gheGo: 4 },
-    floor: 'sanXiMang', wall: 'tuongVoi', welcome: 'Kính chào quý khách!', menu, priceMul: 1, delegated: false, customers: [], tables: [], stats: emptyStats(),
+    floor: 'sanXiMang', wall: 'tuongVoi', welcome: 'Kính chào quý khách!', menu, priceMul: 1, delegated: false, uniform: '', sign: '', facade: '', customers: [], tables: [], stats: emptyStats(),
   }
   b.menu = bestMenu(p, b)
   refitTables(b)
@@ -64,6 +67,7 @@ export function planCost(state: GameState, p: Player, plan: Plan): number {
 
 export function whyNoBuy(state: GameState, p: Player, l: Lot): string | null {
   if (l.owner !== null) return l.owner === p.id ? 'Lô này đã là của bạn.' : 'Lô này đã có chủ.'
+  if (p.small !== null && lotsOf(state, p.id).length >= CONFIG.small.maxLots) return `Nhà đầu tư nhỏ giữ tối đa ${CONFIG.small.maxLots} lô.`
   if (isSpecial(l.zone)) return `${ZONE_NAMES[l.zone]} chỉ bán qua phiên đấu giá định kỳ.`
   // mất hết đất thì được làm lại từ một lô ngoại ô bất kỳ
   const landless = l.zone === 'ngoaiO' && !lotsOf(state, p.id).length
@@ -83,16 +87,16 @@ function buyLot(state: GameState, p: Player, l: Lot): ActionResult {
     return ok('Có người khác cũng muốn lô này, sắp mở đấu giá.')
   }
   // có đối thủ nào cũng mua được lô này không
-  const rivals = state.players.some((q) => q.id !== p.id && !q.bankrupt && isAdjacent(state, q.id, l.id))
-  if (!rivals) {
+  const near = state.players.filter((q) => q.id !== p.id && !q.bankrupt && isAdjacent(state, q.id, l.id)).map((q) => q.id)
+  if (!near.length) {
     const price = landPrice(state, l)
     p.cash -= price
     giveLot(state, l, p.id)
-    notify(state, null, `${p.name} mua lô ${ZONE_NAMES[l.zone]} (${l.x + 1}, ${l.y + 1}).`)
+    notify(state, null, `${p.name} mua lô ${ZONE_NAMES[l.zone]} (${l.x + 1}, ${l.y + 1}).`, 'tin', [p.id])
     return ok(`Đã mua lô đất với giá ${xu(price)}.`)
   }
   state.landRequests.push({ lot: l.id, players: [p.id], endsIn: CONFIG.land.requestWindow })
-  notify(state, null, `${p.name} đăng ký mua lô ${ZONE_NAMES[l.zone]} (${l.x + 1}, ${l.y + 1}). Ai có đất kề bên cũng đăng ký được.`)
+  notify(state, null, `${p.name} đăng ký mua lô ${ZONE_NAMES[l.zone]} (${l.x + 1}, ${l.y + 1}). Ai có đất kề bên cũng đăng ký được.`, 'tin', [p.id, ...near])
   return ok('Đã đăng ký. Nếu có người khác cùng muốn, đấu giá sẽ mở.')
 }
 
@@ -104,11 +108,12 @@ export function zoneLock(state: GameState, p: Player, l: Lot): string | null {
   if (l.zone === 'nhaGiau') return home?.recognized ? null : `Xây ở ${Z.name.toLowerCase()} cần nhà hàng đầu tiên được công nhận.`
   return (home?.level ?? 0) >= Z.buildLevel ? null : `Xây ở ${Z.name.toLowerCase()} cần nhà hàng đầu tiên đạt cấp ${Z.buildLevel}.`
 }
-/** Mở thêm quán khi nhà hàng đầu tiên đạt cấp 5 */
+/** Mở thêm quán khi nhà hàng đầu tiên đủ cấp; nhà đầu tư nhỏ chỉ có tối đa vài quán */
 export function branchLock(state: GameState, p: Player): string | null {
-  if (!branchesOf(state, p.id).length) return null
-  const home = state.branches.find((b) => b.id === p.firstBranch)
-  return (home?.level ?? 0) >= H.branchLevel ? null : `Mở thêm quán khi nhà hàng đầu tiên đạt cấp ${H.branchLevel}.`
+  const n = branchesOf(state, p.id).length
+  if (p.small !== null && n >= CONFIG.small.maxShops) return `Nhà đầu tư nhỏ có tối đa ${CONFIG.small.maxShops} quán.`
+  if (!n || unlocked(state, p, 'moRong')) return null
+  return `Mở thêm quán khi nhà hàng đầu tiên đạt cấp ${unlockLevel(state, 'moRong')}.`
 }
 export function whyNoBuild(state: GameState, p: Player, l: Lot, type: BuildingType, shop?: ShopKind): string | null {
   if (!CONFIG.buildings[type]) return 'Không có công trình này.'
@@ -126,6 +131,9 @@ export function whyNoBuild(state: GameState, p: Player, l: Lot, type: BuildingTy
   if (available(state, p) < buildCost(state, type, p.id)) return `Không đủ tiền, cần ${xu(buildCost(state, type, p.id))}.`
   return null
 }
+function noteLevelOf(state: GameState, p: Player, b: Branch) {
+  if (b.id !== p.firstBranch) gainXp(state, p, 'moQuan')
+}
 function build(state: GameState, p: Player, l: Lot, type: BuildingType, shop?: ShopKind): ActionResult {
   const why = whyNoBuild(state, p, l, type, shop)
   if (why) return no(why)
@@ -135,7 +143,8 @@ function build(state: GameState, p: Player, l: Lot, type: BuildingType, shop?: S
   l.invested = cost
   if (isShop(type)) {
     const n = branchesOf(state, p.id).length
-    makeBranch(state, p.id, l.id, `${isSnack(shop!) ? SNACK_NAMES[shop] : branchNames[(n + p.id * 3) % branchNames.length]} ${n + 1}`, shop!)
+    const b = makeBranch(state, p.id, l.id, `${isSnack(shop!) ? SNACK_NAMES[shop] : branchNames[(n + p.id * 3) % branchNames.length]} ${n + 1}`, shop!)
+    noteLevelOf(state, p, b)
   }
   dropCache(state)
   return ok(`Đã xây ${CONFIG.buildings[type].name.toLowerCase()}.`)
@@ -180,12 +189,12 @@ export const itemCost = (state: Timed, id: string) => {
 
 function buyItem(state: GameState, p: Player, b: Branch, id: string, n: number): ActionResult {
   const it = ITEM[id]
-  if (!it || it.group === 'latSan' || it.group === 'kieuTuong') return no('Cửa hàng không có món này.')
+  if (!it || it.gift || STYLE_GROUPS.includes(it.group)) return no('Cửa hàng không có món này.')
   if (!isInt(n) || n < 1 || n > 80) return no('Số lượng không hợp lệ.')
   if (b.level < (it.level ?? 1)) return no(`Cần nhà hàng cấp ${it.level}.`)
   if (it.group !== 'ghe') n = 1
   const cost = itemCost(state, id) * n
-  if (it.gem ? p.gems < it.gem : available(state, p) < cost) return it.gem ? no(`Không đủ đá quý, cần ${it.gem}.`) : poor(cost)
+  if (it.gem ? p.gems < it.gem : available(state, p) < cost) return it.gem ? no(`Không đủ kim cương, cần ${it.gem}.`) : poor(cost)
   if (it.group === 'ghe') {
     if (chairCount(b) + n > seatMax(b) + 6) return no('Đã đủ ghế cho số bàn hiện có.')
     b.chairs[id] = (b.chairs[id] ?? 0) + n
@@ -212,7 +221,7 @@ function buyItem(state: GameState, p: Player, b: Branch, id: string, n: number):
 function sellItem(state: GameState, p: Player, b: Branch, id: number | undefined, chair: string | undefined): ActionResult {
   const back = (t: string) => {
     const it = ITEM[t]!
-    // đồ mua bằng đá quý bán lại không được gì, để đá quý không đổi thành xu
+    // đồ mua bằng kim cương bán lại không được gì, để kim cương không đổi thành xu
     if (it.gem) return 0
     const v = Math.round(itemCost(state, t) * H.itemRefund)
     p.cash += v
@@ -228,6 +237,7 @@ function sellItem(state: GameState, p: Player, b: Branch, id: number | undefined
   }
   const i = b.items.find((x) => x.id === id)
   if (!i || !ITEM[i.t]) return no('Không bán được món này.')
+  if (ITEM[i.t]!.gift) return no('Quà của khách quen thì không bán.')
   const rest = b.items.filter((x) => x !== i)
   if ((isTable(i.t) || isStove(i.t)) && i.on && !rest.some((x) => x.on && groupOf(x.t) === groupOf(i.t))) return no('Phải giữ ít nhất một bàn và một bếp.')
   b.items = rest
@@ -309,6 +319,11 @@ export function applyAction(state: GameState, player: number, a: Action): Action
   if (r.ok) dropShops(state)
   return r
 }
+/** Lệnh nào thuộc phần nào của game; phần chưa mở thì chưa làm được */
+const NEEDS: Partial<Record<Action['type'], Feature>> = {
+  buyItem: 'cuaHang', sellItem: 'cuaHang', buyStyle: 'cuaHang', setStyle: 'cuaHang', expandRoom: 'cuaHang', saveLayout: 'cuaHang', autoLayout: 'cuaHang',
+  buyLot: 'banDo', sellLot: 'banDo', build: 'banDo', demolish: 'banDo', starUp: 'nangSao', enhance: 'nangSao', borrow: 'moRong', mergeLoans: 'moRong',
+}
 function run(state: GameState, player: number, a: Action): ActionResult {
   const p = state.players[player]
   if (!p) return no('Không tìm thấy người chơi.')
@@ -319,6 +334,10 @@ function run(state: GameState, player: number, a: Action): ActionResult {
   const lotOf = (id: unknown) => (isInt(id) ? state.lots[id] : undefined)
   const myBranch = (id: unknown) => state.branches.find((b) => b.id === id && b.owner === p.id)
   const myStaff = (id: unknown) => p.staff.find((s) => s.id === id)
+
+  const need = NEEDS[a.type]
+  const lock = need && featureLock(state, p, need)
+  if (lock) return no(lock)
 
   switch (a.type) {
     case 'hire': {
@@ -408,6 +427,7 @@ function run(state: GameState, player: number, a: Action): ActionResult {
       p.cash -= cost
       s.invested += cost
       s.star++
+      gainXp(state, p, 'nhanVien', 0.35)
       dropCache(state)
       return ok(`${s.name} lên ${rankName(s)}!`)
     }
@@ -420,6 +440,7 @@ function run(state: GameState, player: number, a: Action): ActionResult {
       const budget = a.budget ?? cost
       if (available(state, p) < budget) return poor(budget)
       const r = enhance(state, p, s, budget)
+      if (r.success) gainXp(state, p, 'nhanVien', 1 + s.rarity)
       dropCache(state)
       if (r.success && s.rarity >= 3) notify(state, null, `${p.name} có nhân viên ${s.name} lên bậc ${rankName(s)}!`, 'tot')
       return { ok: true, enhance: r, msg: r.success ? `Thành công! ${s.name} lên bậc ${rankName(s)}.` : `Chưa thành công, đã dùng ${xu(r.spent)}. Lần sau tỉ lệ cao hơn.` }
@@ -446,6 +467,7 @@ function run(state: GameState, player: number, a: Action): ActionResult {
       if (available(state, p) < cost) return poor(cost)
       p.cash -= cost
       p.owned.push(d.id)
+      gainXp(state, p, 'mon')
       for (const b of open1) if (b.menu.length < menuSlots(b)) b.menu.push(d.id)
       dropCache(state)
       return ok(`Đã học được món ${d.name}!`)
@@ -543,24 +565,36 @@ function run(state: GameState, player: number, a: Action): ActionResult {
     }
     case 'buyStyle': {
       const it = typeof a.item === 'string' ? ITEM[a.item] : undefined
-      if (!it || (it.group !== 'latSan' && it.group !== 'kieuTuong')) return no('Cửa hàng không có kiểu này.')
+      if (!it || !STYLE_GROUPS.includes(it.group)) return no('Cửa hàng không có kiểu này.')
       if (p.styles.includes(it.id)) return no('Bạn đã có kiểu này.')
       if (it.gem) {
-        if (p.gems < it.gem) return no(`Không đủ đá quý, cần ${it.gem}.`)
+        if (p.gems < it.gem) return no(`Không đủ kim cương, cần ${it.gem}.`)
         p.gems -= it.gem
       } else {
         if (available(state, p) < it.xu!) return poor(it.xu!)
         p.cash -= it.xu!
       }
       p.styles.push(it.id)
-      return ok(`Đã mua ${it.name.toLowerCase()}, dùng được cho mọi quán.`)
+      return ok(it.group === 'hieuUng' || it.group === 'khungTen' ? `Đã mua ${it.name.toLowerCase()}.` : `Đã mua ${it.name.toLowerCase()}, dùng được cho mọi quán.`)
     }
     case 'setStyle': {
       const b = myBranch(a.branch)
+      if (!b) return no('Không tìm thấy quán.')
+      if (!a.item) {
+        if (a.slot !== 'uniform' && a.slot !== 'sign' && a.slot !== 'facade') return no('Không có kiểu mặc định này.')
+        b[a.slot] = ''
+        return ok()
+      }
       const it = typeof a.item === 'string' ? ITEM[a.item] : undefined
-      if (!b || !it || !p.styles.includes(it.id)) return no('Bạn chưa có kiểu này.')
-      if (it.group === 'latSan') b.floor = it.id
-      else b.wall = it.id
+      const slot = it && BRANCH_STYLE[it.group]
+      if (!it || !slot || !p.styles.includes(it.id)) return no('Bạn chưa có kiểu này.')
+      b[slot] = it.id
+      return ok()
+    }
+    case 'wear': {
+      if (a.slot !== 'cardFx' && a.slot !== 'frame') return no('Lệnh không hợp lệ.')
+      if (a.item && !(p.styles.includes(a.item) && ITEM[a.item]?.group === (a.slot === 'cardFx' ? 'hieuUng' : 'khungTen'))) return no('Bạn chưa có kiểu này.')
+      p[a.slot] = a.item || ''
       return ok()
     }
     case 'expandRoom': {
@@ -615,10 +649,11 @@ function run(state: GameState, player: number, a: Action): ActionResult {
       // tiền lên sao giữ nguyên giá trị trong tài sản, nên theo đuổi sao không làm thua cuộc đua
       state.lots[b.lot]!.invested += cost / CONFIG.buildingEffect.resale
       b.stars++
+      gainXp(state, p, 'saoQuan')
       giveGems(state, p, H.star.gems)
       dropCache(state)
       notify(state, null, `${b.name} của ${p.name} đạt ${b.stars} Sao Bếp Vàng!`, 'tot')
-      return ok(`${b.name} đạt ${b.stars} Sao Bếp Vàng, nhận ${H.star.gems} đá quý!`)
+      return ok(`${b.name} đạt ${b.stars} Sao Bếp Vàng, nhận ${H.star.gems} kim cương!`)
     }
     case 'buyLot': {
       const l = lotOf(a.lot)
@@ -698,6 +733,12 @@ function run(state: GameState, player: number, a: Action): ActionResult {
       if (open) return no('Chỉ thâu tóm khi đóng cửa.')
       const err = startTakeover(state, p, l)
       return err ? no(err) : ok('Đã gửi đề nghị thâu tóm. Chủ lô có 30 giây để giữ đất.')
+    }
+    case 'buyout': {
+      const l = lotOf(a.lot)
+      if (!l) return no('Không có lô này.')
+      if (open) return no('Chỉ hỏi mua quán khi đóng cửa.')
+      return offerBuyout(state, p, l, a.price)
     }
     case 'defend': {
       const t = state.takeovers.find((x) => x.id === a.takeover && x.defender === p.id)

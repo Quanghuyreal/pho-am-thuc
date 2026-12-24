@@ -171,6 +171,6 @@ function guideModal() {
     ${li('Khách đi nhiều quán.', `Khách ăn xong còn đói và còn tiền thì đi tiếp, nhiều nhất ${CONFIG.trip.maxStops} quán. Mở quán món phụ gần quán chính để giữ khách trong chuỗi của mình.`)}
     ${li('Ngân hàng.', `Thế chấp đất để vay, vay nhiều thì lãi thấp. Lãi trừ mỗi ${CONFIG.bank.monthDays} ngày. Thiếu tiền lãi quá ${CONFIG.bank.graceDays} ngày thì ngân hàng bán đấu giá đất của bạn.`)}
     ${li('Xem quán và bản đồ.', 'Cuộn hoặc chụm hai ngón để phóng to. Kéo để xoay; đã phóng to thì kéo để dời khung nhìn, còn xoay bằng chuột phải hoặc hai nút xoay ở góc màn hình.')}
-    ${li('Thắng thua.', `Hết giờ, ai có tổng tài sản cao nhất thì thắng. Chiếm ${pct(CONFIG.win.landShare)} số lô là thắng ngay. Số dư âm ${CONFIG.bankruptcy.days} ngày liên tiếp là phá sản.`)}
+    ${li('Thắng thua.', `Hết giờ, ai có tổng tài sản cao nhất thì thắng. Chiếm ${pct(CONFIG.win.landShare[4]!)} số lô là thắng ngay. Số dư âm ${CONFIG.bankruptcy.days} ngày liên tiếp là phá sản.`)}
     <button class="good" data-do="modal" data-k="">Đã hiểu</button></div></div>`
 }

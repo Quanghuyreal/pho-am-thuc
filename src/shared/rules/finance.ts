@@ -3,6 +3,7 @@ import type { DayReport, DayStats, GameState, LostReason, Player, Ranking } from
 import { debtOf, settleBank } from './bank.ts'
 import { branchesOf, buildingValue, chainSize, landPrice, lotsOf } from './land.ts'
 import { branchFx, emptyStats } from './restaurant.ts'
+import { paysWages } from './unlock.ts'
 
 export function assetParts(state: GameState, p: Player) {
   let land = 0
@@ -33,8 +34,12 @@ export function totalAssets(state: GameState, p: Player): number {
   const escrow = state.takeovers.reduce((s, t) => s + (t.attacker === p.id ? t.price : 0), 0)
   return Math.round(p.cash + escrow + a.land + a.buildings + a.reputation - debtOf(p) - Math.round(p.accrued) - (p.overdue?.amount ?? 0))
 }
-export function ranking(state: GameState): Ranking[] {
-  return state.players
+/** Xếp hạng chỉ tính đối thủ chính */
+export const ranking = (state: GameState) => board(state, state.players.filter((p) => p.small === null))
+/** Bảng riêng của nhà đầu tư nhỏ */
+export const smallBoard = (state: GameState) => board(state, state.players.filter((p) => p.small !== null && !p.bankrupt))
+function board(state: GameState, list: Player[]): Ranking[] {
+  return list
     .map((p) => {
       const a = p.bankrupt ? { land: 0, buildings: 0, reputation: 0 } : assetParts(state, p)
       return { player: p.id, assets: totalAssets(state, p), cash: Math.round(p.cash), ...a, debt: debtOf(p) + Math.round(p.accrued) + (p.overdue?.amount ?? 0), lots: lotsOf(state, p.id).length }
@@ -47,6 +52,7 @@ export function committed(state: GameState, player: number): number {
   let v = 0
   for (const a of state.auctions) if (a.leader === player) v += a.price
   for (const r of state.landRequests) if (r.players.includes(player)) v += landPrice(state, state.lots[r.lot]!)
+  for (const b of state.buyouts) for (const o of b.offers) if (o.player === player) v += o.price
   return v
 }
 export const available = (state: GameState, p: Player) => Math.floor(p.cash) - committed(state, p.id)
@@ -105,7 +111,7 @@ export function settleDay(state: GameState, p: Player): DayReport {
   const s = mergeStats(branchesOf(state, p.id).map((b) => b.stats))
   s.revenue = Math.round(s.revenue)
   s.takeaway = Math.round(s.takeaway)
-  s.wages = wageBill(p)
+  s.wages = paysWages(state, p) ? wageBill(p) : 0
   s.upkeep = upkeep(state, p)
   s.tax = landTax(state, p)
   p.cash -= s.wages + s.upkeep + s.tax

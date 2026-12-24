@@ -2,7 +2,7 @@
  * MỌI con số cân bằng của game nằm trong file này.
  * Đơn vị tiền: xu. Đơn vị thời gian: giây trong game (ở tốc độ x1), trừ khi ghi "ngày".
  */
-import type { BuildingType, CustomerType, EventType, Personality, ProjectType, Role, Zone } from './types.ts'
+import type { BuildingType, CustomerType, EventType, Feature, Personality, ProjectType, Role, XpSource, Zone } from './types.ts'
 import type { Scale } from './data/dishes.ts'
 
 export interface CustomerDef {
@@ -57,8 +57,91 @@ export const CONFIG = {
   start: {
     cash: 500,
     reputation: 2.5,
-    maxPlayers: 4,
+    /** Đối thủ chính (người hoặc máy) */
     minPlayers: 2,
+    maxPlayers: 6,
+    defaultPlayers: 4,
+    /** Nhà đầu tư nhỏ, luôn do máy chơi */
+    maxSmall: 8,
+    defaultSmall: 6,
+    /** Tổng số nhà đầu tư trong một ván */
+    maxTotal: 12,
+    /** Khách đầu tiên của ván: tới ngay, món nấu và ăn nhanh hơn bấy nhiêu lần */
+    firstCook: 0.45,
+    firstEat: 0.5,
+    /** Chưa phải trả lương tới khi nhà hàng đầu tiên đạt cấp này, hoặc hết ngày này */
+    wageFreeLevel: 3,
+    wageFreeDays: 3,
+  },
+
+  /** Nhà đầu tư nhỏ */
+  small: {
+    maxShops: 3,
+    maxLots: 5,
+    /** Quán đầu tiên cách nhà của đối thủ chính ít nhất bấy nhiêu lô */
+    startDistance: 5,
+    startSpread: 3,
+    /** Giá đòi theo giá trị lô: đang lãi từ..tới, làm ăn bình thường, đang khó khăn */
+    askGood: [1.3, 1.8],
+    askNormal: 1.2,
+    askBad: 0.9,
+    /** Lãi mỗi ngày trên giá trị quán từ mức này thì đòi giá cao nhất */
+    goodYield: 0.12,
+    /** Có người gửi đề nghị thì đợi bấy nhiêu giây xem ai khác cũng muốn mua */
+    window: 8,
+    /** Mỗi đối thủ chính mua lại tối đa một quán trong bấy nhiêu ngày */
+    cooldownDays: 5,
+    /** Bấy nhiêu ngày sau khi có người rời ván thì có thể có người mới */
+    respawnDays: 10,
+  },
+
+  /** Cấp nhà hàng đầu tiên cần có để mở từng phần, ở ván chuẩn */
+  unlock: {
+    cuaHang: 2, banDo: 3, nangSao: 4, moRong: 5, khuDacBiet: 6, thauTom: 8,
+  } as Record<Feature, number>,
+  /** Ván ngắn hơn chuẩn: mốc cấp giảm theo (độ dài / chuẩn) ^ số mũ này */
+  unlockPace: 0.25,
+
+  /** Cấp nhà đầu tư: chỉ để khoe, không tăng sức mạnh */
+  investor: {
+    maxRank: 30,
+    /** Điểm cần cho cấp kế = gốc x hệ số ^ (cấp - 1): việc làm ăn lớn dần theo cấp số nhân nên điểm cần cũng vậy */
+    needBase: 30,
+    needGrow: 1.17,
+    /** Điểm theo từng nguồn; ván ngắn và ván dài co giãn theo hai số mũ này để ván nào cũng quanh cấp 25-30 */
+    paceExp: -1.9,
+    paceExpLong: -1.2,
+    xp: { khach: 0.12, haiLong: 0.08, moQuan: 45, capQuan: 8, saoQuan: 60, nhanVien: 9, mon: 9, duAn: 40, thanhTuu: 1 } as Record<XpSource, number>,
+    /** Khách hài lòng tính từ mức này */
+    happyFrom: 0.7,
+    gems: 2,
+    gemsBig: 5,
+    bigEvery: 5,
+    titles: [[1, 'Chủ quán nhỏ'], [5, 'Tay buôn khu phố'], [10, 'Ông chủ mát tay'], [15, 'Nhà đầu tư sành sỏi'], [20, 'Trùm ẩm thực'], [25, 'Đại gia thành phố'], [30, 'Huyền thoại Phố Ẩm Thực']] as [number, string][],
+  },
+
+  /** Mục tiêu tiếp theo: thưởng xu nhỏ */
+  goal: {
+    reward: 45,
+    perDay: 4,
+    maxReward: 240,
+    /** Cùng một loại mục tiêu chỉ quay lại sau bấy nhiêu ngày; mục tiêu cũ quá hạn thì đổi */
+    repeatDays: 2,
+    staleDays: 5,
+  },
+
+  /** Khách quen */
+  regular: {
+    /** Phần nhóm khách mới là khách quen, và cộng thêm theo mức thân với từng người */
+    chance: 0.03,
+    perBond: 0.006,
+    maxChance: 0.09,
+    /** Số lần phục vụ tốt để nghe từng đoạn chuyện; đoạn cuối kèm quà kỷ niệm */
+    steps: [2, 5, 9],
+    happyFrom: 0.62,
+    /** Khách thân rủ thêm một người bạn và để lại tiền thưởng nhỏ */
+    friendFrom: 5,
+    tip: 0.08,
   },
 
   staff: {
@@ -102,7 +185,7 @@ export const CONFIG = {
     marketPerPlayer: 3,
     /** Chợ đông hơn khi thành phố có nhiều quán */
     marketPerShop: 0.35,
-    marketMax: 40,
+    marketMax: 52,
     cap: [6, 8, 11, 14, 18],
     poachPayFrom: 3,
     poachPayShare: 0.5,
@@ -348,11 +431,15 @@ export const CONFIG = {
     taxPerExtraLot: 0.05,
     taxFreeLots: 1,
     requestWindow: 8,
-    /** Lô khởi đầu theo số người chơi. 2 và 4 người: đối xứng, ai cũng có một láng giềng gần; 3 người: cách đều nhau */
+    /** Lô khởi đầu theo số đối thủ chính. 2 và 4: đối xứng, ai cũng có một láng giềng gần; các số khác: cách đều nhau, lượng khách quanh nhà ngang nhau */
     starts: {
+      1: [[5, 1]],
       2: [[5, 1], [10, 1]],
       3: [[5, 1], [14, 6], [5, 14]],
       4: [[5, 1], [10, 14], [10, 1], [5, 14]],
+      5: [[3, 1], [12, 14], [14, 7], [4, 14], [11, 1]],
+      // sáu chỗ thành một vòng, láng giềng gần nhất của ai cũng cách 8 lô
+      6: [[3, 1], [12, 14], [14, 8], [4, 14], [11, 1], [1, 7]],
     } as Record<number, [number, number][]>,
     /** Bán đất lại cho thành phố */
     sellBack: 0.7,
@@ -375,6 +462,11 @@ export const CONFIG = {
     defendFee: 0.3,
     cooldownDays: 3,
     protectDays: 5,
+    /** Mỗi chủ đất nhận tối đa một đề nghị trong bấy nhiêu ngày, tính chung mọi đối thủ */
+    targetDays: 3,
+    /** Vừa trả phí giữ đất trong bấy nhiêu ngày thì lần sau chỉ trả phần này */
+    defendRepeatDays: 10,
+    defendRepeat: 0.5,
   },
 
   events: {
@@ -425,7 +517,8 @@ export const CONFIG = {
   bankruptcy: { days: 5 },
 
   win: {
-    landShare: 0.5,
+    /** Phần lô phải có để thắng ngay, theo số đối thủ chính */
+    landShare: { 1: 0.5, 2: 0.5, 3: 0.5, 4: 0.5, 5: 0.4, 6: 0.35 } as Record<number, number>,
     reputationBonus: 200,
   },
 
@@ -444,6 +537,8 @@ export const CONFIG = {
     },
     /** Tính cách dịu bớt ở ván dài hơn ván chuẩn: 0 = giữ nguyên, 1 = dịu theo đúng tỉ lệ độ dài */
     longGameCalm: 1.4,
+    /** Mỗi ngày phải chờ để dành làm một khoản đầu tư kém hấp dẫn đi chừng này */
+    waitCost: 0.3,
     personalities: {
       gomDat: { name: 'Thích gom đất', land: 1.12, care: 0.95, talent: 1.0, raid: 0.4, debt: 0.9 },
       chamChut: { name: 'Chăm chút nhà hàng', land: 1.0, care: 1.26, talent: 1.05, raid: 0.45, debt: 0.7 },

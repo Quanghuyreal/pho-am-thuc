@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CONFIG } from '../src/shared/config.ts'
-import { ITEM, SHOP, SHOP_GROUPS } from '../src/shared/data/shop.ts'
+import { ITEM, SHOP, SHOP_GROUPS, STYLE_GROUPS } from '../src/shared/data/shop.ts'
 import { applyAction, stoveMax, tableMax } from '../src/shared/rules/actions.ts'
 import { arrange, footprint, groupOf, LAYOUTS, layoutProblem, placeLoose, roomSize } from '../src/shared/rules/layout.ts'
 import { satisfaction } from '../src/shared/rules/restaurant.ts'
@@ -18,12 +18,12 @@ const rich = () => {
 const copy = (l: Placed[]) => l.map((i) => ({ ...i }))
 
 describe('cửa hàng', () => {
-  it('đủ 7 nhóm; đồ mua bằng đá quý chỉ là đồ trang trí', () => {
-    expect(Object.keys(SHOP_GROUPS).length).toBe(7)
+  it('đủ 12 nhóm; đồ mua bằng kim cương chỉ là đồ làm đẹp', () => {
+    expect(Object.keys(SHOP_GROUPS).length).toBe(12)
     for (const g of Object.keys(SHOP_GROUPS)) expect(SHOP.filter((x) => x.group === g).length, g).toBeGreaterThanOrEqual(3)
     for (const x of SHOP) {
       expect((x.xu === undefined) !== (x.gem === undefined), x.id).toBe(true)
-      if (x.gem) expect(['san', 'tuong', 'latSan', 'kieuTuong']).toContain(x.group)
+      if (x.gem) expect(['san', 'tuong', ...STYLE_GROUPS]).toContain(x.group)
     }
   })
   it('bàn và ghế quyết định chỗ ngồi: bàn không có ghế thì không ngồi được', () => {
@@ -90,7 +90,7 @@ describe('cửa hàng', () => {
     expect(p.cash).toBeGreaterThan(cash)
     expect(applyAction(s, 0, { type: 'sellItem', branch: b.id, id: t2!.id }).ok).toBe(false)
   })
-  it('bán đồ mua bằng đá quý không nhận lại xu', () => {
+  it('bán đồ mua bằng kim cương không nhận lại xu', () => {
     const { s, p, b, buy } = rich()
     const gem = SHOP.find((x) => x.gem && (x.group === 'san' || x.group === 'tuong'))!
     grow(s, b, { level: 20 })

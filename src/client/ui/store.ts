@@ -52,7 +52,7 @@ export function storePanel(v: ClientView): string {
   let body: string
   if (g === 'sao') body = titleBox(v, b)
   else if (g === 'thanhtuu')
-    body = `<div class="small soft">Đá quý chỉ kiếm được trong ván, từ Sao Bếp Vàng và thành tựu, chỉ dùng để trang trí. Không đổi thành xu và không tính vào tài sản.</div>${ACHIEVEMENTS.map((a) => { const done = v.me.achievements.includes(a.id); return `<div class="box row sp ${done ? 'done' : ''}"><div class="grow"><div class="b">${done ? '✓ ' : ''}${a.name}</div><div class="small soft">${a.desc}</div></div>${gem(a.gems)}</div>` }).join('')}`
+    body = `<div class="small soft">Đá quý chỉ kiếm được trong ván, từ Sao Bếp Vàng và thành tựu, chỉ dùng để trang trí. Không đổi thành xu và không tính vào tài sản.</div>${ACHIEVEMENTS.map((a) => { const done = v.me.achievements.includes(a.id); return `<div class="box row sp ${done ? 'done' : ''}"><div class="grow"><div class="b">${done ? '✓ ' : ''}${a.name}</div><div class="small soft">${a.desc}</div></div>${gem(a.xp)}</div>` }).join('')}`
   else if (!live) body = '<div class="tip">Đang mở quán...</div>'
   else {
     const stored = live.items.filter((x) => !x.on)

@@ -9,6 +9,10 @@ import { seating, stoveSpeeds } from './layout.ts'
 import { demandGrowth, repMul } from './pace.ts'
 import { addShopXp } from './progress.ts'
 import { rnd, rndInt, rndWeighted } from './rng.ts'
+import { gainXp } from './investor.ts'
+import { FAVORITE, regularPaid, regularSize, rollRegular } from './regulars.ts'
+import { REGULARS } from '../data/regulars.ts'
+import { noteLevel } from './unlock.ts'
 import { addXp, managerBonus, ownFx, sharedFx, workSpeed } from './staff.ts'
 
 const T = CONFIG.time
@@ -306,10 +310,12 @@ function newTrip(state: GameState, type: CustomerType, income: number, snack: bo
     budget: Math.round((TR.budget.base + TR.budget.perIncome * income) * (a! + (b! - a!) * rnd(state))),
   }
 }
-function arrive(state: GameState, c: BranchCache, type: CustomerType, from?: Walker) {
-  const def = C.types[type]
+function arrive(state: GameState, c: BranchCache, type: CustomerType, from?: Walker, first = false) {
   const { b, owner: p } = c
-  const size = from?.size ?? Math.min(c.maxSeats, rndInt(state, def.size[0], def.size[1]))
+  const reg = from ? null : first ? null : rollRegular(state, p, b)
+  if (reg !== null) type = 'binhDan'
+  const def = C.types[type]
+  const size = from?.size ?? Math.min(c.maxSeats, reg !== null ? regularSize(p, reg) : rndInt(state, def.size[0], def.size[1]))
   const trip = from?.trip ?? newTrip(state, type, c.income[TYPES.indexOf(type)]!, isSnack(b.kind))
   const weights = b.menu.map((id) => {
     const d = DISH[id]!
@@ -317,13 +323,17 @@ function arrive(state: GameState, c: BranchCache, type: CustomerType, from?: Wal
     if (price > trip.budget) return 0
     return d.appeal * def.scale[d.scale] * taste(d.scale, trip.income) * (price / d.price / fairPrice(trip.income)) ** (-1.5 * def.priceSense) * (type === 'khachVoi' ? 5 / d.time : 1)
   })
-  // không món nào vừa túi tiền thì gọi món rẻ nhất
-  const dish = weights.some((w) => w > 0) ? b.menu[rndWeighted(state, weights)]! : b.menu.reduce((x, d) => (dishPrice(p, d, b) < dishPrice(p, x, b) ? d : x))
+  // không món nào vừa túi tiền thì gọi món rẻ nhất; khách quen gọi món ruột nếu quán có bán
+  const fav = reg === null ? undefined : FAVORITE[reg]
+  const dish = fav && b.menu.includes(fav) ? fav : weights.some((w) => w > 0) ? b.menu[rndWeighted(state, weights)]! : b.menu.reduce((x, d) => (dishPrice(p, d, b) < dishPrice(p, x, b) ? d : x))
   const patience = def.patience
   trip.seen.push(b.id)
-  b.customers.push({
-    id: from?.id ?? state.nextId++, type, size, look: from?.look ?? rndInt(state, 0, 9), state: 'queue', patience, maxPatience: patience, table: -1, dish, price: dishPrice(p, dish, b), food: 'none', quality: 0.5, costMul: 1, t: 0, claimed: false, trip,
-  })
+  const k: Customer = {
+    id: from?.id ?? state.nextId++, type, size, look: from?.look ?? (reg === null ? rndInt(state, 0, 9) : REGULARS[reg]!.look), state: 'queue', patience, maxPatience: patience, table: -1, dish, price: dishPrice(p, dish, b), food: 'none', quality: 0.5, costMul: 1, t: 0, claimed: false, trip,
+  }
+  if (reg !== null) k.reg = reg
+  if (first) k.first = true
+  b.customers.push(k)
 }
 
 /** Nhóm khách vừa rời quán: còn đói, còn tiền thì tìm quán kế tiếp gần đó, không thì về nhà */
@@ -410,16 +420,22 @@ function payUp(state: GameState, c: BranchCache, k: Customer) {
   const extra = fx.sat + (k.type === 'giaDinh' ? fx.satFamily : k.type === 'sanhAn' ? fx.satGourmet : k.type === 'khachVoi' ? fx.satRush : 0)
   const sat = satisfaction({ quality: k.quality, wait: Math.max(0, k.patience / k.maxPatience), priceRatio: k.price / DISH[k.dish]!.price / fairPrice(k.trip.income), garden: c.garden, type: k.type, fx: extra })
   // mỗi bậc Sao Bếp Vàng cộng thêm xu trên từng suất
-  const money = Math.round(k.price * k.size * (1 + fx.bill + (sat > 0.65 ? def.tip + fx.tip : 0))) + b.stars * CONFIG.shop.star.perServing * k.size
+  let money = Math.round(k.price * k.size * (1 + fx.bill + (sat > 0.65 ? def.tip + fx.tip : 0))) + b.stars * CONFIG.shop.star.perServing * k.size
+  if (k.reg !== undefined) money += regularPaid(state, p, k.reg, sat, money)
   p.cash += money
   p.served += k.size
+  gainXp(state, p, 'khach', k.size)
+  if (sat >= CONFIG.investor.happyFrom) gainXp(state, p, 'haiLong', k.size)
   b.stats.revenue += money
   b.stats.served += k.size
   b.stats.groups++
   b.stats.sat += sat
   b.stats.dishes[k.dish] = (b.stats.dishes[k.dish] ?? 0) + k.size
   rate(state, b, sat * 5, k.size, fx.rep)
-  addShopXp(state, b, k.size, fx.shopXp)
+  if (addShopXp(state, b, k.size, fx.shopXp)) {
+    noteLevel(state, p, b)
+    gainXp(state, p, 'capQuan')
+  }
   const { trip } = k
   if (trip.stops || trip.seen.length > 1) state.trips.more += money
   else state.trips.first += money
@@ -474,7 +490,7 @@ function assign(c: BranchCache, w: Worker, cooks: number, ingredient: number): b
       const cost = Math.round(d.cost * k.size * ingredient * (1 - f('cost') - c.fx.allCost))
       c.owner.cash -= cost
       b.stats.ingredients += cost
-      return start('cook', k.id, k.table, (d.time * (1 + C.orderSizeTime * (k.size - 1))) / (sp * c.kitchenMul * c.stoves[cooks]! * (1 + own)))
+      return start('cook', k.id, k.table, ((k.first ? CONFIG.start.firstCook : 1) * d.time * (1 + C.orderSizeTime * (k.size - 1))) / (sp * c.kitchenMul * c.stoves[cooks]! * (1 + own)))
     }
     case 'cashier':
       return pay(1)
@@ -539,6 +555,8 @@ function tickBranch(state: GameState, c: BranchCache, dt: number, ev: ReturnType
     p.cash += inc
     b.stats.takeaway += inc
   }
+  // khách đầu tiên tới ngay khi vừa mở cửa hàng, để người mới thấy quán chạy liền
+  if (state.phaseTime <= 1 && state.day === p.joined && b.id === p.firstBranch && !b.customers.length && !b.stats.groups && b.tables.length) arrive(state, c, 'binhDan', undefined, true)
   // khách mới
   if (state.phaseTime <= T.openSeconds - T.lastCallSeconds && c.total > 0) {
     const e = (c.total * dt) / (T.openSeconds - T.lastCallSeconds)
@@ -551,7 +569,7 @@ function tickBranch(state: GameState, c: BranchCache, dt: number, ev: ReturnType
   for (const k of b.customers) {
     if (k.state === 'eat') {
       k.t += dt
-      if (k.t >= C.eatTime[DISH[k.dish]!.scale]) {
+      if (k.t >= C.eatTime[DISH[k.dish]!.scale] * (k.first ? CONFIG.start.firstEat : 1)) {
         k.state = 'pay'
         k.claimed = false
       }

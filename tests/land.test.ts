@@ -61,6 +61,8 @@ describe('mua đất và xây dựng', () => {
   })
   it('mở thêm quán từ cấp 5, được chọn hướng khác hoặc quán món phụ', () => {
     const s = game(1)
+    s.openAll = false
+    s.players[0]!.best = 4
     forceClosed(s)
     s.players[0]!.cash = 90000
     const home = s.branches[0]!
@@ -70,6 +72,7 @@ describe('mua đất và xây dựng', () => {
     expect(build(6, 'branch', 'chauAu').msg).toMatch('cấp 5')
     expect(build(6, 'snack', 'che').msg).toMatch('cấp 5')
     grow(s, home, { level: 5 })
+    s.players[0]!.best = 5
     expect(build(6, 'branch', 'che').ok).toBe(false)
     expect(build(6, 'branch', 'chauAu').ok).toBe(true)
     expect(build(7, 'snack', 'che').ok).toBe(true)
@@ -245,12 +248,13 @@ describe('thâu tóm', () => {
     const { s, lot, l } = setup()
     applyAction(s, 0, { type: 'takeover', lot })
     const t = s.takeovers[0]!
-    expect(defendFee(t)).toBe(Math.round(t.price * 0.3))
+    const fee = defendFee(s, t)
+    expect(fee).toBe(Math.round(t.price * 0.3))
     expect(applyAction(s, 0, { type: 'defend', takeover: t.id, keep: true }).ok).toBe(false)
     expect(applyAction(s, 1, { type: 'defend', takeover: t.id, keep: true }).ok).toBe(true)
     expect(l.owner).toBe(1)
     expect(s.players[0]!.cash).toBe(50000)
-    expect(s.players[1]!.cash).toBe(50000 - defendFee(t))
+    expect(s.players[1]!.cash).toBe(50000 - fee)
   })
   it('mỗi người tối đa 1 lần mỗi 3 ngày', () => {
     const { s, lot } = setup()

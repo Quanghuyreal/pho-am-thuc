@@ -1,7 +1,7 @@
 import { CONFIG, ROLE_NAMES } from '../config.ts'
-import { BASIC_IDS, CUISINES, CUISINE_DISHES, DISHES } from '../data/dishes.ts'
+import { BASIC_IDS, CUISINES, CUISINE_DISHES, DISHES, isSnack } from '../data/dishes.ts'
 import { xu } from '../format.ts'
-import type { AiLevel, Cuisine, GameState, Personality, Player, Role, Staff } from '../types.ts'
+import type { AiLevel, Cuisine, GameState, Lot, Personality, Player, Role, ShopKind, Staff } from '../types.ts'
 import { makeBranch, releaseTask, runPlans } from './actions.ts'
 import { announceSession, openAuction, openSession, planSession, seizeAssets, tickAuctions } from './auction.ts'
 import { rollProjects, updateCity } from './city.ts'
@@ -9,14 +9,20 @@ import { criticMood, notify, planEvent, rollEvents } from './events.ts'
 import { available, ranking, reputationOf, settleDay } from './finance.ts'
 import { branchAt, isAdjacent, landPrice, lotId, lotsOf, makeLots, staffCap, staffOf } from './land.ts'
 import { giveLot } from './ownership.ts'
-import { hoursToDays, normalizeHours } from './pace.ts'
+import { tickBuyouts } from './buyout.ts'
+import { SMALL_INVESTORS } from '../data/small.ts'
+import { refreshGoals, tickGoals } from './goals.ts'
+import { noXp } from './investor.ts'
+import { leaveCity, retire } from './leave.ts'
+import { warnWages } from './unlock.ts'
+import { hoursToDays, isFinalStage, normalizeHours } from './pace.ts'
 import { checkAchievements, judge } from './progress.ts'
 import { branchFx, closeBranches, dropCache, emptyStats, resetTrips, tickBranches } from './restaurant.ts'
 import { rnd, rndInt } from './rng.ts'
 import { dailyMood, fairWageOf, hireStaff, poachFee, randomName, randomSkills, rankName, refreshMarket, staffSpeed } from './staff.ts'
 import { tickTakeovers } from './takeover.ts'
 
-export const STATE_VERSION = 3
+export const STATE_VERSION = 4
 const T = CONFIG.time
 
 export interface PlayerSetup {
@@ -27,20 +33,23 @@ export interface PlayerSetup {
   shop?: string
   cuisine?: Cuisine
   color?: number
+  /** mã nhân vật nhà đầu tư nhỏ */
+  small?: string
 }
 
-export const START_SHOPS = ['Phở Cô Ba', 'Quán Bà Tư', 'Cơm Nhà Sáu', 'Bếp Chú Năm']
+export const START_SHOPS = ['Phở Cô Ba', 'Quán Bà Tư', 'Cơm Nhà Sáu', 'Bếp Chú Năm', 'Tiệm Cậu Bảy', 'Nhà Bếp Dì Tám']
 
-/** hours = 0 nghĩa là chế độ Vô tận */
-export function createGame(setup: { hours: number; players: PlayerSetup[]; seed?: number }): GameState {
+/** hours = 0 nghĩa là chế độ Vô tận. `players` là các đối thủ chính, `small` là số nhà đầu tư nhỏ. */
+export function createGame(setup: { hours: number; players: PlayerSetup[]; small?: number; openAll?: boolean; seed?: number }): GameState {
   const { players } = setup
-  if (players.length < 1 || players.length > CONFIG.start.maxPlayers) throw new Error('Số người chơi phải từ 1 đến 4')
+  if (players.length < 1 || players.length > CONFIG.start.maxPlayers) throw new Error(`Số đối thủ chính phải từ 1 đến ${CONFIG.start.maxPlayers}`)
+  const smalls = Math.min(Math.max(0, Math.round(setup.small ?? 0)), CONFIG.start.maxSmall, CONFIG.start.maxTotal - players.length)
   const totalDays = setup.hours === 0 ? 0 : hoursToDays(normalizeHours(setup.hours))
   const seed = setup.seed ?? Math.floor(Math.random() * 2 ** 31)
   const state: GameState = {
     version: STATE_VERSION, seed, rng: seed | 0, nextId: 1, totalDays, paceDays: totalDays || CONFIG.pace.endlessDays,
     day: 1, phase: 'open', phaseTime: 0, clock: 0, status: 'playing', winner: null, endReason: null,
-    players: [], branches: [], lots: makeLots(seed), market: [], offers: [], offerEnds: {}, poaches: [], landRequests: [], auctions: [], auctionQueue: [], schedule: { day: CONFIG.auction.everyDays, lots: [] }, takeovers: [],
+    players: [], branches: [], lots: makeLots(seed), market: [], offers: [], offerEnds: {}, poaches: [], landRequests: [], auctions: [], auctionQueue: [], schedule: { day: CONFIG.auction.everyDays, lots: [] }, takeovers: [], buyouts: [], openAll: !!setup.openAll, mains: players.length, smalls,
     event: null, nextEvent: { type: 'leHoi', startDay: 0, endDay: 0 }, notices: [], milestones: [],
     projects: [], nextProject: 0, walkers: [], trips: { first: 0, more: 0, count: [0, 0, 0], scale: 1 },
   }
@@ -50,29 +59,77 @@ export function createGame(setup: { hours: number; players: PlayerSetup[]; seed?
   state.nextProject = rndInt(state, CONFIG.projects.firstDay[0]!, CONFIG.projects.firstDay[1]!)
   const ready = CUISINES.filter((c) => CUISINE_DISHES[c].length)
   players.forEach((s, i) => {
-    const p: Player = {
-      id: i, name: s.name, color: s.color ?? i, isAI: s.isAI, substitute: false, aiLevel: s.aiLevel ?? 'vua', personality: s.personality ?? 'chamChut',
-      cash: CONFIG.start.cash, loans: [], accrued: 0, overdue: null, gems: 0, achievements: [], negativeDays: 0, bankrupt: false,
-      owned: [...BASIC_IDS], styles: ['sanXiMang', 'tuongVoi'], firstBranch: 0, served: 0, auctionsWon: 0, prices: Object.fromEntries(DISHES.map((d) => [d.id, d.price])), wagePolicy: 'chuan',
-      staff: [], plans: [], lastTakeover: -99, reports: [], nextThink: 0, history: [],
-    }
-    state.players.push(p)
-    const [x, y] = CONFIG.land.starts[Math.max(2, setup.players.length)]![i]!
-    const l = state.lots[lotId(x, y)]!
-    l.owner = i
-    l.start = true
-    l.building = 'branch'
-    const b = makeBranch(state, i, l.id, s.shop ?? START_SHOPS[i]!, s.cuisine ?? ready[i % ready.length]!)
-    p.firstBranch = b.id
-    for (const role of ['chef', 'waiter'] as Role[]) {
-      const look = rndInt(state, 0, 9)
-      const c = { id: state.nextId++, name: randomName(state, look), role, rarity: 0, star: 1, level: 1, skills: randomSkills(state, role, 1), ask: 0, look }
-      hireStaff(state, p, c, b.id, fairWageOf(c))
-    }
+    const [x, y] = CONFIG.land.starts[players.length]![i]!
+    settle(state, i, { ...s, shop: s.shop ?? START_SHOPS[i]!, cuisine: s.cuisine ?? ready[i % ready.length]! }, state.lots[lotId(x, y)]!)
   })
+  for (let i = 0; i < smalls; i++) spawnSmall(state, players.length + i)
   planSession(state, CONFIG.auction.everyDays)
   refreshMarket(state)
   return state
+}
+
+/** Đặt một nhà đầu tư vào ván: cùng số vốn, một nhà hàng nhỏ và hai nhân viên cho tất cả mọi người */
+function settle(state: GameState, i: number, s: PlayerSetup & { kind?: ShopKind }, l: Lot) {
+  const p: Player = {
+    id: i, name: s.name, color: s.color ?? i, isAI: s.isAI, substitute: false, aiLevel: s.aiLevel ?? 'vua', personality: s.personality ?? 'chamChut',
+    cash: CONFIG.start.cash, loans: [], accrued: 0, overdue: null, gems: 0, achievements: [], negativeDays: 0, bankrupt: false,
+    owned: [...BASIC_IDS], styles: ['sanXiMang', 'tuongVoi'], firstBranch: 0, served: 0, auctionsWon: 0, prices: Object.fromEntries(DISHES.map((d) => [d.id, d.price])), wagePolicy: 'chuan',
+    staff: [], plans: [], lastTakeover: -99, reports: [], nextThink: state.clock, history: [],
+    small: s.small ?? null, joined: state.day, left: 0, best: 1, wageStart: state.day + CONFIG.start.wageFreeDays, lastBuyout: -99, lastTargeted: -99, lastDefend: -99,
+    rank: 1, xp: 0, xpFrom: noXp(), cardFx: '', frame: '', goal: null, goalsDone: 0, goalLog: {}, regulars: {}, metToday: [], goalsToday: 0,
+  }
+  state.players[i] = p
+  dropCache(state)
+  l.owner = i
+  l.start = true
+  const kind = s.kind ?? s.cuisine!
+  l.building = isSnack(kind) ? 'snack' : 'branch'
+  const b = makeBranch(state, i, l.id, s.shop!, kind)
+  p.firstBranch = b.id
+  for (const role of ['chef', 'waiter'] as Role[]) {
+    const look = rndInt(state, 0, 9)
+    const c = { id: state.nextId++, name: randomName(state, look), role, rarity: 0, star: 1, level: 1, skills: randomSkills(state, role, 1), ask: 0, look }
+    hireStaff(state, p, c, b.id, fairWageOf(c))
+  }
+}
+
+/** Tìm chỗ cho nhà đầu tư nhỏ: xa nhà của đối thủ chính, không nằm ở khu mà ai cũng muốn mở rộng tới trước */
+function smallSpot(state: GameState): Lot | null {
+  const S = CONFIG.small
+  const d = (a: Lot, b: Lot) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y)
+  const owned = state.lots.filter((l) => l.owner !== null)
+  const main = owned.filter((l) => state.players[l.owner!]!.small === null)
+  const other = owned.filter((l) => state.players[l.owner!]!.small !== null)
+  const busy = (l: Lot) => l.owner !== null || l.building || state.auctions.some((a) => a.lot === l.id) || state.auctionQueue.includes(l.id) || state.landRequests.some((r) => r.lot === l.id)
+  for (const [near, zone] of [[S.startDistance, 'ngoaiO'], [S.startDistance - 1, 'ngoaiO'], [S.startDistance - 1, 'khuPho'], [3, 'khuPho'], [2, 'khuPho']] as const) {
+    const pool = state.lots.filter((l) => l.zone === zone && !busy(l) && !main.some((m) => d(m, l) < near) && !other.some((o) => d(o, l) < S.startSpread))
+    if (!pool.length) continue
+    // chỗ nào cách mọi người xa nhất thì ưu tiên, thêm chút ngẫu nhiên để mỗi ván một khác
+    const score = pool.map((l) => ({ l, v: Math.min(8, ...main.map((m) => d(m, l))) + 0.5 * Math.min(6, ...other.map((o) => d(o, l))) + rnd(state) * 1.5 }))
+    return score.sort((a, b) => b.v - a.v)[0]!.l
+  }
+  return null
+}
+/** Cho một nhà đầu tư nhỏ vào ván ở chỗ thứ `i`; trả về false nếu hết đất phù hợp */
+export function spawnSmall(state: GameState, i: number): boolean {
+  const l = smallSpot(state)
+  const used = new Set(state.players.filter((p) => p.small !== null).map((p) => p.small))
+  const pool = SMALL_INVESTORS.filter((x) => !used.has(x.id))
+  if (!l || !pool.length) return false
+  const x = pool[rndInt(state, 0, pool.length - 1)]!
+  settle(state, i, { name: x.name, isAI: true, aiLevel: 'vua', shop: x.shop, kind: x.kind, small: x.id, color: CONFIG.start.maxPlayers }, l)
+  return true
+}
+/** Có người rời ván đã lâu thì người mới có thể tới, trừ giai đoạn cuối */
+function refillSmall(state: GameState) {
+  if (isFinalStage(state)) return
+  for (const p of state.players) {
+    if (p.small === null || !p.bankrupt || state.day < p.left + CONFIG.small.respawnDays) continue
+    if (state.lots.some((l) => l.owner === p.id)) continue
+    if (!spawnSmall(state, p.id)) return
+    const q = state.players[p.id]!
+    notify(state, null, `${q.name} dọn tới phố và mở ${state.branches.find((b) => b.owner === q.id)!.name}.`)
+  }
 }
 
 const onLevel = (state: GameState) => (p: Player, s: Staff) => {
@@ -244,31 +301,7 @@ function closeShop(state: GameState) {
 }
 
 export function bankrupt(state: GameState, p: Player) {
-  p.bankrupt = true
-  p.staff = []
-  p.plans = []
-  p.loans = []
-  p.accrued = 0
-  p.overdue = null
-  state.offers = state.offers.filter((o) => o.playerId !== p.id)
-  state.poaches = state.poaches.filter((o) => o.playerId !== p.id)
-  for (const r of state.landRequests) r.players = r.players.filter((x) => x !== p.id)
-  state.landRequests = state.landRequests.filter((r) => r.players.length)
-  for (const a of state.auctions) {
-    a.participants = a.participants.filter((x) => x !== p.id)
-    delete a.maxBids[p.id]
-    if (a.leader === p.id) {
-      a.leader = null
-      a.price = a.startPrice
-    }
-  }
-  for (const t of [...state.takeovers]) {
-    if (t.attacker === p.id) state.takeovers.splice(state.takeovers.indexOf(t), 1)
-    else if (t.defender === p.id) {
-      state.players[t.attacker]!.cash += t.price
-      state.takeovers.splice(state.takeovers.indexOf(t), 1)
-    }
-  }
+  retire(state, p)
   notify(state, null, `${p.name} phá sản! Đất đai được đem đấu giá.`, 'xau')
   for (const l of state.lots)
     if (l.owner === p.id) {
@@ -279,8 +312,10 @@ export function bankrupt(state: GameState, p: Player) {
       state.auctionQueue.push(l.id)
     }
   dropCache(state)
-  const alive = state.players.filter((q) => !q.bankrupt)
-  if (state.totalDays && alive.length <= 1 && state.players.length > 1) {
+  // nhà đầu tư nhỏ ra đi không ảnh hưởng tới thắng thua
+  if (p.small !== null) return
+  const alive = state.players.filter((q) => !q.bankrupt && q.small === null)
+  if (state.totalDays && alive.length <= 1 && state.mains > 1) {
     state.status = 'ended'
     state.winner = alive[0]?.id ?? null
     state.endReason = 'lastStanding'
@@ -305,9 +340,21 @@ function nextDay(state: GameState) {
   rollEvents(state)
   rollProjects(state)
   announceSession(state)
+  // ngân hàng bán mất quán cuối cùng thì nhà đầu tư nhỏ cũng nghỉ
+  for (const p of state.players)
+    if (p.small !== null && !p.bankrupt && !state.branches.some((b) => b.owner === p.id)) {
+      notify(state, null, `${p.name} không còn quán nào và rời phố.`)
+      leaveCity(state, p)
+    }
+  refillSmall(state)
   refreshMarket(state)
   delegatedWork(state)
   dropCache(state)
+  for (const p of state.players) {
+    p.metToday = []
+    if (!p.bankrupt && p.wageStart === state.day + 1 && p.best < CONFIG.start.wageFreeLevel) warnWages(state, p)
+  }
+  refreshGoals(state)
 }
 
 /** Kết thúc ở mốc thời gian đã chọn: người nhiều tài sản nhất thắng */
@@ -335,6 +382,8 @@ export function tick(state: GameState, dt = T.tick): boolean {
   tickLand(state, dt)
   tickAuctions(state, dt)
   tickTakeovers(state, dt)
+  tickBuyouts(state, dt)
+  if (state.clock % 1 === 0) tickGoals(state)
   if (state.status !== 'playing') return false
   if (state.phase === 'open') {
     const lv = onLevel(state)

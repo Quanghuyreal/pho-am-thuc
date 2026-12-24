@@ -3,6 +3,7 @@ import { ACHIEVEMENTS } from '../data/shop.ts'
 import { BASIC_IDS, DISH, isSnack, SNACK_DISHES, type Dish } from '../data/dishes.ts'
 import type { Branch, GameState, Player } from '../types.ts'
 import { notify } from './events.ts'
+import { gainXp } from './investor.ts'
 import { branchesOf } from './land.ts'
 import { costMul, roundCost, xpMul, type Timed } from './pace.ts'
 
@@ -99,7 +100,7 @@ export function checkAchievements(state: GameState, p: Player, profit: number) {
   for (const a of ACHIEVEMENTS) {
     if (!done[a.id] || p.achievements.includes(a.id)) continue
     p.achievements.push(a.id)
-    giveGems(state, p, a.gems)
-    notify(state, p.id, `Thành tựu "${a.name}": +${a.gems} đá quý.`, 'tot')
+    gainXp(state, p, 'thanhTuu', a.xp)
+    if (!p.isAI) notify(state, p.id, `Thành tựu "${a.name}", thêm điểm nhà đầu tư.`, 'tot')
   }
 }

@@ -12,6 +12,7 @@ import { isSpecial, neighbors } from './land.ts'
 import { costMul, dishCost } from './pace.ts'
 import { startLevel, bestMenu, dishFits, dishLock, inviteCost, starCost, starterMenu } from './progress.ts'
 import { rnd } from './rng.ts'
+import { thinkSmall } from './smallAi.ts'
 import { enhanceCost, enhanceRate, MAX_RARITY, staffSpeed, starUpCost } from './staff.ts'
 
 /**
@@ -261,7 +262,7 @@ function bestBuilding(c: Ctx, l: LotView, dm: Demand): { type: BuildingType; sho
 }
 
 export const adjacentLots = (v: ClientView, you: number, free: boolean) =>
-  v.lots.filter((l) => (free ? l.owner === null && !isSpecial(l.zone) : l.owner !== null && l.owner !== you) && ((free && l.zone === 'ngoaiO' && !v.players[you]!.lots) || neighbors(l.id).some((n) => v.lots[n]!.owner === you)))
+  v.lots.filter((l) => (free ? l.owner === null && !isSpecial(l.zone) : l.owner !== null && l.owner !== you && v.players[l.owner]!.small === null) && ((free && l.zone === 'ngoaiO' && !v.players[you]!.lots) || neighbors(l.id).some((n) => v.lots[n]!.owner === you)))
 
 /** Lợi kỳ vọng mỗi ngày từ các dự án đã công bố quanh lô, tính theo khả năng thành ghi trong tin */
 function projectGain(v: ClientView, l: LotView) {
@@ -343,6 +344,7 @@ function staffIdeas(c: Ctx, list: Idea[]) {
     const mates = roleCount.get(`${s.branchId}${s.role}`)!
     if (s.level < S.maxLevel && s.trainedDay !== v.day && s.load > 0.25)
       list.push({ key: `hoc${s.id}`, cost: s.trainCost, gain: talentGain(c, b, s, 0.07 * 0.5, s.role === 'chef' ? S.levelStep * 0.09 : 0, mates) * c.bias.talent, sunk: 1, run: () => c.act({ type: 'train', staff: s.id }) })
+    if (v.me.locks.nangSao) continue
     // coi cả đoạn đường tới bậc sau là một khoản đầu tư
     let path = 0
     for (let k = s.star; k < S.maxStar; k++) path += starUpCost(v, { rarity: s.rarity, star: k })
@@ -368,6 +370,7 @@ function staffIdeas(c: Ctx, list: Idea[]) {
 
 function branchIdeas(c: Ctx, list: Idea[], dm: Demand) {
   const v = c.v
+  if (v.me.locks.cuaHang) return
   const H = CONFIG.shop
   // dồn sức đưa quán tốt nhất lên sao
   const best = v.branches.filter((b) => !isSnack(b.kind)).sort((x, y) => y.stars - x.stars || y.level - x.level || y.room - x.room)[0]
@@ -436,6 +439,7 @@ function branchIdeas(c: Ctx, list: Idea[], dm: Demand) {
 
 function landIdeas(c: Ctx, list: Idea[], dm: Demand) {
   const v = c.v
+  if (v.me.locks.banDo) return
   // lô ngon ở vài bước nữa: mua đất kề bên là để đi tới đó
   const goals: { l: LotView; gain: number }[] = []
   const buildable = !v.me.branchLock && daysLeft(v) > 7
@@ -486,15 +490,18 @@ function invest(c: Ctx, saving = 0) {
     dishIdeas(c, list)
     landIdeas(c, list, dm)
     // tốc độ sinh lời trừ phần vốn không lấy lại được chia cho số ngày còn lại
+    const spareNow = cash(v) - reserve
+    const income = Math.max(60, v.me.reports.slice(-3).reduce((a, x) => a + x.profit, 0) / Math.max(1, Math.min(3, v.me.reports.length)))
+    // việc phải để dành nhiều ngày mới làm được thì kém hấp dẫn hơn việc làm được ngay
+    const wait = (i: Idea) => 1 + CONFIG.ai.waitCost * Math.max(0, ((i.pay ?? i.cost) - spareNow) / income)
     const scored = list
       .filter((i) => i.cost <= cap && i.gain > 0)
-      .map((i) => ({ i, roi: noisy(c, i.gain / Math.max(15, i.cost)) - (i.sunk * 1.1) / Math.max(1, left - 1) }))
+      .map((i) => ({ i, roi: noisy(c, i.gain / Math.max(15, i.cost)) / wait(i) - (i.sunk * 1.1) / Math.max(1, left - 1) }))
       // lên sao không mất giá trị tài sản nên chỉ cần dư tiền là làm
       .filter((x) => x.roi > (x.i.key.startsWith('sao') && cash(v) > x.i.cost * 1.5 ? 0 : 0.002))
       .sort((a, b) => b.roi - a.roi)
     const done = new Set<string>()
     let have = cash(v) - reserve
-    const income = Math.max(60, v.me.reports.slice(-3).reduce((a, x) => a + x.profit, 0) / Math.max(1, Math.min(3, v.me.reports.length)))
     let stop = false
     for (const { i, roi } of scored) {
       if (budget <= 0 || stop) break
@@ -544,7 +551,7 @@ function creditRoom(c: Ctx, share = 1) {
 /** Vay ít nhất `need`; trả về số vay được */
 function raise(c: Ctx, need: number, roi: number, share = 1): number {
   const v = c.v
-  if (c.bias.debt <= 0 || v.me.overdue || creditRoom(c, share) < need) return 0
+  if (c.bias.debt <= 0 || v.me.locks.moRong || v.me.overdue || creditRoom(c, share) < need) return 0
   const amount = Math.max(CONFIG.bank.minLoan, need)
   const lots: number[] = []
   let sum = 0
@@ -620,10 +627,10 @@ function rivalLotGain(c: Ctx, l: LotView) {
 /** Thâu tóm nếu đáng; trả về số tiền nên để dành khi mục tiêu tốt mà chưa đủ tiền */
 function raid(c: Ctx): number {
   const v = c.v
-  if (v.me.takeoverWait > 1 || c.bias.raid < 0.35) return 0
+  if (v.me.locks.thauTom || v.me.takeoverWait > 1 || c.bias.raid < 0.35) return 0
   const left = daysLeft(v)
   const best = adjacentLots(v, v.you, false)
-    .filter((l) => !l.start && !l.shop?.stars && l.protectedUntil <= v.day && !v.takeovers.some((t) => t.lot === l.id) && l.value * 2 < cash(v) * 1.5 + Math.max(0, creditRoom(c, 0.7)))
+    .filter((l) => v.players[l.owner!]!.raidable && !v.players[l.owner!]!.targetWait && !l.start && !l.shop?.stars && l.protectedUntil <= v.day && !v.takeovers.some((t) => t.lot === l.id) && l.value * 2 < cash(v) * 1.5 + Math.max(0, creditRoom(c, 0.7)))
     .map((l) => ({ l, price: l.value * CONFIG.takeover.priceFactor, worth: (rivalLotGain(c, l) * Math.min(left, 45) * 0.6 + (isSpecial(l.zone) ? 900 : 120)) * Math.min(1.15, c.bias.raid) }))
     // nửa giá là phần mất đi (trả gấp đôi giá trị), nên lãi về sau phải bù được phần đó
     .filter((x) => noisy(c, x.worth) > x.price * (0.95 - 0.4 * c.calm))
@@ -640,6 +647,21 @@ function raid(c: Ctx): number {
     return 0
   }
   return c.bias.raid >= 1 && short < income * 5 * c.calm ? best.price : 0
+}
+
+/** Quán của nhà đầu tư nhỏ kề đất mình có đáng giá họ đòi không */
+const buyoutWorth = (c: Ctx, l: LotView) => {
+  const left = daysLeft(c.v)
+  return l.value * 0.95 + Math.max(0, rivalLotGain(c, l)) * Math.max(0, Math.min(left - 2, 40)) * 0.4 * c.bias.land
+}
+function buyShops(c: Ctx) {
+  const v = c.v
+  if (v.me.locks.khuDacBiet || v.me.buyoutWait || v.buyouts.some((b) => b.offers.some((o) => o.player === v.you))) return
+  const best = v.lots
+    .filter((l) => l.ask !== null && !v.auctions.some((a) => a.lot === l.id) && neighbors(l.id).some((n) => v.lots[n]!.owner === v.you) && l.ask < cash(v) - v.me.wages * 1.2)
+    .map((l) => ({ l, k: noisy(c, buyoutWorth(c, l)) / l.ask! }))
+    .sort((a, b) => b.k - a.k)[0]
+  if (best && best.k > 1.15) c.act({ type: 'buyout', lot: best.l.id, price: v.buyouts.find((b) => b.lot === best.l.id)?.ask ?? best.l.ask! })
 }
 
 /** Giá trị một lô với riêng mình, dùng khi đấu giá */
@@ -669,9 +691,10 @@ function react(c: Ctx) {
   for (const a of v.auctions) {
     if (a.myMax !== null || a.leader === v.you && a.log.length > 1 || !a.participants.includes(v.you)) continue
     const l = v.lots[a.lot]!
-    const max = Math.floor(Math.min(cash(v) + (a.leader === v.you ? a.price : 0) - reserve, noisy(c, lotWorth(c, l, (a.source === 'bankrupt' || a.source === 'bank')))))
+    const max = Math.floor(Math.min(cash(v) + (a.leader === v.you ? a.price : 0) - reserve, noisy(c, lotWorth(c, l, (a.source === 'bankrupt' || a.source === 'bank' || a.source === 'buyout')))))
     if (max >= a.minNext) c.act({ type: 'maxBid', auction: a.id, amount: max })
   }
+  if (v.buyouts.length && v.phase === 'closed') buyShops(c)
   for (const t of v.takeovers) {
     if (t.defender !== v.you || t.endsIn > CONFIG.takeover.defendSeconds - 4) continue
     const l = v.lots[t.lot]!
@@ -755,6 +778,10 @@ export function thinkFor(state: GameState, p: Player, log?: (a: Action, r: Actio
     ctx.refresh()
     const saving = raid(ctx)
     ctx.refresh()
+    if (!saving) {
+      buyShops(ctx)
+      ctx.refresh()
+    }
     invest(ctx, saving)
   }
 }
@@ -762,10 +789,18 @@ export function thinkFor(state: GameState, p: Player, log?: (a: Action, r: Actio
 /** Gọi sau mỗi nhịp: cho các máy (và người mất kết nối) hành động */
 export function aiTick(state: GameState) {
   if (state.status !== 'playing') return
-  const hot = state.landRequests.length || state.auctions.length || state.takeovers.length
+  const hot = state.landRequests.length || state.auctions.length || state.takeovers.length || state.buyouts.length
   const second = state.clock % 1 === 0
   for (const p of state.players) {
     if (p.bankrupt || !(p.isAI || p.substitute)) continue
+    if (p.small !== null) {
+      if (state.clock < p.nextThink) continue
+      // mỗi buổi nghĩ một lần là đủ
+      const rest = state.phase === 'open' ? CONFIG.time.openSeconds - state.phaseTime : CONFIG.time.closedSeconds - state.phaseTime
+      p.nextThink = state.clock + rest + 5 + Math.floor(rnd(state) * 25)
+      thinkSmall(state, p)
+      continue
+    }
     if (hot && second && (state.clock + p.id) % 3 === 0) {
       const ctx: Ctx = {
         v: viewFor(state, p.id), act: (a) => applyAction(state, p.id, a), refresh: () => (ctx.v = viewFor(state, p.id)), rand: () => rnd(state),

@@ -191,13 +191,15 @@ describe('cấp, công nhận và Sao Bếp Vàng', () => {
     expect(buy().msg).toMatch('Không đủ tiền')
     expect(b.stars).toBe(0)
     p.cash = starCost(s, 0)
+    p.rank = CONFIG.investor.maxRank // chỉ đếm kim cương của sao
     expect(buy().ok).toBe(true)
     expect(b.stars).toBe(1)
     expect(p.cash).toBe(0)
     expect(p.gems).toBe(5)
   })
-  it('2 đến 10 sao chỉ cần xu, giá tăng dần, mỗi sao 5 đá quý, không quá 10', () => {
+  it('2 đến 10 sao chỉ cần xu, giá tăng dần, mỗi sao 5 kim cương, không quá 10', () => {
     const { s, p, b } = rich()
+    p.rank = CONFIG.investor.maxRank
     p.cash = 1e12
     grow(s, b, { recognized: true, level: 20, room: 4 })
     let last = 0
@@ -246,16 +248,17 @@ describe('cấp, công nhận và Sao Bếp Vàng', () => {
   })
 })
 
-describe('đá quý', () => {
-  it('chỉ đến từ sao và thành tựu, mỗi thành tựu thưởng một lần', () => {
+describe('kim cương', () => {
+  it('thành tựu cho điểm nhà đầu tư một lần, không tặng thẳng kim cương', () => {
     const { s, p } = rich()
     p.served = 150
     checkAchievements(s, p, 0)
     expect(p.achievements).toEqual(['khach100'])
-    const g = p.gems
-    expect(g).toBeGreaterThan(0)
+    expect(p.gems).toBe(0)
+    const x = p.xpFrom.thanhTuu
+    expect(x).toBeGreaterThan(0)
     checkAchievements(s, p, 0)
-    expect(p.gems).toBe(g)
+    expect(p.xpFrom.thanhTuu).toBe(x)
   })
   it('không tính vào tài sản và không đổi ra xu', () => {
     const { s, p, b } = rich()

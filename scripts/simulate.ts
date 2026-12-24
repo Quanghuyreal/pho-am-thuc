@@ -1,6 +1,7 @@
 /**
  * Mô phỏng ván toàn máy ở tốc độ cao, chạy song song trên nhiều nhân.
- *   node scripts/simulate.ts [số ván] [--verbose]
+ *   node scripts/simulate.ts [số ván] [de|vua|kho] [h=1,3,10] [n=2,4,6] [m=0,6] [--verbose]
+ * n = số đối thủ chính, m = số nhà đầu tư nhỏ. Chỗ ngồi, tính cách và hướng món được xáo ngẫu nhiên.
  */
 import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker } from 'node:worker_threads'
@@ -11,11 +12,24 @@ import { ranking, reputationOf } from '../src/shared/rules/finance.ts'
 import { CUISINES, CUISINE_NAMES, isSnack } from '../src/shared/data/dishes.ts'
 import { probe } from '../src/shared/rules/ai.ts'
 import { branchesOf, landPrice } from '../src/shared/rules/land.ts'
+import { FEATURES, unlocked } from '../src/shared/rules/unlock.ts'
 import type { AiLevel, Cuisine, Personality, Zone } from '../src/shared/types.ts'
 
-interface Job { debt?: number; seed: number; hours: number; people: Personality[]; cuisines: Cuisine[]; level: AiLevel }
+interface Job { small: number; debt?: number; seed: number; hours: number; people: Personality[]; cuisines: Cuisine[]; level: AiLevel }
 export interface Result extends Job {
   winner: Personality | null
+  /** chỗ ngồi thắng, chỗ đứng cuối nửa ván có thắng hoặc thoát đáy không */
+  winSeat: number | null
+  lastHalf: 'thang' | 'thoat' | 'cuoi' | null
+  /** số lần mua lại quán của nhà đầu tư nhỏ: cả ván và riêng người thắng */
+  buyouts: number
+  winBuyouts: number
+  smallLeft: number
+  /** ngày trung bình đối thủ chính mở hết tính năng, cấp nhà đầu tư cuối ván */
+  allOpen: number
+  rank: number
+  /** mili giây tính cho ngày chậm nhất */
+  slowDay: number
   winCuisine: Cuisine | null
   reason: string | null
   day: number
@@ -45,9 +59,17 @@ export interface Result extends Job {
 export function runGame(job: Job): Result {
   // `no=`: riêng một người vay theo mức này (0 = không bao giờ vay, 2 = vay hết hạn mức), ba người kia chơi bình thường
   probe.debt = job.debt ?? null
-  probe.player = job.seed % 4
+  probe.player = job.seed % job.people.length
   const t0 = performance.now()
-  const state = createGame({ hours: job.hours, seed: job.seed, players: job.people.map((p, i) => ({ name: `Máy ${i + 1}`, isAI: true, aiLevel: job.level, personality: p, cuisine: job.cuisines[i] })) })
+  const state = createGame({ hours: job.hours, seed: job.seed, small: job.small, players: job.people.map((p, i) => ({ name: `Máy ${i + 1}`, isAI: true, aiLevel: job.level, personality: p, cuisine: job.cuisines[i] })) })
+  const mains = state.players.slice(0, state.mains)
+  let lastSeat: number | null = null
+  const bought = state.players.map(() => 0)
+  let smallLeft = 0
+  const opened = mains.map(() => 0)
+  let slowDay = 0
+  let dayT = performance.now()
+  const lastBuy = mains.map((p) => p.lastBuyout)
   const marks = state.players.map(() => ({ day5: 0, dayRec: 0, dayStar: 0 }))
   const growth: number[] = []
   let winCuisine: Cuisine | null = null
@@ -66,6 +88,7 @@ export function runGame(job: Job): Result {
   let snack = 0
   let allProfit = 0
   let phase = state.phase
+  const mainShops = () => state.branches.filter((b) => b.owner < state.mains).length
   const maxTicks = (state.totalDays + 1) * 180 * 4 + 10
   let n = 0
   while (state.status === 'playing') {
@@ -84,7 +107,7 @@ export function runGame(job: Job): Result {
             const p = state.players[b.owner]!
             const profit = b.stats.revenue - b.stats.ingredients - p.staff.reduce((a, x) => a + (x.branchId === b.id ? x.wage : 0), 0) - 8 - 6 * b.room - 10 * b.stars
             // lô khởi đầu luôn ở ngoại ô, không phải lựa chọn của ai nên không tính
-            if (!l.start) mine[b.owner]![l.zone] = (mine[b.owner]![l.zone] ?? 0) + profit
+            if (!l.start && b.owner < state.mains) mine[b.owner]![l.zone] = (mine[b.owner]![l.zone] ?? 0) + profit
             allProfit += profit
             if (isSnack(b.kind)) snack += profit
             if (b.level < 6) continue
@@ -98,6 +121,14 @@ export function runGame(job: Job): Result {
     for (const t of state.takeovers) if (!seen.has(t.id)) seen.add(t.id), takeovers++
     for (const a of state.auctions) if (!seen.has(a.id)) (seen.add(a.id), a.source === 'bank' ? bankSales++ : auctions++)
     if (newDay) {
+      const now = performance.now()
+      slowDay = Math.max(slowDay, now - dayT)
+      dayT = now
+      mains.forEach((p, i) => {
+        if (!opened[i] && FEATURES.every((f) => unlocked(state, p, f))) opened[i] = state.day - 1
+        if (p.lastBuyout !== lastBuy[i]) (lastBuy[i] = p.lastBuyout), bought[i]!++
+      })
+      for (const p of state.players) if (p.small && p.bankrupt && p.left === state.day - 1) smallLeft++
       state.players.forEach((p, i) => {
         const m = marks[i]!
         for (const b of branchesOf(state, i)) {
@@ -106,24 +137,29 @@ export function runGame(job: Job): Result {
           if (!m.dayStar && b.stars) m.dayStar = state.day - 1
         }
       })
-      if (growth.length < 3 && state.day > ((growth.length + 1) * state.totalDays) / 4) growth.push(state.branches.length / state.players.length)
-      if (state.day % Math.max(1, Math.round(state.totalDays / 10)) === 0) curve.push(state.players.map((p) => p.history[p.history.length - 1]?.assets ?? 0))
+      if (growth.length < 3 && state.day > ((growth.length + 1) * state.totalDays) / 4) growth.push(mainShops() / state.mains)
+      if (state.day % Math.max(1, Math.round(state.totalDays / 10)) === 0) curve.push(mains.map((p) => p.history[p.history.length - 1]?.assets ?? 0))
       if (state.day === half + 1) {
         const r = ranking(state)
         halfLeader = state.players[r[0]!.player]!.personality
+        lastSeat = r[r.length - 1]!.player
         halfRatio = r[1] && r[1].assets > 0 ? r[0]!.assets / r[1].assets : 99
       }
     }
     for (const p of state.players) if (!Number.isFinite(p.cash)) throw new Error('Tiền bị NaN')
   }
   finishGame(state)
-  growth.push(state.branches.length / state.players.length)
+  growth.push(mainShops() / state.mains)
   if (state.winner !== null) winCuisine = job.cuisines[state.winner]!
   const winner = state.winner === null ? null : state.players[state.winner]!.personality
   // coi là ngã ngũ sớm nếu ván kết thúc trước nửa thời gian, hoặc người dẫn đầu lúc đó đã gấp đôi người thứ hai và rồi thắng thật
   const decidedEarly = state.day <= half || (halfRatio >= 2 && halfLeader === winner)
+  const order = ranking(state)
   return {
-    ...job, winner, winCuisine, growth, reason: state.endReason, day: state.day, days: state.totalDays, halfLeader, halfRatio, decidedEarly, curve, takeovers, auctions, bankSales, zones, trips, spend, snackShare: snack / Math.max(1, allProfit), winZone: state.winner === null ? null : (Object.entries(mine[state.winner]!).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null), ms: performance.now() - t0,
+    ...job, winner, winSeat: state.winner, buyouts: bought.reduce((a, x) => a + x, 0), winBuyouts: state.winner === null ? 0 : bought[state.winner]!, smallLeft, slowDay,
+    lastHalf: lastSeat === null ? null : state.winner === lastSeat ? 'thang' : order[order.length - 1]!.player !== lastSeat ? 'thoat' : 'cuoi',
+    allOpen: opened.reduce((a, x) => a + (x || state.totalDays), 0) / opened.length, rank: mains.reduce((a, p) => a + p.rank, 0) / mains.length,
+    winCuisine, growth, reason: state.endReason, day: state.day, days: state.totalDays, halfLeader, halfRatio, decidedEarly, curve, takeovers, auctions, bankSales, zones, trips, spend, snackShare: snack / Math.max(1, allProfit), winZone: state.winner === null ? null : (Object.entries(mine[state.winner]!).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null), ms: performance.now() - t0,
     final: ranking(state).map((r) => {
       const p = state.players[r.player]!
       const bs = branchesOf(state, p.id)
@@ -136,15 +172,23 @@ export function runGame(job: Job): Result {
 }
 
 const P = Object.keys(CONFIG.ai.personalities) as Personality[]
-export function makeJobs(n: number, hoursList = [1, 3, 10], level: AiLevel | null = null): Job[] {
+export function makeJobs(n: number, hoursList = [1, 3, 10], level: AiLevel | null = null, mains = [4], smalls = [6]): Job[] {
   const levels: AiLevel[] = ['vua', 'kho', 'de']
-  // đủ 24 cách xếp chỗ, để tính cách nào cũng ngồi mọi vị trí và gặp mọi láng giềng
-  const seats: Personality[][] = []
-  for (const a of P) for (const b of P) for (const c of P) for (const d of P) if (new Set([a, b, c, d]).size === 4) seats.push([a, b, c, d])
+  let x = 12345
+  const rand = (k: number) => ((x = (Math.imul(x, 1103515245) + 12345) >>> 0), Math.floor((x / 4294967296) * k))
+  const shuffle = <T>(a: T[]) => {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = rand(i + 1)
+      ;[a[i], a[j]] = [a[j]!, a[i]!]
+    }
+    return a
+  }
   return Array.from({ length: n }, (_, i) => {
-    const people = seats[(i * 7 + Math.floor(i / 24)) % 24]!
-    const k = seats[(i * 11 + 5 * Math.floor(i / 24)) % 24]!
-    return { cuisines: k.map((x) => CUISINES[P.indexOf(x)]!), seed: 1000 + i * 7919, hours: hoursList[i % hoursList.length]!, people, level: level ?? levels[Math.floor(i / 12) % 3]! }
+    const count = mains[i % mains.length]!
+    const j = Math.floor(i / mains.length)
+    // mỗi ván đủ bốn tính cách nếu đủ chỗ, thừa chỗ thì lặp lại ngẫu nhiên
+    const fill = <T>(all: readonly T[]) => shuffle(shuffle([...all]).concat(shuffle([...all])).slice(0, count))
+    return { small: smalls[j % smalls.length]!, people: fill(P), cuisines: fill(CUISINES), seed: 1000 + i * 7919, hours: hoursList[Math.floor(j / smalls.length) % hoursList.length]!, level: level ?? levels[Math.floor(i / 12) % 3]! }
   })
 }
 
@@ -162,7 +206,8 @@ else if (process.argv[1]?.endsWith('simulate.ts')) {
   const hs = args.find((a) => a.startsWith('h='))?.slice(2).split(',').map(Number)
   // ván dài chạy trước để các nhân cùng xong một lúc
   const debt = args.find((a) => a.startsWith('no='))?.slice(3)
-  const jobs = makeJobs(n, hs, lv ?? null).map((j) => ({ ...j, debt: debt === undefined ? undefined : Number(debt) })).sort((a, b) => b.hours - a.hours)
+  const list = (k: string) => args.find((a) => a.startsWith(k))?.slice(k.length).split(',').map(Number)
+  const jobs = makeJobs(n, hs, lv ?? null, list('n='), list('m=')).map((j) => ({ ...j, debt: debt === undefined ? undefined : Number(debt) })).sort((a, b) => b.hours - a.hours)
   const t0 = performance.now()
   const results: Result[] = []
   const errors: string[] = []
@@ -187,12 +232,23 @@ function report(rs: Result[], errors: string[], sec: number, verbose: boolean) {
   const pc = (a: number, b: number) => `${((a / Math.max(1, b)) * 100).toFixed(0)}%`
   console.log(`Đã chạy ${rs.length} ván trong ${sec.toFixed(1)} giây, lỗi/treo: ${errors.length}`)
   for (const e of errors.slice(0, 3)) console.log(e)
-  const groups: [string, Result[]][] = [['Tất cả', rs], ...[1, 3, 10].map((h) => [`Ván ${h} giờ`, rs.filter((r) => r.hours === h)] as [string, Result[]]), ...(['de', 'vua', 'kho'] as const).map((l) => [`Mức ${CONFIG.ai.levels[l].name}`, rs.filter((r) => r.level === l)] as [string, Result[]])]
+  const groups: [string, Result[]][] = [['Tất cả', rs], ...[1, 3, 10].map((h) => [`Ván ${h} giờ`, rs.filter((r) => r.hours === h)] as [string, Result[]]), ...[2, 3, 4, 5, 6].flatMap((k) => [0, 1].map((m) => [`${k} đối thủ, ${m ? 'có' : 'không'} nhà đầu tư nhỏ`, rs.filter((r) => r.people.length === k && !!r.small === !!m)] as [string, Result[]])), ...(['de', 'vua', 'kho'] as const).map((l) => [`Mức ${CONFIG.ai.levels[l].name}`, rs.filter((r) => r.level === l)] as [string, Result[]])]
   for (const [name, g] of groups) {
     if (!g.length) continue
     const wins = P.map((p) => `${CONFIG.ai.personalities[p].name} ${pc(g.filter((r) => r.winner === p).length, g.length)}`).join(' | ')
     console.log(`\n${name} (${g.length} ván): ${wins}`)
     console.log(`  chưa ngã ngũ trước nửa ván: ${pc(g.filter((r) => !r.decidedEarly).length, g.length)}; người dẫn đầu nửa ván thua: ${pc(g.filter((r) => r.halfLeader !== r.winner).length, g.length)}; tỉ số nhất/nhì nửa ván TB: ${(g.reduce((s, r) => s + Math.min(5, r.halfRatio), 0) / g.length).toFixed(2)}`)
+    const ns = [...new Set(g.map((r) => r.people.length))]
+    if (ns.length === 1) {
+      const k = ns[0]!
+      const seat = Array.from({ length: k }, (_, i) => g.filter((r) => r.winSeat === i).length)
+      console.log(`  thắng theo chỗ ngồi: ${seat.map((x) => pc(x, g.length)).join(' / ')} (trung bình ${pc(1, k)}, cao nhất gấp ${((Math.max(...seat) * k) / g.length).toFixed(2)} lần)`)
+    }
+    // tính cách có thể ngồi nhiều chỗ nên so theo số lượt ngồi
+    console.log(`  tỉ lệ thắng mỗi lượt ngồi: ${P.map((p) => `${CONFIG.ai.personalities[p].name} ${pc(g.filter((r) => r.winner === p).length, g.reduce((a, r) => a + r.people.filter((x) => x === p).length, 0))}`).join(' | ')}; theo hướng: ${CUISINES.map((c) => `${CUISINE_NAMES[c]} ${pc(g.filter((r) => r.winCuisine === c).length, g.reduce((a, r) => a + r.cuisines.filter((x) => x === c).length, 0))}`).join(' | ')}`)
+    const zero = g.filter((r) => r.small && !r.winBuyouts).length
+    console.log(`  người chót nửa ván: thắng ${pc(g.filter((r) => r.lastHalf === 'thang').length, g.length)}, thoát đáy ${pc(g.filter((r) => r.lastHalf === 'thoat').length, g.length)}; mua lại quán TB ${(g.reduce((a, r) => a + r.buyouts, 0) / g.length).toFixed(1)}, thắng mà không mua lại quán nào ${pc(zero, g.filter((r) => r.small).length)}; nhà đầu tư nhỏ rời phố TB ${(g.reduce((a, r) => a + r.smallLeft, 0) / g.length).toFixed(1)}`)
+    console.log(`  mở hết tính năng ở ${pc(g.reduce((a, r) => a + r.allOpen / r.days, 0), g.length)} ván; cấp nhà đầu tư TB ${(g.reduce((a, r) => a + r.rank, 0) / g.length).toFixed(1)}; ngày tính lâu nhất ${(Math.max(...g.map((r) => r.slowDay)) / 1000).toFixed(2)} giây`)
     const reasons: Record<string, number> = {}
     for (const r of g) reasons[r.reason ?? '?'] = (reasons[r.reason ?? '?'] ?? 0) + 1
     const f = g.flatMap((r) => r.final)
@@ -216,6 +272,6 @@ function report(rs: Result[], errors: string[], sec: number, verbose: boolean) {
     console.log(`  cấp 5: ${mark('day5')}; công nhận: ${mark('dayRec')}; 1 sao: ${mark('dayStar')}; sao quán tốt nhất TB ${avg((x) => x.stars).toFixed(1)} (người thắng ${avg((x) => x.stars, first).toFixed(1)}, cao nhất ${Math.max(...f.map((x) => x.stars))})`)
     console.log(`  nhân viên TB ${avg((x) => x.staff).toFixed(0)}, bậc S trở lên ${avg((x) => x.good).toFixed(1)}, bậc cao nhất TB ${avg((x) => x.rarity).toFixed(1)} (cao nhất ${RARITY[Math.max(...f.map((x) => x.rarity))]}), xu đã đầu tư vào người ${avg((x) => x.smash).toFixed(0)}, món đã học ${avg((x) => x.dishes).toFixed(0)}`)
   }
-  if (rs[0]?.debt !== undefined) console.log(`Người vay mức ${rs[0].debt} thắng ${pc(rs.filter((r) => r.winner === r.people[r.seed % 4]).length, rs.length)}; phá sản ${pc(rs.filter((r) => r.final.find((f) => f.who === r.people[r.seed % 4])?.bankrupt).length, rs.length)}`)
+  if (rs[0]?.debt !== undefined) console.log(`Người vay mức ${rs[0].debt} thắng ${pc(rs.filter((r) => r.winner === r.people[r.seed % r.people.length]).length, rs.length)}; phá sản ${pc(rs.filter((r) => r.final.find((f) => f.who === r.people[r.seed % r.people.length])?.bankrupt).length, rs.length)}`)
   if (verbose) for (const r of rs) console.log(`\n#${r.seed} ${r.hours}h ${r.level} thắng ${r.winner} ngày ${r.day}/${r.days} (${r.reason}) nửa ván x${r.halfRatio.toFixed(2)}\n  ${r.people.join(',')}\n  ${r.curve.map((c) => c.join('/')).join('\n  ')}\n  ${r.final.map((f) => `${f.who}:${f.assets} quán ${f.shops} lô ${f.lots} sao ${f.stars} dt ${f.rep.toFixed(1)}`).join(' ')}`)
 }

@@ -3,7 +3,7 @@ import { createGame, tick } from '../src/shared/rules/engine.ts'
 import { dropCache } from '../src/shared/rules/restaurant.ts'
 import type { Branch, GameState } from '../src/shared/types.ts'
 
-export const game = (n = 2, hours = 3, seed = 42): GameState => createGame({ hours, seed, players: Array.from({ length: n }, (_, i) => ({ name: `N${i + 1}`, isAI: false })) })
+export const game = (n = 2, hours = 3, seed = 42): GameState => createGame({ hours, seed, openAll: true, players: Array.from({ length: n }, (_, i) => ({ name: `N${i + 1}`, isAI: false })) })
 
 /** Chạy đến khi điều kiện đúng, báo lỗi nếu quá lâu */
 export function until(s: GameState, cond: () => boolean, max = 200000) {

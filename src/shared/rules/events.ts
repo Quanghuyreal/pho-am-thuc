@@ -2,9 +2,9 @@ import { CONFIG } from '../config.ts'
 import type { Branch, EventType, GameEvent, GameState, Notice } from '../types.ts'
 import { rndInt, rndPick } from './rng.ts'
 
-export function notify(state: GameState, player: number | null, text: string, tone: Notice['tone'] = 'tin') {
-  state.notices.push({ id: state.nextId++, day: state.day, player, tone, text })
-  if (state.notices.length > 80) state.notices.splice(0, state.notices.length - 80)
+export function notify(state: GameState, player: number | null, text: string, tone: Notice['tone'] = 'tin', about?: number[]) {
+  state.notices.push(about ? { id: state.nextId++, day: state.day, player, tone, text, about } : { id: state.nextId++, day: state.day, player, tone, text })
+  if (state.notices.length > 120) state.notices.splice(0, state.notices.length - 120)
 }
 
 const NEUTRAL = { demand: 1, midDemand: 1, ingredient: 1, takeaway: 1, gourmet: 1 }
