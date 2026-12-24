@@ -244,7 +244,8 @@ export class Room {
     const s = this.state!
     if (this.paused || s.status !== 'playing') return 0
     if (this.speed === 1) return 1
-    const me = (i: number | null) => i !== null && this.seats[i] !== undefined && !this.seats[i]!.isAI
+    // người mất kết nối đang được máy chơi thay thì không cần chờ
+    const me = (i: number | null) => i !== null && this.seats[i] !== undefined && !this.seats[i]!.isAI && !s.players[i]!.substitute
     const hot = s.auctions.some((a) => a.participants.some(me)) || s.takeovers.some((t) => me(t.defender)) || s.landRequests.some((r) => r.players.some(me)) || s.buyouts.some((b) => b.offers.some((o) => me(o.player)))
     return hot ? 1 : this.speed
   }
