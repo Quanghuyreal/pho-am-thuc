@@ -21,8 +21,10 @@ import { QUALITY_NAMES, Stage, webglOk } from './three/stage.ts'
 import { setOnShot, shootNext } from './three/thumbs.ts'
 import { esc, morph } from './ui/html.ts'
 import { ICON } from './ui/icons.ts'
-import { bankState } from './ui/bank.ts'
-import { lockText } from './ui/bits.ts'
+import { bankState, loanAt } from './ui/bank.ts'
+import { current, lockText } from './ui/bits.ts'
+import { goalPlace } from './ui/goalnav.ts'
+import { nearLots } from './ui/map.ts'
 import { arrangeBar } from './ui/arrange.ts'
 import { homeScreen, lobbyScreen, smallMax } from './ui/home.ts'
 import { auctionBoard, eventBar, modals, navBar, settingsModal, topBar } from './ui/overlays.ts'
@@ -245,34 +247,23 @@ function setPreview(id: string | null) {
 // ---------- mục tiêu và phần mới mở ----------
 
 function goGoal() {
-  const g = S.view?.me.goalNow
-  if (!g) return
-  const v = S.view!
-  if (v.branches.some((b) => b.id === g.arg)) pickBranch(g.arg)
+  const v = S.view
+  const to = v && goalPlace(v)
+  if (!v || !to) return
+  if (to.branch !== null) pickBranch(to.branch)
+  // đang ghé thăm quán người khác thì về quán mình trước
+  else if (to.panel === 'quan' && S.focus !== S.branch) lookAt(S.branch)
   S.listMode = false
-  if (g.go === 'nhanvien') {
-    const role = /đầu bếp/i.test(g.text) ? 'chef' : /phục vụ/i.test(g.text) ? 'waiter' : /dọn bàn/i.test(g.text) ? 'cleaner' : /thu ngân/i.test(g.text) ? 'cashier' : null
-    S.staffTab = role ? 'cho' : 'doi'
-    S.roleFilter = role ?? 'all'
+  if (to.staff) {
+    S.staffTab = to.staff.tab
+    S.roleFilter = to.staff.role
     S.rarityFilter = S.starFilter = 'all'
-    return openPanel('nhansu')
   }
-  if (g.go === 'thucdon') {
-    S.menuTab = /học|món mới/i.test(g.text) ? 'mon' : 'ban'
-    return openPanel('thucdon')
-  }
-  if (g.go === 'cuahang') {
-    S.store = /bếp/i.test(g.text) ? 'bep' : /ghế/i.test(g.text) ? 'ghe' : 'ban'
-    return openPanel('cuahang')
-  }
-  if (g.go === 'nhahang') {
-    S.store = 'sao'
-    return openPanel(v.me.locks.cuaHang ? 'quan' : 'cuahang')
-  }
-  openPanel(g.go)
-  if (g.go === 'bando') {
-    const mine = v.lots.filter((l) => l.owner === v.you)
-    const spot = v.lots.filter((l) => l.owner === null && mine.some((m) => Math.abs(m.x - l.x) + Math.abs(m.y - l.y) === 1)).sort((a, b) => a.value - b.value)[0]
+  if (to.menu) S.menuTab = to.menu
+  if (to.store) S.store = to.store
+  openPanel(to.panel)
+  if (to.panel === 'bando') {
+    const spot = nearLots(v)[0]
     if (spot) bando.onSelect(spot.id)
   }
 }
@@ -641,6 +632,8 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
     if (S.panel !== 'bando') openPanel('bando')
     bando.onSelect(Number(d.id))
     bando.look(Number(d.id))
+    render()
+    document.querySelector('.lotbox')?.scrollIntoView({ block: 'nearest' })
   },
   layer: (d) => ((S.layer = (d.k || null) as typeof S.layer), bando.setLayer(S.layer)),
   cam: (d) => {
@@ -763,9 +756,9 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
   stafftab: (d) => ((S.staffTab = d.k as typeof S.staffTab), (S.more = 12), toTop()),
   hire: async (d) => {
     const c = S.view!.market.find((x) => x.id === Number(d.id))
-    if (c && (await doAct({ type: 'hire', candidate: c.id, branch: S.branch!, wage: Number(d.wage) }))) delete S.wageEdit[c.id]
+    if (c && (await doAct({ type: 'hire', candidate: c.id, branch: current(S.view!)!.id, wage: Number(d.wage) }))) delete S.wageEdit[c.id]
   },
-  poach: (d) => doAct({ type: 'poach', staff: Number(d.id), branch: S.branch!, wage: Number(d.wage) }),
+  poach: (d) => doAct({ type: 'poach', staff: Number(d.id), branch: current(S.view!)!.id, wage: Number(d.wage) }),
   editname: () => (S.renaming = true),
   rename: async (d) => {
     const name = (document.getElementById('rename') as HTMLInputElement).value
@@ -787,7 +780,9 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
   answer: (d) => send('answer', { yes: !!d.yes }),
   extend: (d) => send('extend', { yes: !!d.yes }),
   setmax: (d) => {
-    const v = (document.getElementById('maxbid') as HTMLInputElement).value
+    const v = (document.getElementById('maxbid') as HTMLInputElement).value.trim()
+    // ô trống mà gửi 0 thì thành xóa mức đang đặt, nên hỏi lại
+    if (!v) return toast('Nhập số xu tối đa bạn muốn trả, hoặc 0 để bỏ mức đang đặt.')
     return doAct({ type: 'maxBid', auction: Number(d.id), amount: Math.round(Number(v)) })
   },
   pickauction: (d) => ((S.auction = Number(d.id)), (S.maxBid = '')),
@@ -895,7 +890,7 @@ ui.addEventListener('input', (e) => {
   if (d.do === 'form') S.form[d.k as 'name'] = d.k === 'code' ? el.value.toUpperCase() : el.value
   else if (d.do === 'maxbid') S.maxBid = el.value
   else if (d.do === 'bankamount') {
-    S.bank.amount = Number(el.value)
+    S.bank.amount = loanAt(bankState(S.view!).limit, Number(el.value))
     S.confirm = ''
     render()
   }

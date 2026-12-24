@@ -153,7 +153,7 @@ Bản mô tả để ngỏ các điểm sau, và đây là cách game đang làm
 - Thắng nhờ đất cần 50% số lô khi có 2 đến 4 đối thủ chính, 40% khi có 5, 35% khi có 6.
 
 **Bốn ca và thời tiết**
-- Sáng 5 đến 10 giờ, trưa 10 đến 14 giờ, chiều 14 đến 18 giờ, sau đó là tối. Ánh sáng, nhạc nền và lượng khách đổi theo ca. Lượng khách theo giờ cao điểm của từng khu.
+- Quán mở từ 6 đến 22 giờ. Sáng 6 đến 10 giờ, trưa 10 đến 14 giờ, chiều 14 đến 18 giờ, sau đó là tối. Ánh sáng, nhạc nền và lượng khách đổi theo ca. Lượng khách theo giờ cao điểm của từng khu.
 - Mưa chỉ có khi sự kiện mưa bão diễn ra. Khách và người đi đường cầm ô, mặt đường ướt.
 
 **Khu vực và khách**

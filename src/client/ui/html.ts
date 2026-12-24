@@ -25,7 +25,8 @@ function sync(a: Element, b: Element | DocumentFragment) {
     } else if (o instanceof Element && n instanceof Element) {
       if (!strict && o.isEqualNode(n)) return
       const keep = o === document.activeElement && (o instanceof HTMLInputElement || o instanceof HTMLSelectElement)
-      for (const at of [...o.attributes]) if (!n.hasAttribute(at.name)) o.removeAttribute(at.name)
+      // mục gập đang mở là do người chơi bấm, vẽ lại không được tự đóng
+      for (const at of [...o.attributes]) if (!n.hasAttribute(at.name) && !(at.name === 'open' && o.nodeName === 'DETAILS')) o.removeAttribute(at.name)
       for (const at of [...n.attributes]) if (o.getAttribute(at.name) !== at.value) {
         if (keep && at.name === 'value') continue
         o.setAttribute(at.name, at.value)

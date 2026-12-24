@@ -42,7 +42,7 @@ function mine(v: ClientView, list: MyStaff[]) {
         <div class="row wrap" style="margin-top:8px">
           ${s.level >= CONFIG.staff.maxLevel ? '<span class="tag">Cấp cao nhất</span>' : `<button class="good grow" ${trained || planned || !can(v, s.trainCost) ? 'disabled' : ''} ${act({ type: 'train', staff: s.id })}>${planned ? 'Sẽ học khi đóng cửa' : trained ? 'Đã học hôm nay' : `Đào tạo ${num(s.trainCost)} xu`}</button>`}
           ${confirmBtn('nghi' + s.id, { type: 'fire', staff: s.id }, 'Cho nghỉ', 'Cho nghỉ thật?', false)}
-          ${v.branches.length > 1 ? `<select data-do="move" data-id="${s.id}" aria-label="Chuyển sang quán khác">${v.branches.map((x) => `<option value="${x.id}" ${x.id === s.branchId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}
+          ${v.branches.length > 1 ? `<select name="chuyen" data-do="move" data-id="${s.id}" aria-label="Chuyển sang quán khác">${v.branches.map((x) => `<option value="${x.id}" ${x.id === s.branchId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}
         </div>`
         return staffCard(s, foot)
       })
@@ -79,13 +79,13 @@ export function staffPanel(v: ClientView): string {
     if (!total) body += '<div class="box">Hôm nay chợ không có ai đúng bộ lọc này. Chợ có người mới mỗi sáng.</div>'
     if (total > S.more) body += `<button data-do="more">Xem thêm (còn ${total - S.more})</button>`
   } else {
-    body = '<div class="tip small">Nhân viên đang chán nản ở quán đối thủ. Cuối ngày họ sẽ sang nếu chủ cũ không kịp tăng lương. Người từ bậc S trở lên thì phải bồi thường cho chủ cũ một nửa số xu đã đầu tư.</div>'
+    body = branchTabs(v) + `<div class="tip small">Nhân viên đang chán nản ở quán đối thủ. Cuối ngày họ sẽ sang nếu chủ cũ không kịp tăng lương. Người từ bậc S trở lên thì phải bồi thường cho chủ cũ một nửa số xu đã đầu tư. Người mời về sẽ làm ở <b>${esc(b?.name ?? 'quán đang chọn')}</b>.</div>`
     body += v.poachable
       .filter(ok)
       .slice(0, S.more)
       .map((s) => {
         const wage = S.wageEdit[s.id] ?? s.myOffer ?? s.need
-        return staffCard({ ...s, wage: s.need, wageLabel: 'Trả ít nhất' }, `<div class="row sp" style="margin-top:8px"><span class="small">Đang làm cho<br>${badge(v, s.owner, 20)} ${esc(v.players[s.owner]!.name)}</span>${stepper('wage', s.id, num(wage))}</div>${s.fee ? `<div class="small minus">Bồi thường chủ cũ ${xu(s.fee)} khi mời thành công.</div>` : ''}<button class="good" style="width:100%;margin-top:8px" ${free(v) >= s.fee ? '' : 'disabled'} data-do="poach" data-id="${s.id}" data-wage="${wage}">${s.myOffer !== null ? `Đã mời ${num(s.myOffer)} xu` : 'Mời về làm'}</button>`)
+        return staffCard({ ...s, wage: s.need, wageLabel: 'Trả ít nhất' }, `<div class="row sp" style="margin-top:8px"><span class="small">Đang làm cho<br>${badge(v, s.owner, 20)} ${esc(v.players[s.owner]!.name)}</span>${stepper('wage', s.id, num(wage))}</div>${s.fee ? `<div class="small minus">Bồi thường chủ cũ ${xu(s.fee)} khi mời thành công.</div>` : ''}<button class="good" style="width:100%;margin-top:8px" ${b && free(v) >= s.fee ? '' : 'disabled'} data-do="poach" data-id="${s.id}" data-wage="${wage}">${s.myOffer !== null ? `Đã mời ${num(s.myOffer)} xu` : v.branches.length > 1 && b ? `Mời về ${esc(b.name)}` : 'Mời về làm'}</button>`)
       })
       .join('')
     if (!v.poachable.length) body += '<div class="box">Hiện không có ai muốn đổi chỗ làm.</div>'

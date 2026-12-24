@@ -46,7 +46,7 @@ function shopList(v: ClientView): string {
       <button class="gold" ${act({ type: 'bulk', branches: picked, mul: S.bulkMul })}>Đặt mức giá này</button>
       <button ${act({ type: 'bulk', branches: picked, autoMenu: true })}>Tự chọn thực đơn lời nhất</button>
       <div class="row"><button class="grow" ${act({ type: 'bulk', branches: picked, delegated: true })}>Giao cho quản lý</button><button class="grow" ${act({ type: 'bulk', branches: picked, delegated: false })}>Tự lo lại</button></div></div>` : ''}
-    ${list.map(({ b, bad, profit }) => `<div class="box shoprow"><label class="check"><input type="checkbox" data-do="pick" data-id="${b.id}" ${picked.includes(b.id) ? 'checked' : ''} aria-label="Chọn ${esc(b.name)}"/></label>
+    ${list.map(({ b, bad, profit }) => `<div class="box shoprow"><label class="check"><input type="checkbox" name="chon" data-do="pick" data-id="${b.id}" ${picked.includes(b.id) ? 'checked' : ''} aria-label="Chọn ${esc(b.name)}"/></label>
       <button class="ghost grow" data-do="openshop" data-id="${b.id}"><span class="grow"><span class="b">${esc(b.name)}</span> ${medals(b.stars, 18)}<br><span class="small soft">${kindName(b.kind)}, cấp ${b.level}, danh tiếng ${dec(b.reputation)}</span>${bad.length ? `<br><span class="small minus">${bad.slice(0, 2).join(', ')}</span>` : ''}</span><span class="right small">${num(b.stats.served)} khách<br>${money(profit)}</span></button></div>`).join('') || '<div class="tip">Không có quán nào trong nhóm này.</div>'}`
 }
 
@@ -56,7 +56,7 @@ export function restaurantPanel(v: ClientView): string {
     const o = v.players[other.owner]!
     return `${head('Ghé thăm quán')}<div class="body">
       <div class="box col"><h3>${esc(other.name)}</h3><div>${badge(v, o.id)} Quán của <b>${esc(o.name)}</b></div>${o.small ? `<div class="small soft">${esc(SMALL[o.small]!.intro)}</div>` : ''}<div class="quote">${esc(other.welcome)}</div>
-      ${isSnack(other.kind) ? '' : `<div class="starboard">${Array.from({ length: 10 }, (_, i) => `<i class="${i < other.stars ? 'on' : ''}">${medals(1, 28)}</i>`).join('')}</div>`}
+      ${isSnack(other.kind) ? '' : `<div class="starboard" role="img" aria-label="${other.stars}/10 Sao Bếp Vàng">${Array.from({ length: 10 }, (_, i) => `<i aria-hidden="true" class="${i < other.stars ? 'on' : ''}">${medals(1, 28)}</i>`).join('')}</div>`}
       <div class="kv"><span>Loại quán</span><span>${kindName(other.kind)}</span><span>Danh hiệu</span><span>${rank(other)}</span><span>Cấp</span><span>${other.level}</span><span>Danh tiếng</span><span>${rep(other.reputation)}</span><span>Phòng ăn</span><span>${R[other.room]!.size} x ${R[other.room]!.size} ô, ${other.tables.length} bàn</span><span>Số món đang bán</span><span>${other.menu.length}</span><span>Nhân viên</span><span>${other.staff.length} người</span></div></div>
       <div class="small soft">Khách ghé thăm chỉ ngắm quán, không xem được sổ sách.</div>
       <button class="gold" data-do="home">Về quán của tôi</button></div>`
@@ -84,7 +84,7 @@ export function restaurantPanel(v: ClientView): string {
         <span>Danh tiếng</span><span>${rep(b.reputation)}</span>
         <span>Hôm nay phục vụ</span><span>${num(b.stats.served)} khách</span>
         <span>Tiền món</span><span>${xu(b.stats.revenue)}</span>
-        <span>Khách bỏ về</span><span class="${lost ? 'minus' : ''}">${lost} nhóm</span>
+        <span>Khách bỏ về</span><span class="${lost ? 'minus' : ''}">${num(lost)} khách</span>
         <span>Đang xếp hàng</span><span>${queue} nhóm</span>
         <span>Nhân viên</span><span>${staff.length} / ${b.staffCap} người</span>
       </div>
@@ -102,7 +102,7 @@ export function restaurantPanel(v: ClientView): string {
       <div class="row sp"><span>Mức giá ở quán này<br><span class="small soft">so với giá từng món</span></span>${stepper('branchPrice', b.id, `${Math.round(b.priceMul * 100)}%`)}</div>
       <div><div class="b">Mức lương chung</div><div class="tabs" style="margin-top:6px">${(['thap', 'chuan', 'cao'] as WagePolicy[]).map((w) => `<button class="${v.me.wagePolicy === w ? 'on' : ''}" ${act({ type: 'setWagePolicy', policy: w })}>${{ thap: 'Thấp', chuan: 'Chuẩn', cao: 'Cao' }[w]}</button>`).join('')}</div></div>
       <button ${act({ type: 'fairWages' })}>Áp dụng mức lương chung cho mọi người</button>
-      <label class="check"><input type="checkbox" data-do="delegate" data-id="${b.id}" ${b.delegated ? 'checked' : ''}/> Giao cho quản lý tự tuyển người và chỉnh lương</label>
+      <label class="check"><input type="checkbox" name="quanly" data-do="delegate" data-id="${b.id}" ${b.delegated ? 'checked' : ''}/> Giao cho quản lý tự tuyển người và chỉnh lương</label>
     </div>
     <div class="box col"><h3>Bảng chào khách</h3>${S.welcoming ? `<div class="row"><input id="welcome" maxlength="40" value="${esc(live?.welcome ?? '')}" aria-label="Lời chào"/><button class="good" data-do="welcome" data-id="${b.id}">Lưu</button></div>` : `<div class="quote">${esc(live?.welcome ?? '')}</div><button data-do="editwelcome">Đổi lời chào</button>`}</div>
   </div>`

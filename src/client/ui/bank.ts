@@ -34,20 +34,25 @@ function overUsed(v: ClientView) {
   const old = v.me.loans.filter((l) => l.lots.length)
   return Math.max(0, old.reduce((n, l) => n + l.principal, 0) - sum(v, old.flatMap((l) => l.lots), limitOf))
 }
+/** Nấc của thanh kéo: số tròn, riêng nấc cuối luôn đúng bằng hạn mức. Thanh kéo giữ số thứ tự nấc nên nhãn, nút và con trượt luôn khớp nhau. */
+const loanStep = (limit: number) => (limit > 2000 ? 50 : 10)
+export const loanNotches = (limit: number) => Math.max(0, Math.ceil((limit - B.minLoan) / loanStep(limit)))
+export const loanAt = (limit: number, i: number) => Math.min(limit, B.minLoan + Math.max(0, Math.round(i)) * loanStep(limit))
+export const loanNotch = (limit: number, amount: number) => (amount >= limit ? loanNotches(limit) : Math.max(0, Math.round((amount - B.minLoan) / loanStep(limit))))
 export function bankState(v: ClientView) {
   const b = S.bank
   const keep = b.mode === 'gop' ? b.merge : b.mode === 'doi' && b.loan !== null ? [b.loan] : []
   const list = usable(v, keep)
   const lots = b.lots.filter((id) => list.some((l) => l.id === id))
   const limit = lots.length ? Math.max(0, sum(v, lots, limitOf) - (b.mode === 'vay' ? overUsed(v) : 0)) : v.me.bank.unsecuredLeft
-  return { list, lots, limit, amount: Math.min(limit, Math.max(B.minLoan, b.amount)) }
+  return { list, lots, limit, amount: loanAt(limit, loanNotch(limit, b.amount)) }
 }
 const rateOf = (v: ClientView, amount: number, secured: boolean) => (secured ? v.me.bank.tiers.reduce((r, t) => (amount >= t.from ? t.rate : r), v.me.bank.tiers[0]!.rate) : B.unsecuredRate)
 
 function picker(v: ClientView, list: LotView[], lots: number[]) {
   if (!list.length) return '<div class="soft">Bạn không còn tài sản nào chưa thế chấp.</div>'
   return `<div class="row sp"><span class="b">Tài sản thế chấp</span><button class="ghost" data-do="bankall">${lots.length === list.length ? 'Bỏ chọn hết' : 'Chọn hết'}</button></div>
-    <div class="assets">${[...list].sort((a, b) => limitOf(b) - limitOf(a)).map((l) => `<label class="check"><input type="checkbox" data-do="banklot" data-id="${l.id}" ${lots.includes(l.id) ? 'checked' : ''}/><span class="grow">${esc(what(l))}<br><span class="small soft">${lotName(l)}</span></span><span class="num">${num(limitOf(l))} xu</span></label>`).join('')}</div>`
+    <div class="assets">${[...list].sort((a, b) => limitOf(b) - limitOf(a)).map((l) => `<label class="check"><input type="checkbox" name="thechap" data-do="banklot" data-id="${l.id}" ${lots.includes(l.id) ? 'checked' : ''}/><span class="grow">${esc(what(l))}<br><span class="small soft">${lotName(l)}</span></span><span class="num">${num(limitOf(l))} xu</span></label>`).join('')}</div>`
 }
 const names = (v: ClientView, lots: number[]) => lots.map((id) => esc(what(v.lots[id]!)) + ' ở ' + lotName(v.lots[id]!)).join('; ')
 
@@ -65,7 +70,7 @@ function borrowBox(v: ClientView) {
   return `<div class="box col"><h3>Vay thêm</h3>
     ${picker(v, list, lots)}
     ${ok ? `<label class="col"><span class="row sp"><span>Số tiền vay</span><b class="big num">${xu(amount)}</b></span>
-      <input type="range" min="${B.minLoan}" max="${limit}" step="${limit > 2000 ? 50 : 10}" value="${amount}" data-do="bankamount" aria-label="Số tiền vay" aria-valuetext="${xu(amount)}"/></label>
+      <input type="range" name="vay" min="0" max="${loanNotches(limit)}" step="1" value="${loanNotch(limit, amount)}" ${limit <= B.minLoan ? 'disabled' : ''} data-do="bankamount" aria-label="Số tiền vay" aria-valuetext="${xu(amount)}"/></label>
       <div class="kv"><span>Hạn mức</span><span>${xu(limit)}</span><span>Lãi suất</span><span>${pct(rate)} mỗi tháng (${B.monthDays} ngày)</span><span>Tiền lãi mỗi tháng</span><span>${xu(month)}</span></div>
       ${next ? `<div class="small soft">${next.from <= limit ? `Vay từ ${xu(next.from)} thì lãi còn ${pct(next.rate)}.` : `Khoản từ ${xu(next.from)} được lãi ${pct(next.rate)}, cần thêm tài sản thế chấp.`}</div>` : ''}
       <div>${chip(risk)} <span class="small">${RISK[risk].text}</span></div>
@@ -83,7 +88,7 @@ function mergeBox(v: ClientView) {
   const fee = Math.ceil(total * B.mergeFee)
   const why = pick.length < 2 ? 'Chọn ít nhất hai khoản.' : !lots.length || limit < total ? `Cần tài sản đủ hạn mức ${xu(total)}, đang chọn ${xu(lots.length ? limit : 0)}.` : free(v) < fee ? `Cần ${xu(fee)} tiền phí.` : ''
   return `<div class="box col"><h3>Gộp khoản vay</h3><div class="small soft">Gộp thành khoản lớn để được lãi thấp hơn, phí ${pct(B.mergeFee)} số tiền gộp.</div>
-    <div class="assets">${v.me.loans.map((l) => `<label class="check"><input type="checkbox" data-do="bankmerge" data-id="${l.id}" ${S.bank.merge.includes(l.id) ? 'checked' : ''}/><span class="grow">${xu(l.principal)}</span><span class="num">lãi ${pct(l.rate)}</span></label>`).join('')}</div>
+    <div class="assets">${v.me.loans.map((l) => `<label class="check"><input type="checkbox" name="gop" data-do="bankmerge" data-id="${l.id}" ${S.bank.merge.includes(l.id) ? 'checked' : ''}/><span class="grow">${xu(l.principal)}</span><span class="num">lãi ${pct(l.rate)}</span></label>`).join('')}</div>
     ${picker(v, list, lots)}
     <div class="kv"><span>Khoản mới</span><span>${xu(total)}, lãi ${pct(rate)}</span><span>Tiền lãi mỗi tháng</span><span>${xu(Math.round(old))} thành ${xu(Math.round(total * rate))}</span><span>Phí gộp</span><span>${xu(fee)}</span></div>
     ${why ? `<div class="small minus">${why}</div>` : ''}<button class="gold" ${why ? 'disabled' : ''} ${act({ type: 'mergeLoans', loans: pick.map((l) => l.id), lots })}>Gộp ${pick.length} khoản</button></div>`

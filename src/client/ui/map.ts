@@ -16,6 +16,15 @@ import { ICON } from './icons.ts'
 const N = CONFIG.land.size
 export const touches = (v: ClientView, l: LotView) => [l.x > 0 && l.id - 1, l.x < N - 1 && l.id + 1, l.y > 0 && l.id - N, l.y < N - 1 && l.id + N].some((n) => n !== false && v.lots[n]!.owner === v.you)
 
+/** Lô trống kề đất mình, mua thẳng được mà không phải qua phiên định kỳ; rẻ trước */
+export const nearLots = (v: ClientView) => v.lots.filter((l) => l.owner === null && !CONFIG.zones[l.zone].special && touches(v, l) && !v.auctions.some((a) => a.lot === l.id)).sort((a, b) => a.price - b.price || a.id - b.id)
+/** Danh sách gọn để chọn lô bằng bàn phím hoặc khi khó chạm trúng trên bản đồ */
+function nearBox(v: ClientView) {
+  const list = nearLots(v)
+  if (!list.length || v.me.locks.banDo) return ''
+  return `<details class="box near"><summary>Lô trống kề đất của bạn (${list.length})</summary><div class="list">${list.map((l) => `<button class="ghost ${S.lot === l.id ? 'on' : ''}" data-do="gotolot" data-id="${l.id}" aria-pressed="${S.lot === l.id}"><span class="grow">${lotName(l)}${v.me.plans.some((p) => p.kind === 'land' && p.lot === l.id) ? '<br><span class="small soft">đã lên kế hoạch mua</span>' : ''}</span><b class="num">${xu(l.price)}</b></button>`).join('')}</div></details>`
+}
+
 /** Lời nhắc bắt buộc trước khi đấu giá khu đặc biệt */
 export const lockWarning = (v: ClientView, l: LotView) => {
   const why = v.me.zoneLock[l.zone]
@@ -82,7 +91,7 @@ export function mapPanel(v: ClientView): string {
     .filter((p) => !p.small)
     .map((p) => `<tr><td>${badge(v, p.id)} ${nameTag(v, p.id)}${p.id === v.you ? ' (bạn)' : ''}${p.bankrupt ? ' <span class="minus">phá sản</span>' : ''}<div class="small soft">Danh tiếng ${dec(p.reputation)}${p.personality ? `. ${CONFIG.ai.personalities[p.personality].name}` : p.substitute ? '. Máy đang quản lý thay' : ''}</div></td><td>${p.stars}</td><td>${p.branches}</td><td>${p.lots}</td></tr>`)
     .join('')}</table><div class="small soft" style="margin-top:6px">Sao là tổng Sao Bếp Vàng. Chiếm ${v.lotsToWin} lô là thắng ngay${v.totalDays ? '' : ' (không áp dụng ở chế độ Vô tận)'}.</div></div>${smallBox(v)}`
-  return `${head('Bản đồ')}<div class="body"><div class="row"><button class="grow" data-do="mapview" data-k="nha">Về quán tôi</button><button class="grow" data-do="mapview" data-k="all">Cả thành phố</button></div>${layerBox(v)}${l ? lotBox(v, l) : '<div class="tip">Chạm vào một lô đất để xem. Viền xanh lá là lô bạn mua được, biểu tượng búa là lô sắp hoặc đang đấu giá. Kéo để xoay, phóng to rồi thì kéo để di chuyển. Cuộn chuột hoặc chụm hai ngón để phóng to.</div>'}${news(v)}${plansBox(v)}${calendar(v)}${legend}</div>`
+  return `${head('Bản đồ')}<div class="body"><div class="row"><button class="grow" data-do="mapview" data-k="nha">Về quán tôi</button><button class="grow" data-do="mapview" data-k="all">Cả thành phố</button></div>${layerBox(v)}${nearBox(v)}${l ? lotBox(v, l) : '<div class="tip">Chạm vào một lô đất để xem. Viền xanh lá là lô bạn mua được, biểu tượng búa là lô sắp hoặc đang đấu giá. Kéo để xoay, phóng to rồi thì kéo để di chuyển. Cuộn chuột hoặc chụm hai ngón để phóng to.</div>'}${news(v)}${plansBox(v)}${calendar(v)}${legend}</div>`
 }
 
 const MOOD = { lai: 'đang có lãi', thuong: 'bình thường', kho: 'đang khó khăn' } as const
@@ -139,7 +148,7 @@ function lotBox(v: ClientView, l: LotView) {
     const why = v.me.locks.thauTom ? `${lockText(v, 'thauTom')}.` : !q.raidable ? `${esc(q.name)} chưa mở phần thâu tóm nên chưa bị thâu tóm được.` : l.start ? 'Lô khởi đầu không thể bị thâu tóm.' : l.shop?.stars ? 'Nhà hàng đã có Sao Bếp Vàng nên không thể bị thâu tóm.' : !near ? 'Phải có đất kề bên mới thâu tóm được.' : l.protectedUntil > v.day ? `Được bảo vệ đến ngày ${l.protectedUntil}.` : v.me.takeoverWait > 0 ? `Chờ ${v.me.takeoverWait} ngày nữa mới thâu tóm tiếp được.` : q.targetWait > 0 ? `${esc(q.name)} vừa nhận đề nghị khác, chờ ${q.targetWait} ngày nữa.` : v.phase === 'open' ? 'Chỉ thâu tóm khi đóng cửa.' : free(v) < price ? `Cần ${xu(price)}.` : ''
     if (!q.small) out += why ? `<div class="soft">Thâu tóm: ${why}</div>` : confirmBtn('thau' + l.id, { type: 'takeover', lot: l.id }, `Đề nghị thâu tóm, ${xu(price)}`, `Đặt cọc ${xu(price)}?`, false, 'main')
   }
-  return `<div class="box col"><h3>${lotName(l)}</h3>${l.shop ? `<div class="row sp"><span class="b">${esc(l.shop.name)}</span>${medals(l.shop.stars)}</div>` : ''}<div class="kv">
+  return `<div class="box col lotbox"><h3>${lotName(l)}</h3>${l.shop ? `<div class="row sp"><span class="b">${esc(l.shop.name)}</span>${medals(l.shop.stars)}</div>` : ''}<div class="kv">
     <span>Chủ đất</span><span>${l.owner === null ? 'Chưa có' : `${badge(v, l.owner, 22)} ${esc(v.players[l.owner]!.name)}`}</span>
     <span>Công trình</span><span>${l.shop ? kindName(l.shop.kind) : l.building ? CONFIG.buildings[l.building].name : 'Chưa có'}</span>
     ${l.shop ? `<span>Cấp</span><span>${l.shop.level}</span><span>Danh hiệu</span><span>${rank(l.shop)}</span><span>Danh tiếng</span><span>${dec(l.shop.reputation)}/5</span><span>Mức giá</span><span>${pct(l.shop.price)} giá gợi ý</span>` : ''}

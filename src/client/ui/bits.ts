@@ -45,7 +45,7 @@ export const stepper = (what: string, id: number | string, text: string) =>
 export const confirmBtn = (key: string, a: object, text: string, sure: string, off: boolean, cls = '') =>
   S.confirm === key ? `<div class="row"><button class="main grow" ${act(a)}>${sure}</button><button data-do="unconfirm">Thôi</button></div>` : `<button class="${cls}" ${off ? 'disabled' : ''} data-do="confirm" data-key="${key}">${text}${off ? ' (khi đóng cửa)' : ''}</button>`
 export const tabs = (doit: string, cur: string, list: readonly (readonly [string, string])[]) => `<div class="tabs">${list.map(([k, t]) => `<button class="${cur === k ? 'on' : ''}" data-do="${doit}" data-k="${k}">${t}</button>`).join('')}</div>`
-export const select = (key: string, label: string, cur: string, list: readonly (readonly [string, string])[]) => `<select data-do="pickset" data-k="${key}" aria-label="${label}">${list.map(([k, t]) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`
+export const select = (key: string, label: string, cur: string, list: readonly (readonly [string, string])[]) => `<select name="${key}" data-do="pickset" data-k="${key}" aria-label="${label}">${list.map(([k, t]) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`
 
 export const kindName = (k: ShopKind) => (isSnack(k) ? SNACK_NAMES[k] : `Món ${CUISINE_NAMES[k as Cuisine]}`)
 /** Dùng giữa câu: chỉ hạ chữ cái đầu, giữ nguyên tên châu lục */
@@ -61,7 +61,7 @@ export function branchTabs(v: ClientView) {
   if (v.branches.length < 2) return ''
   // nhiều quán thì dùng danh sách chọn cho gọn
   if (v.branches.length <= 3) return `<div class="opts">${v.branches.map((b) => `<button class="${b.id === S.branch ? 'on' : ''}" data-do="branch" data-id="${b.id}">${esc(b.name)}</button>`).join('')}</div>`
-  return `<label class="row"><span class="b">Quán</span><select class="grow" data-do="branchsel" aria-label="Chọn quán">${v.branches.map((b) => `<option value="${b.id}" ${b.id === S.branch ? 'selected' : ''}>${esc(b.name)}, cấp ${b.level}${b.stars ? `, ${b.stars} sao` : ''}</option>`).join('')}</select></label>`
+  return `<label class="row"><span class="b">Quán</span><select class="grow" name="quan" data-do="branchsel" aria-label="Chọn quán">${v.branches.map((b) => `<option value="${b.id}" ${b.id === S.branch ? 'selected' : ''}>${esc(b.name)}, cấp ${b.level}${b.stars ? `, ${b.stars} sao` : ''}</option>`).join('')}</select></label>`
 }
 export const current = (v: ClientView): MyBranch | undefined => v.branches.find((x) => x.id === S.branch) ?? v.branches[0]
 
@@ -82,7 +82,8 @@ export function troubles(v: ClientView, b: MyBranch): string[] {
   if (!staff.some((s) => s.role === 'chef')) out.push('không có đầu bếp')
   if (!staff.some((s) => s.role === 'waiter')) out.push('không có phục vụ')
   const lost = Object.values(b.stats.lost).reduce((a, n) => a + n, 0)
-  if (lost > 5 && lost > b.stats.groups * 0.3) out.push(`${num(lost)} nhóm bỏ về`)
+  // cả hai đều đếm theo số khách
+  if (lost > 5 && lost > b.stats.served * 0.3) out.push(`${num(lost)} khách bỏ về`)
   if (b.seats < b.seatMax) out.push(`thiếu ${b.seatMax - b.seats} ghế`)
   if (b.menu.length < b.menuSlots && v.me.owned.some((d) => !b.menu.includes(d) && DISH[d]?.cuisine === b.kind)) out.push('thực đơn còn chỗ')
   if (staff.some((s) => s.mood < CONFIG.mood.poachBelow)) out.push('có người muốn nghỉ')

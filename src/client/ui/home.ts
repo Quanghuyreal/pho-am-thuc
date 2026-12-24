@@ -15,7 +15,7 @@ export function hoursPicker(h: number, custom: boolean, endless: boolean | null)
   return `<div class="col"><div class="b">Chơi trong bao lâu? <span class="soft small">Tính theo tốc độ x1</span></div>
     <div class="opts">${CONFIG.time.hourPresets.map((x) => `<button class="${!custom && !endless && h === x ? 'on' : ''}" data-do="hours" data-h="${x}">${daysText(x)}</button>`).join('')}
     <button class="${custom && !endless ? 'on' : ''}" data-do="hourscustom">Tùy chỉnh</button>${endless === null ? '' : `<button class="${endless ? 'on' : ''}" data-do="endless">Vô tận</button>`}</div>
-    ${custom && !endless ? `<label class="row"><input class="grow" type="range" min="${CONFIG.time.minHours}" max="${CONFIG.time.maxHours}" step="1" value="${h}" data-do="hourslide" aria-label="Số giờ chơi"/><b style="width:150px" class="right num">${daysText(h)}</b></label>` : ''}</div>`
+    ${custom && !endless ? `<label class="row"><input class="grow" type="range" name="gio" min="${CONFIG.time.minHours}" max="${CONFIG.time.maxHours}" step="1" value="${h}" data-do="hourslide" aria-label="Số giờ chơi"/><b style="width:150px" class="right num">${daysText(h)}</b></label>` : ''}</div>`
 }
 
 const levels = (cur: AiLevel, attr: (l: AiLevel) => string) => (Object.keys(CONFIG.ai.levels) as AiLevel[]).map((l) => `<button class="${cur === l ? 'on' : ''}" ${attr(l)}>${CONFIG.ai.levels[l].name}</button>`).join('')
@@ -36,7 +36,7 @@ const count = (what: string, n: number, lo: number, hi: number, text: string) =>
   `<span class="stepper"><button data-do="setup" data-k="${what}" data-d="-1" ${n <= lo ? 'disabled' : ''} aria-label="Bớt">−</button><output>${text}</output><button data-do="setup" data-k="${what}" data-d="1" ${n >= hi ? 'disabled' : ''} aria-label="Thêm">+</button></span>`
 export const smallMax = (mains: number) => Math.min(CONFIG.start.maxSmall, CONFIG.start.maxTotal - mains)
 const smallRow = (n: number, mains: number) => `<div class="row sp wrap"><div class="grow"><div class="b">Nhà đầu tư nhỏ</div><div class="small soft">Máy chơi, mỗi người tối đa ${CONFIG.small.maxShops} quán, không tính vào người thắng. Bạn có thể mua lại quán của họ.</div></div>${count('small', Math.min(n, smallMax(mains)), 0, smallMax(mains), `${Math.min(n, smallMax(mains))} người`)}</div>`
-const openAllRow = (on: boolean) => `<label class="check"><input type="checkbox" data-do="openall" ${on ? 'checked' : ''}/><span>Mở hết tính năng từ đầu <span class="small soft">(dành cho người đã quen; bỏ trống thì mở dần theo cấp nhà hàng)</span></span></label>`
+const openAllRow = (on: boolean) => `<label class="check"><input type="checkbox" name="mohet" data-do="openall" ${on ? 'checked' : ''}/><span>Mở hết tính năng từ đầu <span class="small soft">(dành cho người đã quen; bỏ trống thì mở dần theo cấp nhà hàng)</span></span></label>`
 
 export function homeScreen(): string {
   const f = S.form
@@ -59,7 +59,7 @@ export function homeScreen(): string {
   } else {
     body = S.saves.length
       ? S.saves
-          .map((g) => `<div class="box row sp wrap"><div class="grow"><b>${g.solo ? 'Chơi với máy' : `Phòng ${g.code}`}</b>, ${g.day ? 'ngày ' : ''}${g.day || 'bản lưu cũ'}${g.totalDays ? `/${g.totalDays}` : ' (Vô tận)'}${g.status === 'ended' ? ', đã kết thúc' : ''}${g.problem ? `<div class="small minus">${esc(g.problem)}</div>` : ''}<div class="small soft">${g.names.map(esc).join(', ')}. Lưu lúc ${new Date(g.updated).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</div></div>${g.problem ? '' : `<button class="good" data-do="resume" data-code="${g.code}">${g.status === 'ended' ? 'Xem lại' : 'Chơi tiếp'}</button>`}${g.solo ? (S.confirm === g.code ? `<button class="main" data-do="delsave" data-code="${g.code}">Xóa thật?</button>` : `<button data-do="confirm" data-key="${g.code}">Xóa</button>`) : ''}</div>`)
+          .map((g) => `<div class="box row sp wrap"><div class="grow"><b>${g.solo ? 'Chơi với máy' : `Phòng ${g.code}`}</b>${g.problem ? '' : `, ngày ${g.day}${g.totalDays ? `/${g.totalDays}` : ' (Vô tận)'}`}${g.status === 'ended' ? ', đã kết thúc' : ''}${g.problem ? `<div class="small minus">${esc(g.problem)}</div>` : ''}<div class="small soft">${g.names.map(esc).join(', ')}. Lưu lúc ${new Date(g.updated).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</div></div>${g.problem ? '' : `<button class="good" data-do="resume" data-code="${g.code}">${g.status === 'ended' ? 'Xem lại' : 'Chơi tiếp'}</button>`}${g.solo ? (S.confirm === g.code ? `<button class="main" data-do="delsave" data-code="${g.code}">Xóa thật?</button>` : `<button data-do="confirm" data-key="${g.code}">Xóa</button>`) : ''}</div>`)
           .join('')
       : '<div class="tip">Chưa có ván nào được lưu. Ván chơi tự lưu sau mỗi ngày trong game.</div>'
   }
