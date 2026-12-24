@@ -186,6 +186,22 @@ describe('không trả được lãi', () => {
     own(s, null as never, lots[0]!)
     expect(pickSeizure(s, p, 30)!.id).toBe(s.branches[0]!.lot)
   })
+  it('không ai trả giá thì ngân hàng thu lô với giá khởi điểm, lô về thành phố, nợ vẫn được trừ', () => {
+    const { s, p } = rich(2)
+    borrow(s, 100, [])
+    p.overdue = { amount: 18, by: s.day + 1 }
+    closeDay(s, s.day, -40)
+    seconds(s, 2)
+    const a = s.auctions.find((x) => x.source === 'bank')!
+    const cash = p.cash
+    expect(a.leader).toBe(null)
+    seconds(s, CONFIG.auction.seconds + 1)
+    expect(s.auctions.some((x) => x.id === a.id)).toBe(false)
+    expect(s.lots[a.lot]).toMatchObject({ owner: null, building: null })
+    expect(p.overdue).toBe(null)
+    expect(p.cash).toBeGreaterThan(cash)
+    expect(p.cash - cash).toBeLessThanOrEqual(a.startPrice)
+  })
   it('quá hạn thì bán đấu giá từ 70%, trừ nợ xong tiền dư về chủ', () => {
     const { s, p } = rich(2)
     s.players[1]!.cash = 50000

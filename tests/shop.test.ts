@@ -151,6 +151,11 @@ describe('sắp xếp quán', () => {
     expect(edit((l) => (l[0]!.x = 99)).msg).toMatch('ngoài phòng')
     // tủ lạnh đứng ngay cửa thì không ai vào được
     expect(edit((l) => Object.assign(l.find((i) => i.t === 'tuLanh')!, { x: size - 1, y: size - 1 })).msg).toMatch('Cửa')
+    // xoay đủ bốn hướng, lưu xong vẫn giữ nguyên hướng
+    for (const r of [1, 2, 3, 0] as const) {
+      expect(edit((l) => (l.find((i) => i.t === 'bepDon')!.r = r)).ok).toBe(true)
+      expect(b.items.find((i) => i.t === 'bepDon')!.r).toBe(r)
+    }
     // cất một bàn: chỗ ngồi giảm theo
     const seats = b.tables.length
     expect(edit((l) => (l.find((i) => i.t === 'banGo')!.on = false)).ok).toBe(true)

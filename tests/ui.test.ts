@@ -22,6 +22,8 @@ const { coach, TUTORIAL } = await import('../src/client/ui/tutorial.ts')
 
 const good = (html: string, where: string) => {
   expect(html, where).not.toMatch(/undefined|NaN|\[object|null</)
+  // mọi ô nhập đều có tên hoặc mã (LOI-18)
+  for (const x of html.match(/<(input|select|textarea)\b[^>]*>/g) ?? []) expect(x, where).toMatch(/ (name|id)="[^"]+"/)
   expect(html.split('<div').length, `${where}: thẻ div không khớp`).toBe(html.split('</div>').length)
 }
 const states: GameState[] = []
@@ -78,6 +80,11 @@ describe('giao diện vẽ từ dữ liệu thật', () => {
           }
         }
         good(PANELS.baocao(v), `${at} báo cáo`)
+        for (const mode of ['vay', 'gop', 'doi'] as const)
+          for (const lots of [[], v.lots.filter((l) => l.owner === you).map((l) => l.id)]) {
+            S.bank = { mode, amount: 500, lots, merge: v.me.loans.map((l) => l.id), loan: v.me.loans[0]?.id ?? null }
+            good(PANELS.nganhang(v), `${at} ngân hàng ${mode}`)
+          }
         for (const t of ['cap', 'khach', 'thanhtuu'] as const) {
           S.profileTab = t
           good(PANELS.hoso(v), `${at} hồ sơ ${t}`)
