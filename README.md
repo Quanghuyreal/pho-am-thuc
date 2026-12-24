@@ -228,7 +228,20 @@ Máy chơi chỉ nhìn thấy đúng dữ liệu gửi cho người chơi (`view
 
 ### Độ mượt
 
-Số đo trên máy thật được ghi ở lượt đo cuối.
+Đo ngày 24-12-2026 bằng Edge toàn màn hình 1920x1080, card Intel tích hợp, đồ họa mức Vừa, tốc độ x1. Màn hình của máy đo chạy 60 Hz nên 60 là mức cao nhất đo được. Mỗi dòng đo 8 giây.
+
+| Cảnh | Khung hình/giây | 1% khung chậm nhất | Lệnh vẽ | Tam giác |
+|---|---|---|---|---|
+| Quán vừa 12x12, 22 khách | 59,4 | 34,7 | 130 | 312 nghìn |
+| Quán 16x16, 30 khách, 17 nhân viên | 59,9 | 44,2 | 162 | 552 nghìn |
+| Quán 16x16 lúc mưa, 19 khách | 59,4 | 46,3 | 146 | 336 nghìn |
+| Bản đồ 92 quán, cả thành phố | 59,7 | 35,0 | 167 | 368 nghìn |
+| Bản đồ 122 quán, cả thành phố | 59,3 | 30,8 | 145 | 474 nghìn |
+| Bản đồ 122 quán, phóng gần | 58,5 | 28,7 | 194 | 624 nghìn |
+
+Thấp nhất trong các lần đo là 56,2, ở quán 16x16 vắng khách ngay sau khi vào ván.
+
+Máy chủ (`node scripts/perf.ts`): với 12 nhà đầu tư và 109 quán, tính trọn một ngày mất 2,75 giây, trong khi một ngày ở x4 dài 45 giây. Nhịp chậm nhất là 326 ms, lúc một máy đang tính đầu tư. Mỗi nhịp chỉ cho một đối thủ máy suy nghĩ để không bị khựng.
 
 ### Kết quả cân bằng
 

@@ -64,7 +64,7 @@ stage.onQuality = (q) => {
   if (stage.auto && lower) toast(`Máy đang chậm, đồ họa tự hạ xuống mức ${QUALITY_NAMES[q]}. Đổi lại trong Cài đặt.`)
 }
 addEventListener('resize', () => insets())
-if (import.meta.env.DEV) Object.assign(window, { S, quan, bando, stage, fx, showFx })
+if (import.meta.env.DEV) Object.assign(window, { S, quan, bando, stage, fx, showFx, lookAtBranch: lookAt })
 
 /** Chiếu một cảnh 3D ngắn rồi trở lại chỗ cũ; giảm chuyển động thì bỏ qua luôn */
 function showFx(p: FxPlay, done: () => void = () => {}) {

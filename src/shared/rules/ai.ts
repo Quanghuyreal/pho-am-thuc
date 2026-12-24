@@ -797,6 +797,7 @@ export function aiTick(state: GameState) {
     const j = rndInt(state, 0, i)
     ;[turn[i], turn[j]] = [turn[j]!, turn[i]!]
   }
+  let busy = false
   for (const p of turn) {
     if (p.bankrupt) continue
     if (p.small !== null) {
@@ -814,7 +815,9 @@ export function aiTick(state: GameState) {
       react(ctx)
       if (state.status !== 'playing') return
     }
-    if (state.clock < p.nextThink) continue
+    // mỗi nhịp chỉ một đối thủ nghĩ kỹ, người khác chờ nhịp sau, để máy chủ không khựng lại
+    if (state.clock < p.nextThink || busy) continue
+    busy = true
     // hai lần lúc mở cửa, hai lần lúc đóng cửa; giờ giấc lệch nhau để không ai luôn được đi trước
     const jitter = Math.floor(rnd(state) * 8)
     const t = state.phaseTime

@@ -433,15 +433,17 @@ export const CONFIG = {
     taxPerExtraLot: 0.05,
     taxFreeLots: 1,
     requestWindow: 8,
-    /** Lô khởi đầu theo số đối thủ chính. 2 và 4: đối xứng, ai cũng có một láng giềng gần; các số khác: cách đều nhau, lượng khách quanh nhà ngang nhau */
+    /**
+     * Lô khởi đầu theo số đối thủ chính, mỗi ván bốc thăm ai ngồi đâu. Chọn bằng mô phỏng 300 ván mỗi bộ: chỗ gần đại lộ đông khách hơn,
+     * chỗ xa đối thủ dễ mở rộng hơn, nên hai điều này phải bù cho nhau. Đổi số nào thì chạy lại `npm run simulate -- 300 h=1 n=5`.
+     */
     starts: {
       1: [[5, 1]],
       2: [[5, 1], [10, 1]],
-      3: [[5, 1], [14, 6], [5, 14]],
+      3: [[5, 1], [14, 3], [5, 14]],
       4: [[5, 1], [10, 14], [10, 1], [5, 14]],
-      5: [[3, 1], [12, 14], [14, 7], [4, 14], [11, 1]],
-      // sáu chỗ thành một vòng, láng giềng gần nhất của ai cũng cách 8 lô
-      6: [[3, 1], [12, 14], [14, 8], [4, 14], [11, 1], [1, 7]],
+      5: [[4, 1], [11, 1], [4, 14], [11, 14], [1, 5]],
+      6: [[4, 1], [11, 1], [4, 14], [11, 14], [1, 5], [14, 10]],
     } as Record<number, [number, number][]>,
     /** Bán đất lại cho thành phố */
     sellBack: 0.7,
