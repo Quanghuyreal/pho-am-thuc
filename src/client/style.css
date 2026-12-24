@@ -397,6 +397,9 @@ button.chip { min-height: 44px; font: 500 14px/1.35 var(--f-body); text-align: l
 }
 @media (max-width: 1240px) { .rankbtn .lb { display: none; } .rankbtn { padding: 3px; } }
 @media (max-width: 900px) { .stat .lb { display: none; } .stat .sm { display: inline; font-size: 14px; color: var(--c-ink-soft); } .hide-s { display: none !important; } #nav.shift { left: 8px; transform: none; } #nav.shift button { min-width: 48px; padding: 2px; }  }
+/* cửa sổ hẹp mà cao: thanh dưới gần hết chiều ngang, nên nút xoay và phóng to nằm lên trên nó */
+@media (max-width: 900px) and (min-height: 501px) { #cam { bottom: 86px; } .coach { bottom: 198px; } }
+@media (max-width: 1500px) and (min-height: 501px) { :has(> #nav.shift) > #cam { bottom: 86px; } #ui:has(#nav.shift) .coach { bottom: 198px; } }
 @media (max-width: 760px) and (max-height: 500px) { #nav.shift button { font-size: 0; min-width: 44px; } #nav.shift .dot { font-size: 14px; } }
 @media (max-width: 700px) { .cuisines { grid-template-columns: 1fr 1fr; } }
 #game:has(#nav.shift) ~ #toasts { left: calc((100vw - min(var(--z-panel), 56vw)) / 2); }
