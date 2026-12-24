@@ -138,7 +138,8 @@ button.link { text-decoration: underline; text-underline-offset: 3px; padding: 4
 details { display: inline-block; }
 summary { min-height: 32px; display: inline-flex; align-items: center; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .lock { display: inline-flex; }
-.flow { display: grid; grid-template-columns: minmax(0, 1fr) 70px auto; gap: 8px; align-items: center; font-size: 14px; }
+.flow { display: grid; grid-template-columns: minmax(0, 1fr) 70px 68px; gap: 8px; align-items: center; font-size: 14px; }
+.flow > :last-child { text-align: right; white-space: nowrap; }
 .flow > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- bảng bên ---------- */
@@ -296,7 +297,7 @@ select { min-width: 0; text-overflow: ellipsis; }
 @keyframes hit { 0% { transform: rotate(0); } 40% { transform: rotate(28deg); } 70% { transform: rotate(-34deg); } 100% { transform: rotate(0); } }
 .clock { height: 10px; background: #2a150a; border-radius: 9px; overflow: hidden; }
 .clock i { display: block; height: 100%; background: var(--c-turmeric); transition: width .25s linear; }
-#toasts { position: absolute; left: 12px; bottom: 92px; display: flex; flex-direction: column; gap: 6px; width: min(360px, 42vw); pointer-events: none; z-index: 20; }
+#toasts { position: absolute; left: 12px; bottom: 122px; display: flex; flex-direction: column; gap: 6px; width: min(360px, 42vw); pointer-events: none; z-index: 20; }
 .toast { background: var(--c-paper); border: 2px solid var(--c-ink); border-left-width: 9px; border-radius: 10px; padding: 8px 12px; font-size: 14px; animation: pop .25s; }
 .toast.tot { border-left-color: var(--c-leaf); }
 .toast.xau { border-left-color: var(--c-tomato); }
@@ -346,10 +347,15 @@ select { min-width: 0; text-overflow: ellipsis; }
   .stat .lb { display: none; }
   .stat b { font-size: 17px; }
   .homebox { padding: 14px 18px; gap: 10px; }
-  #toasts, .coach { bottom: 64px; }
+  #toasts, .coach { bottom: 116px; }
+  #cam { left: 8px; bottom: 64px; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  #cam button { width: 44px; height: 44px; }
+  #nav { gap: 1px; }
+  #nav button { padding: 2px 1px; }
   .modal { padding: 12px 14px; gap: 8px; }
 }
 @media (max-width: 900px) { .stat .lb { display: none; } .stat .sm { display: inline; font-size: 14px; color: var(--c-ink-soft); } .hide-s { display: none !important; } #nav.shift { left: 8px; transform: none; } #nav.shift button { min-width: 48px; padding: 2px; }  }
+@media (max-width: 760px) and (max-height: 500px) { #nav.shift button { font-size: 0; min-width: 44px; } #nav.shift .dot { font-size: 14px; } }
 @media (max-width: 700px) { .cuisines { grid-template-columns: 1fr 1fr; } }
 @media (min-width: 901px) { #nav.shift { left: calc((100vw - var(--z-panel)) / 2); } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }

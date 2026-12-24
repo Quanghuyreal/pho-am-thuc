@@ -55,8 +55,10 @@ setOnShot(() => {
   shots = setTimeout(render, 60)
 })
 stage.onQuality = (q) => {
+  const rank = ['thap', 'vua', 'cao']
+  const lower = rank.indexOf(q) < rank.indexOf(S.quality)
   S.quality = q
-  if (stage.auto) toast(`Máy đang chậm, đồ họa tự hạ xuống mức ${QUALITY_NAMES[q]}. Đổi lại trong Cài đặt.`)
+  if (stage.auto && lower) toast(`Máy đang chậm, đồ họa tự hạ xuống mức ${QUALITY_NAMES[q]}. Đổi lại trong Cài đặt.`)
 }
 addEventListener('resize', () => insets())
 if (import.meta.env.DEV) Object.assign(window, { S, quan, bando, stage, fx, showFx })

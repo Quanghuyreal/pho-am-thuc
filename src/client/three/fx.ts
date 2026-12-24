@@ -52,8 +52,8 @@ export class FxScene implements View {
     this.t = 0
     this.hits = 0
     this.bits = []
-    this.rig.to.set(0, p.kind === 'dap' ? 1 : p.kind === 'sao' ? 1.7 : 0.9, 0)
-    this.rig.span = p.kind === 'sao' ? { w: 9, h: 7.6 } : { w: 7.4, h: 5.2 }
+    this.rig.to.set(0, p.kind === 'dap' ? 1 : p.kind === 'sao' ? 1.9 : 0.9, 0)
+    this.rig.span = p.kind === 'sao' ? { w: 9, h: 8.2 } : { w: 7.4, h: 5.2 }
     this.rig.at.copy(this.rig.to)
     this.rig.z = 0.8
     this.rig.tz = 1
@@ -140,7 +140,7 @@ export class FxScene implements View {
     pool.put(`fx:quan:${p.shop}`, house.body, M4)
     if (house.win) pool.put(`fx:cua:${p.shop}`, house.win, M4, WINDOW)
     if (house.glow) pool.put(`fx:den:${p.shop}`, house.glow, M4, GLOW)
-    const top = house.h * 1.3 + 1.05
+    const top = house.h * 1.3 + 1.45
     if (land >= 1) this.hit(1, top, ['#f6b92e', '#fff6e5', '#d9432f'], 60, 1.1)
     pool.put('fx:saoto', H.roofStar, at(0, top + (1 - land) * 4, 0, Math.PI / 4 + (1 - ease(0.1, 1.2, t)) * 9, 4.4, M4), GLOW)
     const old = p.stars - 1

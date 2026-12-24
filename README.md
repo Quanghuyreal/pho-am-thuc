@@ -1,10 +1,12 @@
 # Phố Ẩm Thực
 
-Game web quản lý chuỗi nhà hàng có cạnh tranh đất đai. Bạn là ông bà chủ: chọn hướng ẩm thực, học món, thuê và rèn người, bày trí quán, lên Sao Bếp Vàng, mua đất, đấu giá và thâu tóm. Nhân viên tự làm mọi việc trong quán, bạn không bao giờ phải bấm để nấu hay bưng bê.
+Game web quản lý chuỗi nhà hàng có cạnh tranh đất đai. Bạn là ông bà chủ: chọn hướng ẩm thực, học món, thuê và rèn người, bày trí quán, lên Sao Bếp Vàng, mua đất, đấu giá và thâu tóm. Nhân viên tự làm mọi việc trong quán, bạn không bao giờ phải bấm để nấu hay bưng bê. Hình 3D chạy thẳng trong trình duyệt.
 
-![Quán ăn](docs/anh/quan.jpg)
+![Quán ăn buổi sáng](docs/anh/3d-quan-sang.jpg)
 
-![Bản đồ cuối ván](docs/anh/ban-do.jpg)
+![Thành phố nhìn từ trên](docs/anh/3d-thanh-pho.jpg)
+
+![Thành phố ban đêm](docs/anh/3d-thanh-pho-dem.jpg)
 
 ## Chạy game
 
@@ -19,6 +21,8 @@ Lần đầu, lệnh này tự cài thư viện và đóng gói giao diện, sau
 - Trên Windows có thể bấm đúp `choi-game.bat`, trình duyệt sẽ tự mở.
 - Nếu PowerShell báo không cho chạy `npm.ps1`, dùng `npm.cmd start`.
 - Đổi cổng bằng biến môi trường `PORT`, ví dụ trong PowerShell: `$env:PORT=3001; npm.cmd start`.
+- Trình duyệt cần bật WebGL 2 (Chrome, Edge, Firefox, Safari bản mới đều có). Không mở được thì game báo rõ cách bật.
+- Máy yếu: vào **Cài đặt → Đồ họa** chọn **Thấp**. Để **Tự động** thì game tự hạ mức khi thấy giật.
 - Tắt bằng `Ctrl + C`. Ván chơi lưu trong thư mục `data/saves`.
 
 ## Chơi với bạn bè
@@ -45,7 +49,8 @@ Mẹo cho người mới:
 - Quán bắt đầu có 500 xu, một đầu bếp và một phục vụ. Nên thuê thêm người dọn bàn và mua một bàn 4 chỗ để đón khách gia đình.
 - Đọc phần **Điểm nghẽn** trong Báo cáo và sửa đúng chỗ đó trước.
 - Quán cấp 5 thì được mở quán thứ hai. Vay ngân hàng để mở quán là hợp lý nếu trả được sớm.
-- Kéo để di chuyển bản đồ, lăn chuột hoặc chụm hai ngón để phóng to.
+- Trước khi mua đất, mở Bản đồ và bấm các lớp Mật độ, Thu nhập, Giá đất, Cạnh tranh. Bấm vào một lô để xem khoảng lãi ước tính.
+- Kéo để xoay, lăn chuột hoặc chụm hai ngón để phóng to. Đã phóng to thì kéo để dời khung nhìn, xoay bằng chuột phải hoặc hai nút xoay ở góc màn hình.
 
 | Việc | Cách làm |
 |---|---|
@@ -55,7 +60,11 @@ Mẹo cho người mới:
 | **Sao Bếp Vàng** | Đã công nhận, cấp 20, phòng rộng nhất và đủ xu. Tối đa 10 sao. Mỗi sao cho 5 đá quý, thêm 1 xu mỗi suất bán ra, đông khách hơn và không bị thâu tóm. |
 | **Nhân viên** | 7 bậc C, B, A, S, SS, SSS, SSS+; mỗi bậc 5 sao; 10 cấp. Đủ 5 sao thì đập thẻ để lên bậc. |
 | **Cửa hàng** | Bàn, ghế, bếp, đồ trang trí sàn và tường, kiểu lát sàn, kiểu tường. Bấm **Sắp xếp** để kéo thả, xoay, cất kho hoặc dùng mẫu có sẵn. |
-| **Khu đặc biệt** | Trung tâm, hành chính, nhà giàu chỉ bán qua đấu giá 5 ngày một phiên. Muốn xây cần quán đầu tiên cấp 15, cấp 10, hoặc được công nhận. |
+| **Khu đặc biệt** | Trung tâm, hành chính, nhà giàu chỉ bán qua đấu giá 4 ngày một phiên. Muốn xây cần quán đầu tiên cấp 15, cấp 10, hoặc được công nhận. |
+| **Sáu khu** | Mỗi khu có mật độ khách, thu nhập và giờ cao điểm riêng, từng lô lại khác nhau. Món và giá phải hợp túi tiền của khu. |
+| **Tin quy hoạch** | Trường học, trung tâm thương mại, công viên, giải tỏa... được báo trước 3 đến 5 ngày kèm khả năng thành. Làm xong thì khách và giá đất quanh đó đổi theo. |
+| **Khách đi nhiều quán** | Khách ăn xong còn đói và còn tiền thì đi tiếp, tối đa 3 quán, không quay lại quán cũ. Báo cáo cho biết khách đến từ đâu, đi sang đâu, bao nhiêu phần trăm ở lại trong chuỗi của bạn. |
+| **Ngân hàng** | Thế chấp đất để vay. Khoản càng lớn lãi càng thấp: 15%, 12%, 9%, 7% mỗi tháng (10 ngày). Vay không thế chấp lãi 18%. Gộp khoản tốn phí 2%. Thiếu lãi quá 2 ngày thì ngân hàng bán đấu giá đất từ 70% giá trị, trừ nợ xong còn dư thì trả lại bạn. |
 | **Nhiều quán** | Nhà hàng → **Mọi quán**: lọc quán có vấn đề, chọn nhiều quán rồi đổi giá, thực đơn, người quản lý một lần. |
 
 Tỉ lệ đập thẻ (thất bại chỉ mất xu, lần sau tỉ lệ cao hơn):
@@ -97,6 +106,27 @@ Bản mô tả để ngỏ các điểm sau, và đây là cách game đang làm
 - Vị trí đồ chỉ để ngắm, không ảnh hưởng tốc độ. Chỉ lưu được khi có bếp, bàn, quầy, tủ lạnh và mọi thứ đều có lối đi.
 - Bán lại đồ được 50% xu. Đồ mua bằng đá quý thì bỏ đi không được hoàn.
 - Đá quý chỉ kiếm được trong ván, chỉ mua đồ trang trí, không đổi thành xu và không tính vào tài sản.
+
+**Khu vực và khách**
+- Thành phố đối xứng bốn phía để chỗ ngồi nào cũng công bằng. Mật độ và thu nhập của lô đổi dần theo dự án quy hoạch, giá đất nhích theo mỗi ngày chứ không nhảy một lần.
+- Dự án giải tỏa chỉ làm khu đó vắng khách một thời gian, không lấy đất hay quán của ai.
+- Độ đói, tiền mang theo và số quán đã ghé đi cùng từng nhóm khách. Lượng khách ra đường tự chỉnh để tổng chi tiêu cả thành phố gần bằng lúc mỗi người chỉ ăn một quán.
+- Quán mở sau được thừa hưởng 40% số cấp của quán giỏi nhất, để mở quán ở khu mới không phải làm lại từ đầu.
+
+**Ngân hàng**
+- Hạn mức gốc trong bản yêu cầu là 60% giá đất, 40% công trình và 300 xu không thế chấp. Với mức đó, máy vay hết hạn mức áp đảo hẳn trong mô phỏng. Hạn mức hiện tại là **15% giá đất, 5% công trình, 100 xu không thế chấp**, còn lãi suất giữ nguyên.
+- Các mốc tiền được hưởng lãi thấp tăng theo độ dài ván, giống mọi giá khác.
+- Lãi tính theo ngày, trừ một lần cuối tháng. Vay giữa tháng chỉ chịu lãi những ngày còn lại. Ngân hàng nhắc trước 2 ngày.
+- Thứ tự ngân hàng bán: lô nhỏ nhất đủ bù trước, lô chưa thế chấp trước lô đã thế chấp, lô khởi đầu sau cùng.
+- Nợ vượt 85% giá trị lô thế chấp thì có 5 ngày để trả bớt hoặc đổi tài sản.
+- Màu rủi ro: xanh khi tiền lãi dưới 20% lãi của chuỗi và nợ dưới 45% tài sản thế chấp, vàng khi vượt một trong hai, đỏ khi vượt 50% hoặc 70%.
+- Đối thủ không thấy bạn nợ bao nhiêu hay lô nào đang thế chấp.
+
+**Hình 3D**
+- Khu phố được dựng sẵn khi vào ván, có thanh tiến độ. Nhà cửa suy ra từ số liệu của lô nên ai cũng thấy cùng một thành phố, và nhà cao dần khi khu phát triển.
+- Nhà che mất lô đang chọn thì tự mờ. Tường và đồ cao nằm giữa camera và phòng ăn tự ẩn.
+- Mọi hình đều dựng bằng mã. Bộ Kenney ở thư mục gốc không được dùng tới.
+- Hiệu ứng đập thẻ, lên sao, thắng đấu giá có nút bỏ qua, và tự tắt khi bật **Giảm chuyển động**.
 
 **Đất và xây dựng**
 - Nếu không có đối thủ nào kề lô đất thì mua được ngay. Nếu có, chờ 8 giây xem ai cùng muốn; từ hai người trở lên thì đấu giá.
@@ -143,10 +173,14 @@ Bản mô tả để ngỏ các điểm sau, và đây là cách game đang làm
 | `src/shared/rules/` | Luật chơi, không dính tới giao diện |
 | `src/server/` | Máy chủ: phòng, bỏ phiếu, lưu ván. Giữ toàn bộ trạng thái và kiểm tra mọi lệnh |
 | `src/client/theme.ts` | Màu, phông, khoảng cách dùng chung |
-| `src/client/art/` | Hình SVG vẽ bằng mã, gồm 464 hình món ăn ghép từ khuôn và nguyên liệu |
-| `src/client/scenes/` | Cảnh Phaser: quán ăn và bản đồ |
+| `src/client/three/` | Hình 3D bằng Three.js: quán ăn, thành phố, món ăn, nhân vật, hiệu ứng |
+| `src/client/ui/` | Các bảng HTML |
 
 Máy chơi chỉ nhìn thấy đúng dữ liệu gửi cho người chơi (`viewFor`) và ra lệnh qua cùng một cửa (`applyAction`), nên không thể có tiền thưởng hay thông tin ẩn.
+
+### Độ mượt
+
+Số đo trên máy thật được ghi ở lượt đo cuối.
 
 ### Kết quả cân bằng
 
@@ -165,4 +199,4 @@ Hai điều nên biết: ván 1 giờ gần như không có thâu tóm giữa c�
 
 ## Bản quyền
 
-Toàn bộ hình ảnh và âm thanh được tạo bằng mã trong dự án. Phông Baloo 2 và Be Vietnam Pro dùng giấy phép SIL Open Font License. Phaser, Socket.IO và Vite dùng giấy phép MIT.
+Toàn bộ hình ảnh và âm thanh được tạo bằng mã trong dự án. Phông Baloo 2 và Be Vietnam Pro dùng giấy phép SIL Open Font License. Three.js, Socket.IO và Vite dùng giấy phép MIT.

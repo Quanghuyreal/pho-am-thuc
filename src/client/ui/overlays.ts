@@ -167,6 +167,10 @@ function guideModal() {
     ${li('Cửa hàng và sắp xếp.', 'Mua bàn, ghế, bếp để đón được nhiều khách hơn; mua đồ trang trí cho đẹp. Bấm Sắp xếp để tự kéo đồ đến chỗ mình thích. Đá quý chỉ kiếm được trong ván và chỉ để trang trí.')}
     ${li('Đọc điểm nghẽn.', 'Báo cáo cho biết khách bỏ về vì bếp, bàn, dọn bàn hay phục vụ. Sửa đúng chỗ đó trước.')}
     ${li('Đất đai.', `Ngoại ô và khu phố: mua lô kề với đất mình, nhiều người cùng muốn thì đấu giá. Trung tâm, khu hành chính, khu nhà giàu: chỉ bán qua phiên đấu giá ${CONFIG.auction.everyDays} ngày một lần, ai cũng dự được, nhưng phải đủ điều kiện mới xây được. Muốn lô của đối thủ thì đề nghị thâu tóm với giá gấp đôi.`)}
+    ${li('Mỗi khu một kiểu khách.', 'Khu sinh viên đông mà ít tiền, khu nhà giàu vắng mà tiêu nhiều. Mở Bản đồ, bấm các lớp Mật độ, Thu nhập, Giá đất để so từng lô. Tin quy hoạch báo trước chỗ sắp đông lên hoặc vắng đi, nhưng dự án có thể bị hủy.')}
+    ${li('Khách đi nhiều quán.', `Khách ăn xong còn đói và còn tiền thì đi tiếp, nhiều nhất ${CONFIG.trip.maxStops} quán. Mở quán món phụ gần quán chính để giữ khách trong chuỗi của mình.`)}
+    ${li('Ngân hàng.', `Thế chấp đất để vay, vay nhiều thì lãi thấp. Lãi trừ mỗi ${CONFIG.bank.monthDays} ngày. Thiếu tiền lãi quá ${CONFIG.bank.graceDays} ngày thì ngân hàng bán đấu giá đất của bạn.`)}
+    ${li('Xem quán và bản đồ.', 'Cuộn hoặc chụm hai ngón để phóng to. Kéo để xoay; đã phóng to thì kéo để dời khung nhìn, còn xoay bằng chuột phải hoặc hai nút xoay ở góc màn hình.')}
     ${li('Thắng thua.', `Hết giờ, ai có tổng tài sản cao nhất thì thắng. Chiếm ${pct(CONFIG.win.landShare)} số lô là thắng ngay. Số dư âm ${CONFIG.bankruptcy.days} ngày liên tiếp là phá sản.`)}
     <button class="good" data-do="modal" data-k="">Đã hiểu</button></div></div>`
 }
