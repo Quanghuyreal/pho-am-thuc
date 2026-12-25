@@ -286,7 +286,7 @@ Máy chủ (`node scripts/perf.ts`): với 12 nhà đầu tư và 109 quán, tí
 
 ### Kết quả cân bằng
 
-Các số dưới đây đo trước khi có luật Bà con ủng hộ; luật này chỉ ảnh hưởng tới ván dài hơn 3 giờ.
+Các bảng dưới đây đo trước khi có luật Bà con ủng hộ, trừ bảng riêng của luật đó. Luật này chỉ ảnh hưởng tới ván dài hơn 3 giờ.
 
 Mô phỏng 1.186 ván toàn máy, đủ bốn tính cách, đổi chỗ ngồi giữa các ván. Không ván nào lỗi hay treo.
 
@@ -324,10 +324,22 @@ Ba cột cuối là ván 1 giờ và 3 giờ trộn đều. Cột 20 và 48 ván
 | 5 | gấp 1,20 | chưa đo |
 | 6 | gấp 1,24 | **gấp 1,65** |
 
+**Bà con ủng hộ.** Đo ngày 25-12-2026, toàn máy Khó, 6 nhà đầu tư nhỏ. Mỗi cặp số là không có luật → có luật, chơi trên cùng những ván giống nhau.
+
+| | 5 giờ, 4 đối thủ | 10 giờ, 4 đối thủ | 5 giờ, 2 đối thủ | 5 giờ, 6 đối thủ |
+|---|---|---|---|---|
+| Số ván mỗi bên | 60 | 40 | 30 | 30 |
+| Người chót lúc nửa ván thoát hạng chót | 13% → 35% | 8% → 25% | 10% → 10% | 10% → 30% |
+| Người chót lúc nửa ván thắng ngược | 0% → 0% | 0% → 0% | 10% → 10% | 0% → 0% |
+| Người dẫn đầu lúc nửa ván vẫn thắng | 93% → 87% | 90% → 88% | 90% → 90% | 87% → 90% |
+| Tài sản người chót so với người nhất, cuối ván | 49% → 58% | 37% → 55% | 76% → 82% | 34% → 40% |
+
+Đích là thoát hạng chót 20 đến 35% và người dẫn đầu vẫn thắng ít nhất 70%. Ván 2 đối thủ không đặt đích thoát hạng chót, vì ở đó thoát chót chính là thắng ngược. Luật giúp người chót bớt bị bỏ xa chứ không giúp thắng ván.
+
 **Những điểm còn lệch**, để ngỏ vì sửa thì phải đổi luật lớn:
 
 - Ván 3 giờ có 6 đối thủ: vị trí (4, 14) thắng 22 trên 80 ván, vượt mức mong muốn 1,5 lần. Ván 1 giờ không thấy lệch như vậy.
-- Ván 10 giờ: người chót lúc nửa ván không gượng dậy được, và gần như phải mua lại quán nhỏ mới thắng.
+- Ván 10 giờ: người chót lúc nửa ván hầu như không thắng ngược được, và gần như phải mua lại quán nhỏ mới thắng.
 - Ván 2 đối thủ dài 10 giờ (32 ván, máy Khó): người dẫn đầu lúc nửa ván luôn thắng, 20 ván kết thúc sớm vì đủ đất. Tính theo mỗi lần góp mặt, "Hay thâu tóm" thắng 64%, "Thích gom đất" 58%, "Săn nhân viên giỏi" 50%, "Chăm chút nhà hàng" 29%.
 - Chưa ván nào có người phá sản hay có nhân viên bậc SSS.
 
