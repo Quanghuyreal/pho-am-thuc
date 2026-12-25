@@ -14,7 +14,8 @@ import { branchAt, branchesOf, buildCost, extrasOf, hasSchool, isAdjacent, isSho
 import { arrange, BALANCED, countAt, decorMax, groupOf, layoutProblem, LAYOUTS, levelAt, putNew, refitTables, roomSize, setLevel, storeysOf, styleAt, tableCap } from './layout.ts'
 import { giveLot, loseBranch } from './ownership.ts'
 import { costMul, dishCost, roundCost, type Timed } from './pace.ts'
-import { startLevel, bestMenu, dishFits, dishLock, inviteCost, menuSlots, recognizeMissing, starCost, starMissing, starterMenu, giveGems } from './progress.ts'
+import { addPromo, cancelPromo, CHAIN, cleanPromos, hasRoom, marketerMax, PROMO_NAMES, promoCost, whyNoPromo } from './marketing.ts'
+import { startLevel, bestMenu, dishFits, dishLock, menuSlots, recognizeMissing, starCost, starMissing, starterMenu, giveGems } from './progress.ts'
 import { dropCache, dropShops, emptyStats } from './restaurant.ts'
 import { canEnhance, checkLevel, enhance, enhanceCost, fairWageOf, poachFee, rankName, skillSlots, starUpCost, trainCost, xpNeeded } from './staff.ts'
 import { resolveTakeover, startTakeover } from './takeover.ts'
@@ -39,7 +40,7 @@ export function makeBranch(state: GameState, owner: number, lot: number, name: s
   const item = (t: string): Placed => ({ id: state.nextId++, t, x: 0, y: 0, r: 0, on: true })
   const b: Branch = {
     id, owner, lot, name, kind, level: startLevel(mine.map((x) => x.level)), xp: 0, reputation: mine.length ? start + Math.max(0, reputationOf(state, p) - start) * CONFIG.reputation.inherit : start,
-    yesterdayGroups: CONFIG.reputation.minGroupsPerDay, lastFull: null, recognized: false, stars: 0, criticDay: 0, criticWait: 0, room: 0,
+    yesterdayGroups: CONFIG.reputation.minGroupsPerDay, lastFull: null, recent: [], recognized: false, stars: 0, criticDay: 0, criticWait: 0, room: 0,
     items: arrange([item('tuLanh'), item('quay'), item('bepDon'), item('banGo'), item('banGo')], H.rooms[0]!.size), autoLayout: BALANCED, upper: [],
     floor: 'sanXiMang', wall: 'tuongVoi', welcome: 'Kính chào quý khách!', menu, priceMul: 1, delegated: false, uniform: '', sign: '', facade: '', customers: [], tables: [], stats: emptyStats(),
   }
@@ -377,8 +378,9 @@ export function applyAction(state: GameState, player: number, a: Action): Action
 /** Lệnh nào thuộc phần nào của game; phần chưa mở thì chưa làm được */
 const NEEDS: Partial<Record<Action['type'], Feature>> = {
   buyItem: 'cuaHang', sellItem: 'cuaHang', upgradeItems: 'cuaHang', buyStyle: 'cuaHang', setStyle: 'cuaHang', expandRoom: 'cuaHang', saveLayout: 'cuaHang', autoLayout: 'cuaHang',
-  buyLot: 'banDo', sellLot: 'banDo', build: 'banDo', demolish: 'banDo', starUp: 'nangSao', enhance: 'nangSao', borrow: 'moRong', borrowAid: 'moRong', mergeLoans: 'moRong',
+  buyLot: 'banDo', sellLot: 'banDo', build: 'banDo', demolish: 'banDo', starUp: 'nangSao', enhance: 'nangSao', borrow: 'moRong', borrowAid: 'moRong', mergeLoans: 'moRong', startPromo: 'tiepThi',
 }
+const NO_MARKETER = (state: GameState, p: Player) => `Chuỗi của bạn dùng tối đa ${marketerMax(branchesOf(state, p.id).length)} người tiếp thị, cứ ${CONFIG.marketing.perShops} quán được một người.`
 function run(state: GameState, player: number, a: Action): ActionResult {
   const p = state.players[player]
   if (!p) return no('Không tìm thấy người chơi.')
@@ -398,18 +400,23 @@ function run(state: GameState, player: number, a: Action): ActionResult {
     case 'hire': {
       const c = state.market.find((x) => x.id === a.candidate)
       if (!c) return no('Ứng viên này không còn ở chợ.')
+      const chain = c.role === 'marketer'
       const b = myBranch(a.branch)
-      if (!b) return no('Chọn một chi nhánh của bạn.')
+      if (!b && !chain) return no('Chọn một chi nhánh của bạn.')
+      if (chain && !branchesOf(state, p.id).length) return no('Bạn cần có quán trước.')
+      const far = chain && featureLock(state, p, 'tiepThi')
+      if (far) return no(far)
+      const at = chain ? CHAIN : b!.id
       const fair = fairWageOf(c)
       if (!isInt(a.wage) || a.wage < c.ask) return no(`${c.name} muốn ít nhất ${xu(c.ask)} mỗi ngày.`)
       if (a.wage > fair * CONFIG.staff.maxWageFactor) return no('Mức lương này quá cao.')
-      const pending = state.offers.filter((o) => o.playerId === p.id && o.branchId === b.id && o.candidateId !== c.id).length
-      if (p.staff.filter((s) => s.branchId === b.id).length + pending >= staffCap(b)) return no('Quán đã đủ người. Mở rộng phòng ăn hoặc xây thêm tầng để có thêm chỗ.')
+      const pending = state.offers.filter((o) => o.playerId === p.id && o.branchId === at && o.candidateId !== c.id).length
+      if (!hasRoom(state, p, c.role, at, pending)) return no(chain ? NO_MARKETER(state, p) : 'Quán đã đủ người. Mở rộng phòng ăn hoặc xây thêm tầng để có thêm chỗ.')
       const old = state.offers.find((o) => o.candidateId === c.id && o.playerId === p.id)
       if (old) {
         old.wage = a.wage
-        old.branchId = b.id
-      } else state.offers.push({ candidateId: c.id, playerId: p.id, branchId: b.id, wage: a.wage, at: state.clock })
+        old.branchId = at
+      } else state.offers.push({ candidateId: c.id, playerId: p.id, branchId: at, wage: a.wage, at: state.clock })
       state.offerEnds[c.id] ??= CONFIG.staff.hireWindow
       return ok(`Đã gửi lời mời cho ${c.name}.`)
     }
@@ -421,6 +428,7 @@ function run(state: GameState, player: number, a: Action): ActionResult {
       if (!s) return no('Không tìm thấy nhân viên.')
       releaseTask(state, s)
       p.staff.splice(p.staff.indexOf(s), 1)
+      cleanPromos(state)
       dropCache(state)
       return ok(`${s.name} đã nghỉ việc.`)
     }
@@ -441,6 +449,7 @@ function run(state: GameState, player: number, a: Action): ActionResult {
       const s = myStaff(a.staff)
       const b = myBranch(a.branch)
       if (!s || !b) return no('Không chuyển được nhân viên.')
+      if (s.role === 'marketer') return no('Nhân viên tiếp thị làm cho cả chuỗi, không thuộc riêng quán nào.')
       if (s.branchId === b.id) return ok()
       if (p.staff.filter((x) => x.branchId === b.id).length >= staffCap(b)) return no('Quán kia đã đủ người.')
       releaseTask(state, s)
@@ -457,18 +466,22 @@ function run(state: GameState, player: number, a: Action): ActionResult {
       const b = myBranch(a.branch)
       const owner = state.players.find((q) => q.id !== p.id && q.staff.some((s) => s.id === a.staff))
       const s = owner?.staff.find((x) => x.id === a.staff)
-      if (!b || !s || !owner) return no('Không tìm thấy nhân viên này.')
+      const chain = s?.role === 'marketer'
+      if ((!b && !chain) || !s || !owner) return no('Không tìm thấy nhân viên này.')
+      const far = chain && featureLock(state, p, 'tiepThi')
+      if (far) return no(far)
+      const at = chain ? CHAIN : b!.id
       if (s.mood >= CONFIG.mood.poachBelow) return no('Người này đang hài lòng với chỗ làm.')
       const need = Math.ceil(Math.max(s.wage * CONFIG.mood.poachMinRaise, fairWageOf(s)))
       if (!isInt(a.wage) || a.wage < need) return no(`Phải trả ít nhất ${xu(need)} mỗi ngày.`)
       if (a.wage > fairWageOf(s) * CONFIG.staff.maxWageFactor) return no('Mức lương này quá cao.')
       const fee = poachFee(s)
       if (available(state, p) < fee) return no(`Cần ${xu(fee)} để bồi thường cho chủ cũ.`)
-      if (p.staff.filter((x) => x.branchId === b.id).length >= staffCap(b)) return no('Quán đã đủ người.')
+      if (!hasRoom(state, p, s.role, at)) return no(chain ? NO_MARKETER(state, p) : 'Quán đã đủ người.')
       const old = state.poaches.find((o) => o.staffId === s.id && o.playerId === p.id)
-      if (old) Object.assign(old, { wage: a.wage, branchId: b.id })
+      if (old) Object.assign(old, { wage: a.wage, branchId: at })
       else {
-        state.poaches.push({ staffId: s.id, playerId: p.id, branchId: b.id, wage: a.wage })
+        state.poaches.push({ staffId: s.id, playerId: p.id, branchId: at, wage: a.wage })
         notify(state, owner.id, `${s.name} (${ROLE_NAMES[s.role]}) đang được quán khác mời. Hãy tăng lương trước khi hết ngày.`, 'xau')
       }
       return ok(fee ? `Đã gửi lời mời. Nếu thành công, bạn bồi thường ${xu(fee)} cho chủ cũ.` : 'Đã gửi lời mời. Hết ngày sẽ có câu trả lời.')
@@ -688,19 +701,23 @@ function run(state: GameState, player: number, a: Action): ActionResult {
       const kept = b.items.filter((i) => !i.on && groupOf(i.t) === 'ban').length
       return ok(`Đã sắp xếp theo kiểu "${LAYOUTS[a.style]}".${kept ? ` ${kept} bộ bàn ghế dư đang cất kho.` : ''}`)
     }
-    case 'inviteCritic': {
+    case 'startPromo': {
       const b = myBranch(a.branch)
-      if (!b || isSnack(b.kind)) return no('Chỉ nhà hàng mới mời nhà phê bình được.')
-      if (b.recognized) return no('Nhà hàng này đã được công nhận.')
-      const miss = recognizeMissing(b)
-      if (miss.length) return no(`Còn thiếu: ${miss.join(', ')}.`)
-      if (b.criticDay) return no(`Nhà phê bình đã hẹn ngày ${b.criticDay}.`)
-      if (state.day < b.criticWait) return no(`Ngày ${b.criticWait} mới mời lại được.`)
-      const cost = inviteCost(state)
+      const s = myStaff(a.staff)
+      if (!b || !s || !Object.hasOwn(PROMO_NAMES, a.kind) || !isInt(a.day)) return no('Chương trình không hợp lệ.')
+      const why = whyNoPromo(state, p, s, b, a.kind, a.day)
+      if (why) return no(why)
+      const cost = promoCost(state, s, a.kind)
       if (available(state, p) < cost) return poor(cost)
-      p.cash -= cost
-      b.criticDay = open ? state.day : state.day + 1
-      return ok(`Nhà phê bình sẽ chấm quán trong ngày ${b.criticDay}.`)
+      const x = addPromo(state, p, s, b, a.kind, a.day)
+      return ok(a.kind === 'pheBinh' ? `Nhà phê bình sẽ chấm ${b.name} trong ngày ${x.day}. ${s.name} lo việc đón tiếp.` : `${s.name} chạy ${PROMO_NAMES[a.kind].toLowerCase()} cho ${b.name} từ ngày ${x.day} đến hết ngày ${x.end}.`)
+    }
+    case 'cancelPromo': {
+      const x = p.promos.find((y) => y.id === a.promo)
+      if (!x) return no('Không tìm thấy chương trình.')
+      if (x.day <= state.day) return no('Chương trình đang chạy, không rút lại được.')
+      cancelPromo(state, p, x)
+      return ok(`Đã hủy ${PROMO_NAMES[x.kind].toLowerCase()}.${x.paid ? ` Hoàn lại ${xu(x.paid)}.` : ''}`)
     }
     case 'buyStar': {
       const b = myBranch(a.branch)

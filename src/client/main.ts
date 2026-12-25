@@ -644,6 +644,20 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
     openPanel('quan')
   },
   listmode: (d) => (S.listMode = d.k === 'ds'),
+  promokind: (d) => (S.promoKind = d.k as typeof S.promoKind),
+  gopromo: () => {
+    S.promoKind = 'pheBinh'
+    S.listMode = false
+    if (S.panel !== 'quan') openPanel('quan')
+    render()
+    document.getElementById('tiepthi')?.scrollIntoView({ block: 'start' })
+  },
+  findmarketer: () => {
+    S.staffTab = 'cho'
+    S.roleFilter = 'marketer'
+    S.rarityFilter = S.starFilter = 'all'
+    openPanel('nhansu')
+  },
   shopfilter: (d) => (S.shopFilter = d.k as typeof S.shopFilter),
   pickall: (d) => (S.picked = S.picked.length ? [] : d.ids!.split(',').filter(Boolean).map(Number)),
   lot: (d) => bando.onSelect(Number(d.id)),

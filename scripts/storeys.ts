@@ -56,7 +56,7 @@ function measure(seed: number, at: number): Row[] {
         for (let f = 0; f < n; f++) b.items = layOut(b.items, roomSize(b), 1, max, f, n > 1)
         refitTables(b)
         // đủ người cho mọi tầng, tay nghề như người đang có
-        const need: Record<Role, number> = { chef: max.bep, waiter: 3 + Math.ceil(b.tables.length / 5), cleaner: 1 + Math.ceil(b.tables.length / 6), cashier: 1 + Math.ceil(b.tables.length / 18), manager: 1 }
+        const need: Record<Role, number> = { chef: max.bep, waiter: 3 + Math.ceil(b.tables.length / 5), cleaner: 1 + Math.ceil(b.tables.length / 6), cashier: 1 + Math.ceil(b.tables.length / 18), manager: 1, marketer: 0 }
         for (const role of Object.keys(need) as Role[]) {
           const mine = p.staff.filter((x) => x.branchId === b.id && x.role === role)
           const like = mine[0] ?? p.staff.find((x) => x.role === role) ?? p.staff[0]!

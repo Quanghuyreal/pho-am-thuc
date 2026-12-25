@@ -9,6 +9,8 @@ import { lotId } from '../src/shared/rules/land.ts'
 import { roomSize } from '../src/shared/rules/layout.ts'
 import { dishCost } from '../src/shared/rules/pace.ts'
 import { addShopXp, checkAchievements, judge, menuSlots, recognizeMissing, shopXpNeeded, starCost, starMissing } from '../src/shared/rules/progress.ts'
+import { CHAIN } from '../src/shared/rules/marketing.ts'
+import { hireStaff, makeCandidate } from '../src/shared/rules/staff.ts'
 import type { GameState } from '../src/shared/types.ts'
 import { viewFor } from '../src/shared/view.ts'
 import { forceClosed, game, grow, own, toClosed } from './helpers.ts'
@@ -153,7 +155,9 @@ describe('cấp, công nhận và Sao Bếp Vàng', () => {
   })
   it('được công nhận: cấp 15, danh tiếng 4,0 và qua một lần chấm', () => {
     const { s, b } = rich()
-    const invite = () => applyAction(s, 0, { type: 'inviteCritic', branch: b.id })
+    const c = makeCandidate(s, 'marketer')
+    const m = hireStaff(s, s.players[0]!, c, CHAIN, c.ask)
+    const invite = () => applyAction(s, 0, { type: 'startPromo', kind: 'pheBinh', staff: m.id, branch: b.id, day: s.day + 1 })
     grow(s, b, { level: 14, reputation: 5 })
     expect(invite().msg).toMatch('cấp 15')
     grow(s, b, { level: 15, reputation: 3.9 })
@@ -161,7 +165,8 @@ describe('cấp, công nhận và Sao Bếp Vàng', () => {
     expect(recognizeMissing(b).length).toBe(1)
     grow(s, b, { reputation: 4 })
     expect(invite().ok).toBe(true)
-    expect(b.criticDay).toBe(1)
+    expect(b.criticDay).toBe(2)
+    s.players[0]!.promos = []
     Object.assign(b.stats, { groups: 20, sat: 20 * 0.6 })
     expect(judge(s, b)).toBe(false)
     expect(b.recognized).toBe(false)

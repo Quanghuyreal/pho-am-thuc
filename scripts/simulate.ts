@@ -67,6 +67,8 @@ export interface Result extends Job {
   zones: Record<string, [number, number, number]>
   /** theo cỡ lô (nhỏ, vừa, lớn), sau 40% ván: lãi, phần bàn có khách, phần thời gian kín bàn, số quán x ngày */
   sizes: number[][]
+  /** tiếp thị: số lần được chấm theo hẹn, số lần đạt, số lần quảng bá, chăm danh tiếng, số người tiếp thị cuối ván của mỗi đối thủ */
+  promo?: [number, number, number, number, number]
   /** khu đem về nhiều lãi nhất cho người thắng */
   winZone: string | null
   /** phần lãi từ quán món phụ, tỉ lệ chuyến 1/2/3 quán, tổng chi tiêu và phần lượt sau */
@@ -118,6 +120,9 @@ export function runGame(job: Job): Result {
   let bankSales = 0
   let snack = 0
   let allProfit = 0
+  const promo: NonNullable<Result['promo']> = [0, 0, 0, 0, 0]
+  const seenPromo = new Set<number>()
+  let judged: number[] = []
   let phase = state.phase
   const mainShops = () => state.branches.filter((b) => b.owner < state.mains).length
   const maxTicks = (state.totalDays + 1) * 180 * 4 + 10
@@ -128,7 +133,13 @@ export function runGame(job: Job): Result {
     aiTick(state)
     if (state.phase !== phase) {
       phase = state.phase
+      if (phase === 'open') {
+        judged = state.branches.filter((b) => b.criticDay === state.day).map((b) => b.id)
+        for (const p of mains) for (const x of p.promos) if (x.kind !== 'pheBinh' && !seenPromo.has(x.id)) (seenPromo.add(x.id), promo[x.kind === 'quangBa' ? 2 : 3]++)
+      }
       if (phase === 'closed') {
+        promo[0] += judged.length
+        promo[1] += state.branches.filter((b) => judged.includes(b.id) && b.recognized).length
         state.trips.count.forEach((n, i) => (trips[i as 0]! += n))
         spend[0] += state.trips.first
         spend[1] += state.trips.more
@@ -189,6 +200,7 @@ export function runGame(job: Job): Result {
     for (const p of state.players) if (!Number.isFinite(p.cash)) throw new Error('Tiền bị NaN')
   }
   finishGame(state)
+  promo[4] = mains.reduce((a, p) => a + p.staff.filter((x) => x.role === 'marketer').length, 0) / mains.length
   growth.push(mainShops() / state.mains)
   if (state.winner !== null) winCuisine = job.cuisines[state.winner]!
   const winner = state.winner === null ? null : state.players[state.winner]!.personality
@@ -200,7 +212,7 @@ export function runGame(job: Job): Result {
     gapHalf, gapEnd: gapOf(), helpShare: helpDays / state.day, helped: helped.size, aidUse, aidPeak, winHelped: state.winner !== null && helped.has(state.winner),
     lastHalf: lastSeat === null ? null : state.winner === lastSeat ? 'thang' : order[order.length - 1]!.player !== lastSeat ? 'thoat' : 'cuoi',
     allOpen: opened.reduce((a, x) => a + (x || state.totalDays), 0) / opened.length, rank: mains.reduce((a, p) => a + p.rank, 0) / mains.length,
-    winCuisine, growth, reason: state.endReason, day: state.day, days: state.totalDays, halfLeader, halfRatio, decidedEarly, curve, takeovers, auctions, bankSales, zones, sizes, trips, spend, snackShare: snack / Math.max(1, allProfit), winZone: state.winner === null ? null : (Object.entries(mine[state.winner]!).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null), ms: performance.now() - t0,
+    winCuisine, growth, reason: state.endReason, day: state.day, days: state.totalDays, halfLeader, halfRatio, decidedEarly, curve, takeovers, auctions, bankSales, zones, sizes, promo, trips, spend, snackShare: snack / Math.max(1, allProfit), winZone: state.winner === null ? null : (Object.entries(mine[state.winner]!).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null), ms: performance.now() - t0,
     final: ranking(state).map((r) => {
       const p = state.players[r.player]!
       const bs = branchesOf(state, p.id)
@@ -312,6 +324,8 @@ function report(rs: Result[], errors: string[], sec: number, verbose: boolean) {
     const zs = (Object.keys(CONFIG.zones) as Zone[]).map((z) => ({ z, t: g.reduce((a, r) => [a[0]! + (r.zones[z]?.[0] ?? 0), a[1]! + (r.zones[z]?.[1] ?? 0), a[2]! + (r.zones[z]?.[2] ?? 0)], [0, 0, 0]) }))
     const days = zs.reduce((a, x) => a + x.t[2]!, 0)
     console.log(`  hoàn vốn theo khu: ${zs.map((x) => `${ZONE_NAMES[x.z]} ${x.t[1]! > 0 ? (x.t[0]! / x.t[1]!).toFixed(1) : '-'} ngày (${pc(x.t[2]!, days)} số quán, thắng ${pc(g.filter((r) => r.winZone === x.z).length, g.length)})`).join(' | ')}`)
+    const mk = g.reduce((a, r) => a.map((v, i) => v + (r.promo?.[i] ?? 0)), [0, 0, 0, 0, 0])
+    console.log(`  tiếp thị: ${(mk[4]! / g.length).toFixed(1)} người mỗi chuỗi lúc hết ván; mỗi ván hẹn nhà phê bình ${(mk[0]! / g.length).toFixed(1)} lần, đạt ${pc(mk[1]!, mk[0]!)}, quảng bá ${(mk[2]! / g.length).toFixed(1)} lần, chăm danh tiếng ${(mk[3]! / g.length).toFixed(1)} lần`)
     // ai chuộng cỡ lô nào: cỡ có nhiều nhà hàng nhất lúc hết ván
     const fav = (x: (typeof f)[number]) => { const n = x.tall.map((t) => t.reduce((a, y) => a + y, 0)); return n.indexOf(Math.max(...n)) }
     console.log(`  theo cỡ lô: ${CONFIG.land.sizes.names.map((name, k) => {

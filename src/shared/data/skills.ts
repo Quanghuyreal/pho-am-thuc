@@ -6,6 +6,8 @@ export interface Fx {
   cook: number; cookNuoc: number; cookNuong: number; cookBot: number; cookBig: number; cost: number; quality: number
   take: number; serve: number; clean: number; cleanBig: number; pay: number; payBig: number; sub: number
   learn: number; tireless: number; loyal: number
+  // riêng của tiếp thị
+  promoSat: number; promoSpeed: number; promoRest: number; promoDemand: number; promoDays: number; promoFee: number; promoRep: number
   // chung
   patience: number; sat: number; satFamily: number; satGourmet: number; satRush: number; tip: number; bill: number; rep: number
   demand: number; teach: number; shopXp: number; upkeep: number; lead: number; mood: number; allCost: number; extraXp: number
@@ -57,6 +59,14 @@ export const SKILLS: SkillDef[] = [
   s('manager', 'tietKiemDien', 'Tắt đèn đúng lúc', 'Phí bảo trì quán giảm 25%', { upkeep: 0.25 }),
   s('manager', 'xayDung', 'Gây dựng thương hiệu', 'Quán nhận thêm 10% kinh nghiệm', { shopXp: 0.1 }),
   s('manager', 'dieuPhoi', 'Điều phối bàn', 'Khách trong quán kiên nhẫn hơn 8%', { patience: 0.08 }),
+  s('marketer', 'truyenLua', 'Truyền lửa', 'Ngày nhà phê bình tới, khách hài lòng thêm một chút', { promoSat: 0.01 }),
+  s('marketer', 'hauCan', 'Hậu cần chu đáo', 'Ngày nhà phê bình tới, cả quán nhanh thêm 5%', { promoSpeed: 0.05 }),
+  s('marketer', 'giuSuc', 'Biết giữ sức', 'Sau ngày được chấm, nhân viên chỉ mệt bằng nửa', { promoRest: 0.5 }),
+  s('marketer', 'toRoi', 'Tờ rơi khắp phố', 'Quảng bá kéo thêm 8% khách', { promoDemand: 0.08 }),
+  s('marketer', 'giuNhiet', 'Giữ nhiệt', 'Quảng bá kéo dài thêm 1 ngày', { promoDays: 1 }),
+  s('marketer', 'matCa', 'Khéo mặc cả', 'Phí quảng bá giảm 30%', { promoFee: 0.3 }),
+  s('marketer', 'keChuyen', 'Kể chuyện thương hiệu', 'Chăm danh tiếng tăng nhanh thêm 30%', { promoRep: 0.3 }),
+  s('marketer', 'hocHoi', 'Ham học hỏi', 'Nhận thêm 50% kinh nghiệm', { learn: 0.5 }),
 ]
 export const SKILL: Record<string, SkillDef> = Object.assign(Object.create(null), Object.fromEntries(SKILLS.map((x) => [x.id, x])))
 export const skillsOf = (role: Role) => SKILLS.filter((x) => x.role === role)

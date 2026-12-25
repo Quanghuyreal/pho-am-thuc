@@ -3,6 +3,7 @@ import { SKILL, skillsOf, SHARED_FX, type FxKey } from '../data/skills.ts'
 import type { Candidate, EnhanceResult, GameState, Player, Role, SkillId, Staff } from '../types.ts'
 import { dropIndex, hasSchool } from './land.ts'
 import { costMul, progress, roundCost, xpMul, type Timed } from './pace.ts'
+import { unlocked } from './unlock.ts'
 import { rnd, rndInt, rndPick, rndWeighted } from './rng.ts'
 
 const S = CONFIG.staff
@@ -142,6 +143,8 @@ export function refreshMarket(state: GameState) {
   const n = Math.min(S.marketMax, S.marketBase + S.marketPerPlayer * alive + Math.floor(S.marketPerShop * state.branches.length))
   const cycle = state.day <= S.marketEarlyDays ? EARLY : CYCLE
   state.market = Array.from({ length: n }, (_, i) => makeCandidate(state, cycle[i % cycle.length]!))
+  // có nhà hàng đủ cấp thì chợ mới có người tiếp thị
+  if (state.players.some((p) => unlocked(state, p, 'tiepThi'))) for (let i = 0; i < CONFIG.marketing.market; i++) state.market.push(makeCandidate(state, 'marketer'))
   state.offers = []
   state.offerEnds = {}
 }

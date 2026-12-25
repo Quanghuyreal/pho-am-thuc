@@ -10,8 +10,9 @@ import { fairPrice, goodScale, projectWeight, takeawayIncome } from './city.ts'
 import { bestLayout, chainOf, decorGain, demandMap, fitCurve, GUESTS, levelOf, marginOf, matureShop, menuMargin, menuSum, storeyPlan, sumMargin, upgradeGain, wantOf } from './estimate.ts'
 import { isSpecial, neighbors } from './land.ts'
 import { decorMax, tableCap } from './layout.ts'
+import { CHAIN, criticOdds, marketerMax, promoCost, promoOf, promoPower, promoSkill, whyNoPromo } from './marketing.ts'
 import { costMul, dishCost } from './pace.ts'
-import { startLevel, bestMenu, dishFits, dishLock, inviteCost, starCost, starterMenu } from './progress.ts'
+import { startLevel, bestMenu, dishFits, dishLock, starCost, starterMenu } from './progress.ts'
 import { rnd, rndInt } from './rng.ts'
 import { thinkSmall } from './smallAi.ts'
 import { enhanceCost, enhanceRate, MAX_RARITY, staffSpeed, starUpCost } from './staff.ts'
@@ -60,7 +61,7 @@ function wantedStaff(b: MyBranch, mine: MyStaff[]): Record<Role, number> {
   const waiter = Math.max(1, n(5.6, 'waiter'))
   const cleaner = q > 9 ? Math.max(1, n(4.9, 'cleaner')) : 0
   const cashier = q > 16 ? Math.max(1, n(2.6, 'cashier')) : 0
-  return { chef, waiter, cleaner, cashier, manager: chef + waiter + cleaner + cashier >= 7 ? 1 : 0 }
+  return { chef, waiter, cleaner, cashier, manager: chef + waiter + cleaner + cashier >= 7 ? 1 : 0, marketer: 0 }
 }
 
 function hire(c: Ctx) {
@@ -71,7 +72,7 @@ function hire(c: Ctx) {
   for (const b of v.branches) {
     const mine = byBranch.get(b.id)!
     const want = wantedStaff(b, mine)
-    const have: Record<Role, number> = { chef: 0, waiter: 0, cleaner: 0, cashier: 0, manager: 0 }
+    const have: Record<Role, number> = { chef: 0, waiter: 0, cleaner: 0, cashier: 0, manager: 0, marketer: 0 }
     for (const s of mine) have[s.role]++
     let total = mine.length
     for (const role of ['chef', 'waiter', 'cleaner', 'cashier', 'manager', 'chef', 'waiter', 'cleaner', 'chef', 'waiter', 'cashier', 'chef'] as Role[]) {
@@ -113,6 +114,53 @@ function hire(c: Ctx) {
     }
 }
 
+/** Người tiếp thị: đủ quán cho họ làm thì mới tuyển, chọn người đáng tiền nhất */
+function hireMarketer(c: Ctx) {
+  const v = c.v
+  if (v.me.locks.tiepThi) return
+  const have = v.me.staff.filter((s) => s.role === 'marketer').length + v.market.filter((m) => m.role === 'marketer' && m.myOffer !== null).length
+  if (have >= marketerMax(v.branches.length)) return
+  // việc đang chờ: quán sắp đủ điều kiện được chấm, quán có khách mà bàn còn trống
+  const jobs = v.branches.filter((b) => (!isSnack(b.kind) && !b.recognized && b.level >= CONFIG.shop.recognize.level - 2) || (b.yesterdayGroups > 15 && !!b.lastFull && b.lastFull[0] < 0.8)).length
+  if (jobs <= have * 3) return
+  const pick = v.market
+    .filter((m) => m.role === 'marketer' && m.myOffer === null && m.ask * 6 + v.me.wages * 0.3 < cash(v))
+    .map((m) => ({ m, score: noisy(c, (0.3 + promoSkill(m)) / (m.ask / CONFIG.staff.baseWage.marketer) ** 0.6) }))
+    .sort((x, y) => y.score - x.score)[0]?.m
+  if (pick) c.act({ type: 'hire', candidate: pick.id, branch: CHAIN, wage: Math.max(pick.ask, Math.round(pick.fair * (pick.rivals ? 1.08 : 1.02))) })
+}
+
+/** Mỗi người tiếp thị rảnh: đón nhà phê bình khi dễ đạt, quảng bá quán còn trống bàn, không thì chăm danh tiếng */
+function promos(c: Ctx) {
+  const v = c.v
+  for (const s of v.me.staff) {
+    if (s.role !== 'marketer' || promoOf(v.me, s.id)) continue
+    const day = v.day + 1
+    const list: { gain: number; a: Action }[] = []
+    for (const b of v.branches) {
+      const m = marginOf(v, b)
+      const add = (kind: 'pheBinh' | 'quangBa' | 'danhTieng', worth: (k: ReturnType<typeof promoPower>) => number) => {
+        const cost = promoCost(v, s, kind)
+        if (cost > cash(v) - v.me.wages || whyNoPromo(v, v.me, s, b, kind, day)) return
+        const gain = worth(promoPower(s, kind)) - cost
+        if (gain > 0) list.push({ gain, a: { type: 'startPromo', kind, staff: s.id, branch: b.id, day } })
+      }
+      const served = b.yesterdayGroups * GUESTS
+      add('pheBinh', (k) => {
+        const odds = criticOdds(b.recent, k.sat)
+        return odds && odds.chance > (c.smart ? 0.5 : 0.25) ? odds.chance * served * 40 * c.bias.care : 0
+      })
+      // bàn càng kín thì khách kéo thêm càng ít ngồi được
+      const free = b.lastFull ? Math.max(0, Math.min(1, (0.97 - b.lastFull[0]) / 0.3)) : 0
+      add('quangBa', (k) => served * k.demand * free * m * k.days)
+      const last = b.recent[b.recent.length - 1]
+      add('danhTieng', (k) => (last ? Math.max(0, last.sat * 5 - b.reputation) * k.rep * served * m * 0.12 * k.days * (b.recognized || isSnack(b.kind) ? 1 : 1.6) : 0))
+    }
+    const top = list.sort((x, y) => y.gain - x.gain)[0]
+    if (top && c.act(top.a).ok) c.refresh()
+  }
+}
+
 function wages(c: Ctx) {
   for (const s of c.v.me.staff) {
     let mul = c.bias.talent > 1.1 ? 1.03 : 1
@@ -147,6 +195,7 @@ const SKILL_WISH: Record<Role, string[]> = {
   cleaner: ['sachBong', 'lauNhanh', 'banLon', 'phanLoai', 'giuDo', 'nhanhNhen', 'benSuc', 'tuHoc'],
   cashier: ['nuCuoi', 'tienTip', 'theThanhVien', 'gacCua', 'tinhNhanh', 'soSach', 'thuDoan', 'sangDa'],
   manager: ['lanhDao', 'quanKho', 'quangBa', 'dieuPhoi', 'khichLe', 'truyenNghe', 'xayDung', 'tietKiemDien'],
+  marketer: ['toRoi', 'giuNhiet', 'keChuyen', 'truyenLua', 'matCa', 'hauCan', 'giuSuc', 'hocHoi'],
 }
 function skills(c: Ctx) {
   for (const s of c.v.me.staff) {
@@ -334,6 +383,14 @@ function talentGain(c: Ctx, b: MyBranch, s: MyStaff, speed: number, quality: num
 
 function staffIdeas(c: Ctx, list: Idea[]) {
   const v = c.v
+  // người tiếp thị giỏi thêm thì chương trình nào cũng mạnh hơn
+  const shop = v.branches.reduce((a, b) => Math.max(a, b.stats.served * marginOf(v, b)), 0)
+  for (const s of v.me.staff) {
+    if (s.role !== 'marketer') continue
+    const up = (next: typeof s, cost: number, key: string, a: Action) => list.push({ key, cost, gain: (promoSkill(next) - promoSkill(s)) * shop * 0.12 * c.bias.talent, sunk: 1, run: () => c.act(a) })
+    if (s.level < CONFIG.staff.maxLevel && s.trainedDay !== v.day) up({ ...s, level: s.level + 0.5 }, s.trainCost, `hoc${s.id}`, { type: 'train', staff: s.id })
+    if (!v.me.locks.nangSao && s.star < CONFIG.staff.maxStar) up({ ...s, star: s.star + 1 }, starUpCost(v, s), `nv${s.id}`, { type: 'starUp', staff: s.id })
+  }
   const byId = new Map(v.branches.map((b) => [b.id, b]))
   const S = CONFIG.staff
   const roleCount = new Map<string, number>()
@@ -436,8 +493,6 @@ function branchIdeas(c: Ctx, list: Idea[], dm: Demand) {
           return i ? c.act({ type: 'upgradeItems', branch: b.id, ids: [i.id] }) : { ok: false, msg: '' }
         },
       })
-    if (!isSnack(b.kind) && !b.recognized && !b.recognizeMissing.length && !b.criticDay && v.day >= b.criticWait)
-      list.push({ key: `pb${b.id}`, cost: inviteCost(v), gain: b.stats.served * 6 * c.bias.care, sunk: 1, run: () => c.act({ type: 'inviteCritic', branch: b.id }) })
     if (!b.starMissing.length) list.push({ key: `sao${b.id}`, cost: starCost(v, b.stars), gain: b.stats.served * (H.star.perServing + D.starPull * 0.6 * m) * c.bias.care + 25, sunk: 0, run: () => c.act({ type: 'buyStar', branch: b.id }) })
     decorIdeas(c, b, list)
   }
@@ -841,6 +896,8 @@ export function thinkFor(state: GameState, p: Player, log?: (a: Action, r: Actio
       ctx.refresh()
     }
     hire(ctx)
+    hireMarketer(ctx)
+    promos(ctx.refresh() && ctx)
   } else if (rnd(state) >= level.skipDay) {
     debts(ctx)
     ctx.refresh()

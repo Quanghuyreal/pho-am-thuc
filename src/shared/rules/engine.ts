@@ -17,13 +17,14 @@ import { leaveCity, retire } from './leave.ts'
 import { warnWages } from './unlock.ts'
 import { hoursToDays, isFinalStage, normalizeHours } from './pace.ts'
 import { checkAchievements, judge } from './progress.ts'
+import { cleanPromos, closePromos, hasRoom } from './marketing.ts'
 import { branchFx, closeBranches, dropCache, emptyStats, resetTrips, tickBranches } from './restaurant.ts'
 import { rnd, rndInt } from './rng.ts'
 import { dailyMood, fairWageOf, hireStaff, poachFee, randomName, randomSkills, rankName, refreshMarket, staffSpeed } from './staff.ts'
 import { checkSupport } from './support.ts'
 import { tickTakeovers } from './takeover.ts'
 
-export const STATE_VERSION = 6
+export const STATE_VERSION = 7
 const T = CONFIG.time
 
 export interface PlayerSetup {
@@ -81,7 +82,7 @@ function settle(state: GameState, i: number, s: PlayerSetup & { kind?: ShopKind 
     id: i, name: s.name, color: s.color ?? i, isAI: s.isAI, substitute: false, aiLevel: s.aiLevel ?? 'vua', personality: s.personality ?? 'chamChut',
     cash: CONFIG.start.cash, loans: [], accrued: 0, overdue: null, gems: 0, achievements: [], negativeDays: 0, bankrupt: false,
     owned: [...BASIC_IDS], styles: ['sanXiMang', 'tuongVoi'], firstBranch: 0, served: 0, auctionsWon: 0, prices: Object.fromEntries(DISHES.map((d) => [d.id, d.price])), wagePolicy: 'chuan',
-    staff: [], plans: [], lastTakeover: -99, reports: [], nextThink: state.clock, history: [],
+    staff: [], plans: [], promos: [], promoRest: {}, lastTakeover: -99, reports: [], nextThink: state.clock, history: [],
     small: s.small ?? null, joined: state.day, left: 0, best: 1, wageStart: state.day + CONFIG.start.wageFreeDays, lastBuyout: -99, lastTargeted: -99, lastDefend: -99,
     rank: 1, xp: 0, xpFrom: noXp(), cardFx: '', frame: '', goal: null, goalsDone: 0, goalLog: {}, regulars: {}, metToday: [], goalsToday: 0,
   }
@@ -162,13 +163,12 @@ export function closeHire(state: GameState, candidate: number) {
   let won = -1
   for (const o of offers) {
     const p = state.players[o.playerId]!
-    const b = state.branches.find((x) => x.id === o.branchId && x.owner === p.id)
-    if (p.bankrupt || !b || p.staff.filter((s) => s.branchId === b.id).length >= staffCap(b)) continue
+    if (p.bankrupt || !hasRoom(state, p, c.role, o.branchId)) continue
     if (won < 0) {
-      hireStaff(state, p, c, b.id, o.wage)
+      hireStaff(state, p, c, o.branchId, o.wage)
       dropCache(state)
       state.market = state.market.filter((x) => x !== c)
-      notify(state, p.id, `${c.name} (${ROLE_NAMES[c.role]}, ${rankName(c)}) về làm cho quán bạn.`, 'tot')
+      notify(state, p.id, `${c.name} (${ROLE_NAMES[c.role]}, ${rankName(c)}) về làm cho ${c.role === 'marketer' ? 'chuỗi của bạn' : 'quán bạn'}.`, 'tot')
       won = p.id
     } else notify(state, p.id, `${c.name} chọn quán khác trả lương cao hơn.`, 'xau')
   }
@@ -184,8 +184,8 @@ function resolvePoaches(state: GameState) {
     if (!owner || !s) continue
     offers.sort((a, b) => b.wage - a.wage)
     const win = offers.find((o) => {
-      const b = state.branches.find((x) => x.id === o.branchId && x.owner === o.playerId)
-      return b && !state.players[o.playerId]!.bankrupt && available(state, state.players[o.playerId]!) >= poachFee(s) && state.players[o.playerId]!.staff.filter((x) => x.branchId === b.id).length < staffCap(b)
+      const q = state.players[o.playerId]!
+      return !q.bankrupt && available(state, q) >= poachFee(s) && hasRoom(state, q, s.role, o.branchId)
     })
     // chủ đã kịp tăng lương thì nhân viên ở lại
     if (!win || s.mood >= CONFIG.mood.poachKeepAbove || s.wage >= win.wage) {
@@ -239,7 +239,7 @@ export function staffNeed(state: GameState, b: GameState['branches'][number]): R
   const n = (sec: number, r: Role) => Math.ceil((q * sec) / (avg(r) * 120 * 0.78) - 0.15)
   const stoves = b.items.filter((i) => i.on && i.t.startsWith('bep')).length
   const total = q > 34 && seats > 24
-  return { chef: Math.max(1, Math.min(stoves, n(9, 'chef'))), waiter: Math.max(1, n(5.6, 'waiter')), cleaner: q > 9 ? Math.max(1, n(4.9, 'cleaner')) : 0, cashier: q > 17 ? Math.max(1, n(2.6, 'cashier')) : 0, manager: total ? 1 : 0 }
+  return { chef: Math.max(1, Math.min(stoves, n(9, 'chef'))), waiter: Math.max(1, n(5.6, 'waiter')), cleaner: q > 9 ? Math.max(1, n(4.9, 'cleaner')) : 0, cashier: q > 17 ? Math.max(1, n(2.6, 'cashier')) : 0, manager: total ? 1 : 0, marketer: 0 }
 }
 
 /** Quản lý được giao việc tự tuyển người còn thiếu và chỉnh lương theo chính sách chung */
@@ -278,9 +278,10 @@ function closeShop(state: GameState) {
     const visit = state.event?.type === 'phebinh'
     if (!invited && !visit) continue
     if (invited) b.criticDay = 0
-    const pass = judge(state, b)
+    const pass = judge(state, b, invited)
     if (visit) criticMood(state, b, pass)
   }
+  closePromos(state, onLevel(state))
   for (const p of state.players) {
     if (p.bankrupt) continue
     const mood = new Map(state.branches.filter((b) => b.owner === p.id).map((b) => [b.id, branchFx(state, b).mood]))
@@ -303,6 +304,7 @@ function closeShop(state: GameState) {
   }
   dropCache(state)
   resolvePoaches(state)
+  cleanPromos(state)
   dropCache(state)
   if (state.status !== 'playing') return
   openSession(state)

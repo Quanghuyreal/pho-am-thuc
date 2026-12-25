@@ -676,7 +676,7 @@ export class RoomScene implements View {
       const F = Math.max(1, L.stoves.length)
       const home =
         s.role === 'chef' ? near(L.stoves[index % F]?.spot ?? L.door, Math.floor(index / F))
-        : s.role === 'cashier' || s.role === 'manager' ? near(L.counterSpot, index + (s.role === 'manager' ? 1 : 0))
+        : s.role === 'cashier' || s.role === 'manager' || s.role === 'marketer' ? near(L.counterSpot, index + (s.role === 'cashier' ? 0 : 1))
         : s.role === 'waiter' ? near(L.tables[index % T]?.spot ?? L.door, 0)
         : near(L.tables[L.tables.length - 1 - (index % T)]?.spot ?? L.door, 1)
       let a = this.staff.get(s.id)

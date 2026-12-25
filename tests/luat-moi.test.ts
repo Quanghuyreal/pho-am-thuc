@@ -271,9 +271,9 @@ describe('cấp nhà đầu tư và kim cương', () => {
 })
 
 describe('mở tính năng dần', () => {
-  it('chưa đủ cấp thì bị chặn với lý do rõ, đủ cấp thì mở; ván 3 giờ theo mốc 2-3-4-5-6-8', () => {
+  it('chưa đủ cấp thì bị chặn với lý do rõ, đủ cấp thì mở; ván 3 giờ theo mốc 2-3-4-5-5-6-8', () => {
     const s = make(2, 0, 5, false)
-    expect(FEATURES.map((f) => unlockLevel(s, f))).toEqual([2, 3, 4, 5, 6, 8])
+    expect(FEATURES.map((f) => unlockLevel(s, f))).toEqual([2, 3, 4, 5, 5, 6, 8])
     forceClosed(s)
     s.players[0]!.cash = 90000
     const b = s.branches[0]!
@@ -443,7 +443,7 @@ describe('lưu và tải ván với luật mới', () => {
     const cash = p.cash
     const t = deserialize(JSON.stringify(s))
     const n = t.branches[0]!
-    expect(t.version).toBe(6)
+    expect(t.version).toBe(7)
     expect('chairs' in n).toBe(false)
     expect(n.items.map((i) => i.id).sort()).toEqual(b.items.map((i: any) => i.id).sort())
     const at = (id: number) => ITEM[n.items.find((i) => i.id === id)!.t]!

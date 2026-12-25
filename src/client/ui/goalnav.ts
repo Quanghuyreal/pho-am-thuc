@@ -12,7 +12,7 @@ export interface GoalPlace {
   /** quán cần chọn trước khi mở bảng; null = giữ quán đang chọn */
   branch: number | null
 }
-const HIRE: Record<string, Role> = { dauBep: 'chef', phucVu: 'waiter', donBan: 'cleaner', thuNgan: 'cashier' }
+const HIRE: Record<string, Role> = { dauBep: 'chef', phucVu: 'waiter', donBan: 'cleaner', thuNgan: 'cashier', tiepThi: 'marketer' }
 
 /** Chọn nơi mở theo loại mục tiêu, không dò câu chữ: câu chữ có tên quán, mà tên quán thì người chơi đặt gì cũng được */
 export function goalPlace(v: ClientView): GoalPlace | null {
@@ -27,12 +27,12 @@ export function goalPlace(v: ClientView): GoalPlace | null {
     case 'ban':
     case 'bep':
       return shop(g.kind, arg)
-    case 'congNhan':
     case 'saoBep':
       return shop('sao', first)
     case 'phong':
       return { panel: 'quan', branch: arg }
     case 'cap':
+    case 'congNhan':
       return { panel: 'quan', branch: first }
     case 'sao':
       return { panel: 'nhansu', staff: { tab: 'doi', role: 'all' }, branch: null }

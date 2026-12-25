@@ -1,6 +1,7 @@
 import { CONFIG, RARITY, ROLE_NAMES } from '../../shared/config.ts'
 import { skillsOf } from '../../shared/data/skills.ts'
 import { dec, num, pct, xu } from '../../shared/format.ts'
+import { marketerMax, PROMO_NAMES, promoOf, promoSkill } from '../../shared/rules/marketing.ts'
 import { canEnhance, enhanceCost, fairWageOf, MAX_RARITY, staffSpeed, starUpCost } from '../../shared/rules/staff.ts'
 import type { Role } from '../../shared/types.ts'
 import type { ClientView, MyStaff } from '../../shared/view.ts'
@@ -15,17 +16,28 @@ const rarities = [['all', 'Mọi độ hiếm'], ...RARITY.map((r, i) => [String
 const starList = [['all', 'Mọi sao'], ...[1, 2, 3, 4, 5].map((n) => [String(n), `${n} sao`])] as [string, string][]
 const sorts = [['bac', 'Độ hiếm cao trước'], ['cap', 'Cấp cao trước'], ['luong', 'Lương cao trước'], ['vui', 'Buồn nhất trước']] as const
 
+/** Trước và sau khi nâng: người tiếp thị tính theo tay nghề, người khác theo tốc độ */
+const power = (a: MyStaff, b: MyStaff) => (a.role === 'marketer' ? `Tay nghề ${pct(promoSkill(a))} thành ${pct(promoSkill(b))}` : `Tốc độ x${dec(staffSpeed(a), 2)} thành x${dec(staffSpeed(b), 2)}`)
 /** Nâng cấp luôn nói trước lương hợp lý sẽ lên bao nhiêu */
 function upgradeRow(v: ClientView, s: MyStaff): string {
   if (v.me.locks.nangSao) return `<button disabled style="width:100%">${ICON.khoa} Nâng sao, đập thẻ</button><div class="small soft">${lockText(v, 'nangSao')}.</div>`
   const fee = s.star < CONFIG.staff.maxStar ? starUpCost(v, s) : 0
   if (s.star < CONFIG.staff.maxStar) {
     const next = { ...s, star: s.star + 1 }
-    return `<button class="gold" style="width:100%" ${free(v) >= fee ? '' : 'disabled'} ${act({ type: 'starUp', staff: s.id })}>Lên ${s.star + 1} sao, ${xu(fee)}</button><div class="small soft">Tốc độ x${dec(staffSpeed(s), 2)} thành x${dec(staffSpeed(next), 2)}. Lương hợp lý ${num(s.fair)} thành ${num(fairWageOf(next))} xu.</div>`
+    return `<button class="gold" style="width:100%" ${free(v) >= fee ? '' : 'disabled'} ${act({ type: 'starUp', staff: s.id })}>Lên ${s.star + 1} sao, ${xu(fee)}</button><div class="small soft">${power(s, next)}. Lương hợp lý ${num(s.fair)} thành ${num(fairWageOf(next))} xu.</div>`
   }
   if (!canEnhance(s)) return '<div class="tag">Bậc cao nhất, không ai hơn được</div>'
   return `<button class="main" style="width:100%" data-do="smash" data-id="${s.id}">Đập thẻ lên bậc ${RARITY[s.rarity + 1]}</button><div class="small soft">Tỉ lệ ${pct(s.rate)}, mỗi lần ${xu(enhanceCost(v, s.rarity))}.</div>`
 }
+
+/** Người tiếp thị đang lo việc gì, ở quán nào */
+function jobNow(v: ClientView, id: number) {
+  const x = promoOf(v.me, id)
+  if (!x) return 'Đang rảnh, làm cho cả chuỗi'
+  return `${PROMO_NAMES[x.kind]} ở ${esc(v.branches.find((b) => b.id === x.branch)?.name ?? '')}, ${x.day > v.day ? `từ ngày ${x.day}` : `tới hết ngày ${x.end}`}`
+}
+const fullMarketers = (v: ClientView) => v.me.staff.filter((s) => s.role === 'marketer').length >= marketerMax(v.branches.length)
+const chainNote = (v: ClientView) => `<div class="small soft">${v.me.locks.tiepThi ? `${lockText(v, 'tiepThi')}.` : `Làm cho cả chuỗi, không chiếm chỗ của quán. Bạn đang có ${v.me.staff.filter((s) => s.role === 'marketer').length}/${marketerMax(v.branches.length)} người.`}</div>`
 
 function mine(v: ClientView, list: MyStaff[]) {
   const shown = list.slice(0, S.more)
@@ -42,7 +54,7 @@ function mine(v: ClientView, list: MyStaff[]) {
         <div class="row wrap" style="margin-top:8px">
           ${s.level >= CONFIG.staff.maxLevel ? '<span class="tag">Cấp cao nhất</span>' : `<button class="good grow" ${trained || planned || !can(v, s.trainCost) ? 'disabled' : ''} ${act({ type: 'train', staff: s.id })}>${planned ? 'Sẽ học khi đóng cửa' : trained ? 'Đã học hôm nay' : `Đào tạo ${num(s.trainCost)} xu`}</button>`}
           ${confirmBtn('nghi' + s.id, { type: 'fire', staff: s.id }, 'Cho nghỉ', 'Cho nghỉ thật?', false)}
-          ${v.branches.length > 1 ? `<select name="chuyen" data-do="move" data-id="${s.id}" aria-label="Chuyển sang quán khác">${v.branches.map((x) => `<option value="${x.id}" ${x.id === s.branchId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}
+          ${s.role === 'marketer' ? `<span class="tag">${jobNow(v, s.id)}</span>` : v.branches.length > 1 ? `<select name="chuyen" data-do="move" data-id="${s.id}" aria-label="Chuyển sang quán khác">${v.branches.map((x) => `<option value="${x.id}" ${x.id === s.branchId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}
         </div>`
         return staffCard(s, foot)
       })
@@ -58,7 +70,7 @@ export function staffPanel(v: ClientView): string {
   const dest = b ? `Người mời về sẽ làm ở <b>${esc(b.name)}</b>.` : '<b>Bạn chưa có quán nào.</b> Hãy xây quán trên đất của bạn ở Bản đồ trước, rồi mới mời người được.'
   let body = ''
   if (S.staffTab === 'doi') {
-    const all = v.me.staff.filter((s) => ok(s) && (v.branches.length < 2 || S.branchFilter === 'tatca' || s.branchId === b?.id))
+    const all = v.me.staff.filter((s) => ok(s) && (v.branches.length < 2 || S.branchFilter === 'tatca' || s.branchId === b?.id || s.role === 'marketer'))
     const key = { bac: (s: MyStaff) => -(s.rarity * 100 + s.star * 10 + s.level / 10), cap: (s: MyStaff) => -s.level, luong: (s: MyStaff) => -s.wage, vui: (s: MyStaff) => s.mood }[S.staffSort]
     all.sort((x, y) => key(x) - key(y))
     body = `${v.branches.length > 1 ? tabs('branchfilter', S.branchFilter, [['quan', 'Ở một quán'], ['tatca', 'Ở mọi quán']]) + (S.branchFilter === 'quan' ? branchTabs(v) : '') : ''}<div class="small soft">Tổng lương ${xu(v.me.wages)} mỗi ngày${v.day < v.me.wageStart ? `, <b>được miễn tới hết ngày ${v.me.wageStart - 1}</b>` : ''}.${b ? ` ${esc(b.name)}: ${v.me.staff.filter((s) => s.branchId === b.id).length}/${b.staffCap} chỗ.` : ''}</div>${mine(v, all)}`
@@ -71,8 +83,10 @@ export function staffPanel(v: ClientView): string {
       .map((c) => {
         const wage = S.wageEdit[c.id] ?? c.myOffer ?? Math.max(c.ask, c.fair)
         const rivals = c.rivals ? `<span class="minus small">${c.rivals} chủ quán khác đang mời</span>` : '<span class="small soft">Chưa ai mời</span>'
-        const foot = `<div class="row sp" style="margin-top:8px"><span>${rivals}${c.endsIn !== null ? `<br><span class="small">Chọn quán sau ${Math.ceil(c.endsIn)} giây</span>` : ''}</span>${stepper('wage', c.id, num(wage))}</div>
-        <div class="row" style="margin-top:8px"><button class="good grow" ${b ? '' : 'disabled'} data-do="hire" data-id="${c.id}" data-wage="${wage}">${c.myOffer !== null ? `Đã mời ${num(c.myOffer)} xu${wage !== c.myOffer ? ', đổi giá' : ''}` : `Mời với lương ${num(wage)} xu`}</button>${c.myOffer !== null ? `<button ${act({ type: 'cancelHire', candidate: c.id })}>Rút lại</button>` : ''}</div>`
+        const chain = c.role === 'marketer'
+        const shut = chain && (!!v.me.locks.tiepThi || fullMarketers(v))
+        const foot = `${chain ? chainNote(v) : ''}<div class="row sp" style="margin-top:8px"><span>${rivals}${c.endsIn !== null ? `<br><span class="small">Chọn quán sau ${Math.ceil(c.endsIn)} giây</span>` : ''}</span>${stepper('wage', c.id, num(wage))}</div>
+        <div class="row" style="margin-top:8px"><button class="good grow" ${b && !shut ? '' : 'disabled'} data-do="hire" data-id="${c.id}" data-wage="${wage}">${c.myOffer !== null ? `Đã mời ${num(c.myOffer)} xu${wage !== c.myOffer ? ', đổi giá' : ''}` : `Mời với lương ${num(wage)} xu`}</button>${c.myOffer !== null ? `<button ${act({ type: 'cancelHire', candidate: c.id })}>Rút lại</button>` : ''}</div>`
         return staffCard({ ...c, wage: c.ask, wageLabel: 'Muốn ít nhất', mood: null }, foot)
       })
       .join('')
@@ -86,7 +100,7 @@ export function staffPanel(v: ClientView): string {
       .slice(0, S.more)
       .map((s) => {
         const wage = S.wageEdit[s.id] ?? s.myOffer ?? s.need
-        return staffCard({ ...s, wage: s.need, wageLabel: 'Trả ít nhất' }, `<div class="row sp" style="margin-top:8px"><span class="small">Đang làm cho<br>${badge(v, s.owner, 20)} ${esc(v.players[s.owner]!.name)}</span>${stepper('wage', s.id, num(wage))}</div>${s.fee ? `<div class="small minus">Bồi thường chủ cũ ${xu(s.fee)} khi mời thành công.</div>` : ''}<button class="good" style="width:100%;margin-top:8px" ${b && free(v) >= s.fee ? '' : 'disabled'} data-do="poach" data-id="${s.id}" data-wage="${wage}">${s.myOffer !== null ? `Đã mời ${num(s.myOffer)} xu` : v.branches.length > 1 && b ? `Mời về ${esc(b.name)}` : 'Mời về làm'}</button>`)
+        return staffCard({ ...s, wage: s.need, wageLabel: 'Trả ít nhất' }, `<div class="row sp" style="margin-top:8px"><span class="small">Đang làm cho<br>${badge(v, s.owner, 20)} ${esc(v.players[s.owner]!.name)}</span>${stepper('wage', s.id, num(wage))}</div>${s.fee ? `<div class="small minus">Bồi thường chủ cũ ${xu(s.fee)} khi mời thành công.</div>` : ''}${s.role === 'marketer' ? chainNote(v) : ''}<button class="good" style="width:100%;margin-top:8px" ${b && free(v) >= s.fee && !(s.role === 'marketer' && (v.me.locks.tiepThi || fullMarketers(v))) ? '' : 'disabled'} data-do="poach" data-id="${s.id}" data-wage="${wage}">${s.myOffer !== null ? `Đã mời ${num(s.myOffer)} xu` : v.branches.length > 1 && b && s.role !== 'marketer' ? `Mời về ${esc(b.name)}` : 'Mời về làm'}</button>`)
       })
       .join('')
     if (!v.poachable.length) body += '<div class="box">Hiện không có ai muốn đổi chỗ làm.</div>'
@@ -111,7 +125,7 @@ export function smashModal(v: ClientView): string {
     <div class="anvil ${m.phase}"><div class="bigcard card r${shown}">${portrait(s.role, s.look, m.phase === 'ok' ? 'vui' : 'thuong', 116)}<div class="row sp">${rarityTag(shown)}${stars(star)}</div><div class="b">${esc(s.name)}</div><i class="crack"></i></div><span class="rays"></span><span class="hammer">${ICON.bua}</span></div>
     <div class="col">${hitting ? '<div class="center">Đang đập... <button data-do="skipsmash">Bỏ qua cảnh này</button></div>' : `<div class="center">${word}</div>${ready ? `
       <div class="odds"><div><span class="small">Tỉ lệ lần này</span><b>${pct(s.rate)}</b></div><div><span class="small">Nếu thất bại, lần sau</span><b>${pct(s.nextRate)}</b></div><div><span class="small">Giá một lần</span><b>${num(cost)} xu</b></div></div>
-      <div class="small soft">Thành công: bậc ${RARITY[s.rarity]} thành ${RARITY[s.rarity + 1]}, về 1 sao, tốc độ x${dec(staffSpeed(s), 2)} thành x${dec(staffSpeed(up), 2)}, lương hợp lý ${num(s.fair)} thành ${num(fairWageOf(up))} xu. Thất bại chỉ mất xu.</div>
+      <div class="small soft">Thành công: bậc ${RARITY[s.rarity]} thành ${RARITY[s.rarity + 1]}, về 1 sao, ${power(s, up).toLowerCase()}, lương hợp lý ${num(s.fair)} thành ${num(fairWageOf(up))} xu. Thất bại chỉ mất xu.</div>
       <button class="main" ${free(v) >= cost ? '' : 'disabled'} data-do="hit" data-n="1">Đập một lần, ${xu(cost)}</button>
       <div class="row wrap"><span class="grow">Đập liên tiếp, dừng khi thành công hoặc hết</span>${stepper('budget', s.id, num(budget))}</div>
       <button class="gold" ${free(v) >= budget ? '' : 'disabled'} data-do="hit" data-budget="${budget}">Đập liên tiếp, tối đa ${xu(budget)}</button>

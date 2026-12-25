@@ -2,7 +2,7 @@
  * MỌI con số cân bằng của game nằm trong file này.
  * Đơn vị tiền: xu. Đơn vị thời gian: giây trong game (ở tốc độ x1), trừ khi ghi "ngày".
  */
-import type { BuildingType, CustomerType, EventType, Feature, Personality, ProjectType, Role, XpSource, Zone } from './types.ts'
+import type { BuildingType, CustomerType, EventType, Feature, Personality, ProjectType, PromoKind, Role, XpSource, Zone } from './types.ts'
 import type { Scale } from './data/dishes.ts'
 
 export interface CustomerDef {
@@ -118,7 +118,7 @@ export const CONFIG = {
 
   /** Cấp nhà hàng đầu tiên cần có để mở từng phần, ở ván chuẩn */
   unlock: {
-    cuaHang: 2, banDo: 3, nangSao: 4, moRong: 5, khuDacBiet: 6, thauTom: 8,
+    cuaHang: 2, banDo: 3, nangSao: 4, moRong: 5, tiepThi: 5, khuDacBiet: 6, thauTom: 8,
   } as Record<Feature, number>,
   /** Ván ngắn hơn chuẩn: mốc cấp giảm theo (độ dài / chuẩn) ^ số mũ này */
   unlockPace: 0.25,
@@ -173,7 +173,7 @@ export const CONFIG = {
     maxLevel: 10,
     /** Bậc độ hiếm: C, B, A, S, SS, SSS, SSS+ */
     skillSlots: [1, 1, 2, 3, 4, 5, 6],
-    baseWage: { chef: 40, waiter: 30, cleaner: 21, cashier: 24, manager: 75 } as Record<Role, number>,
+    baseWage: { chef: 40, waiter: 30, cleaner: 21, cashier: 24, manager: 75, marketer: 55 } as Record<Role, number>,
     /** Lương tăng chậm hơn tốc độ, nên nâng cấp luôn có lợi */
     wageRarityStep: 1.12,
     wageStarStep: 0.02,
@@ -212,6 +212,29 @@ export const CONFIG = {
     cap: [6, 8, 11, 14, 18],
     poachPayFrom: 3,
     poachPayShare: 0.5,
+  },
+
+  /** Nhân viên tiếp thị và các chương trình. Tác dụng ghi [người mới vào nghề, người giỏi nhất]. */
+  marketing: {
+    /** Mỗi chừng này quán được một người, ít nhất một */
+    perShops: 4,
+    /** Chợ việc mỗi ngày luôn có chừng này người tiếp thị */
+    market: 3,
+    recentDays: 5,
+    /** Hẹn trước nhiều nhất mấy ngày */
+    maxAhead: 5,
+    /** Bàn có khách từ mức này trở lên thì báo quán đã gần kín */
+    fullFrom: 0.85,
+    /** Tốc độ của người giỏi nhất, để quy tay nghề về 0..1 */
+    topSpeed: 5,
+    /** Phần thời gian bận khi đang chạy và khi rảnh */
+    load: { on: 0.7, off: 0.25 },
+    /** `rest`: số ngày nghỉ trước khi người đó, quán đó chạy lại cùng chương trình */
+    kinds: {
+      pheBinh: { sat: [0.03, 0.055], satMax: 0.06, speed: [0.08, 0.15], tired: 6, rest: 2 },
+      quangBa: { demand: [0.2, 0.4], days: 2, cost: 160, rest: 3 },
+      danhTieng: { rep: [1, 2.4], days: 3, rest: 3 },
+    } satisfies Record<PromoKind, object> as { pheBinh: { sat: [number, number]; satMax: number; speed: [number, number]; tired: number; rest: number }; quangBa: { demand: [number, number]; days: number; cost: number; rest: number }; danhTieng: { rep: [number, number]; days: number; rest: number } },
   },
 
   mood: {
@@ -637,6 +660,7 @@ export const ROLE_NAMES: Record<Role, string> = {
   cleaner: 'Dọn bàn',
   cashier: 'Thu ngân',
   manager: 'Quản lý',
+  marketer: 'Tiếp thị',
 }
 
 export const ZONE_NAMES = Object.fromEntries(Object.entries(CONFIG.zones).map(([k, z]) => [k, z.name])) as Record<Zone, string>

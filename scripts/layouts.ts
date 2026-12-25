@@ -52,7 +52,7 @@ export function plant(s: GameState, zone: Zone, room: number) {
   const item = (t: string): Placed => ({ id: s.nextId++, t, x: 0, y: 0, r: 0, on: true })
   b.items = b.items.filter((i) => i.t === 'quay' || i.t === 'tuLanh')
   for (let i = 0; i < CONFIG.shop.rooms[room]!.stoves; i++) b.items.push(item('bepGas'))
-  const n: Record<Role, number> = { chef: CONFIG.shop.rooms[room]!.stoves, waiter: 4 + room, cleaner: 2 + room, cashier: 2, manager: 1 }
+  const n: Record<Role, number> = { chef: CONFIG.shop.rooms[room]!.stoves, waiter: 4 + room, cleaner: 2 + room, cashier: 2, manager: 1, marketer: 0 }
   for (const role of Object.keys(n) as Role[]) for (let i = 0; i < n[role]; i++) p.staff.push({ ...structuredClone(p.staff[0]!), id: s.nextId++, role, branchId: b.id, rarity: 2, star: 3, level: 4, skills: [], task: null, mood: 90, wage: CONFIG.staff.baseWage[role] * 1.6, load: 0, busy: 0 })
   return b
 }

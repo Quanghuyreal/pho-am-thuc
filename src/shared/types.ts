@@ -2,7 +2,9 @@ import type { Cuisine, SnackKind } from './data/dishes.ts'
 
 export type { Cuisine, SnackKind }
 export type ShopKind = Cuisine | SnackKind
-export type Role = 'chef' | 'waiter' | 'cleaner' | 'cashier' | 'manager'
+export type Role = 'chef' | 'waiter' | 'cleaner' | 'cashier' | 'manager' | 'marketer'
+/** Chương trình của nhân viên tiếp thị */
+export type PromoKind = 'pheBinh' | 'quangBa' | 'danhTieng'
 export type SkillId = string
 export type CustomerType = 'binhDan' | 'giaDinh' | 'sanhAn' | 'khachVoi'
 export type Zone = 'ngoaiO' | 'sinhVien' | 'khuPho' | 'hanhChinh' | 'nhaGiau' | 'trungTam'
@@ -12,7 +14,7 @@ export type EventType = 'leHoi' | 'muaBao' | 'giaTang' | 'duLich' | 'phebinh'
 export type Personality = 'gomDat' | 'chamChut' | 'sanNguoi' | 'thauTom'
 export type AiLevel = 'de' | 'vua' | 'kho'
 /** Những phần của game mở dần theo cấp nhà hàng đầu tiên */
-export type Feature = 'cuaHang' | 'banDo' | 'nangSao' | 'moRong' | 'khuDacBiet' | 'thauTom'
+export type Feature = 'cuaHang' | 'banDo' | 'nangSao' | 'moRong' | 'tiepThi' | 'khuDacBiet' | 'thauTom'
 /** Nguồn điểm của cấp nhà đầu tư */
 export type XpSource = 'khach' | 'haiLong' | 'moQuan' | 'capQuan' | 'saoQuan' | 'nhanVien' | 'mon' | 'duAn' | 'thanhTuu'
 export type WagePolicy = 'thap' | 'chuan' | 'cao'
@@ -207,6 +209,8 @@ export interface Branch {
   yesterdayGroups: number
   /** ngày mở cửa gần nhất đã xong: phần thời gian bàn có khách, phần thời gian kín bàn, số khách bỏ về vì hết bàn; null = chưa đo */
   lastFull: [number, number, number] | null
+  /** số nhóm, độ hài lòng trung bình, số khách bỏ về theo lý do của mấy ngày mở cửa gần nhất */
+  recent: { day: number; groups: number; sat: number; lost: Record<LostReason, number> }[]
   recognized: boolean
   /** Sao Bếp Vàng, 0..10 */
   stars: number
@@ -282,6 +286,18 @@ export interface Loan {
   aid?: true
 }
 
+/** Một chương trình đã hẹn hoặc đang chạy */
+export interface Promo {
+  id: number
+  kind: PromoKind
+  staff: number
+  branch: number
+  /** ngày bắt đầu và ngày cuối */
+  day: number
+  end: number
+  paid: number
+}
+
 export type Plan =
   | { kind: 'land'; lot: number }
   | { kind: 'build'; lot: number; building: BuildingType; shop?: ShopKind }
@@ -318,6 +334,9 @@ export interface Player {
   wagePolicy: WagePolicy
   staff: Staff[]
   plans: Plan[]
+  promos: Promo[]
+  /** ngày chạy lại được: khóa là người hoặc quán, kèm loại chương trình */
+  promoRest: Record<string, number>
   lastTakeover: number
   reports: DayReport[]
   nextThink: number
@@ -518,7 +537,8 @@ export type Action =
   | { type: 'expandRoom'; branch: number }
   | { type: 'saveLayout'; branch: number; items: Placed[]; floor?: number }
   | { type: 'autoLayout'; branch: number; style: number; floor?: number }
-  | { type: 'inviteCritic'; branch: number }
+  | { type: 'startPromo'; kind: PromoKind; staff: number; branch: number; day: number }
+  | { type: 'cancelPromo'; promo: number }
   | { type: 'buyStar'; branch: number }
   | { type: 'buyLot'; lot: number }
   | { type: 'sellLot'; lot: number }

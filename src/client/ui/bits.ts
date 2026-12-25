@@ -102,6 +102,7 @@ export function troubles(v: ClientView, b: MyBranch): string[] {
   if (lost > 5 && lost > b.stats.served * 0.3) out.push(`${num(lost)} khách bỏ về`)
   if (b.menu.length < b.menuSlots && v.me.owned.some((d) => !b.menu.includes(d) && DISH[d]?.cuisine === b.kind)) out.push('thực đơn còn chỗ')
   if (staff.some((s) => s.mood < CONFIG.mood.poachBelow)) out.push('có người muốn nghỉ')
+  if (!b.recognized && !b.recognizeMissing.length && !b.criticDay && !v.me.staff.some((s) => s.role === 'marketer')) out.push('cần người tiếp thị để mời nhà phê bình')
   if (b.reputation < 2.2) out.push('danh tiếng thấp')
   return out
 }

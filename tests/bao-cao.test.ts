@@ -53,7 +53,7 @@ function twoShops(a = 'Bếp Nhà', b = 'Ghế Đỏ') {
 describe('thẻ mục tiêu mở đúng chỗ (LOI-01, LOI-02)', () => {
   const WANT: Record<string, object> = {
     khach: { panel: 'quan' }, phong: { panel: 'quan' }, cap: { panel: 'quan' },
-    ban: { panel: 'cuahang', store: 'ban' }, bep: { panel: 'cuahang', store: 'bep' }, congNhan: { panel: 'cuahang', store: 'sao' }, saoBep: { panel: 'cuahang', store: 'sao' },
+    ban: { panel: 'cuahang', store: 'ban' }, bep: { panel: 'cuahang', store: 'bep' }, congNhan: { panel: 'quan' }, tiepThi: { panel: 'nhansu', staff: { tab: 'cho', role: 'marketer' } }, saoBep: { panel: 'cuahang', store: 'sao' },
     dauBep: { panel: 'nhansu', staff: { tab: 'cho', role: 'chef' } }, phucVu: { panel: 'nhansu', staff: { tab: 'cho', role: 'waiter' } }, donBan: { panel: 'nhansu', staff: { tab: 'cho', role: 'cleaner' } }, thuNgan: { panel: 'nhansu', staff: { tab: 'cho', role: 'cashier' } },
     sao: { panel: 'nhansu', staff: { tab: 'doi', role: 'all' } }, mon: { panel: 'thucdon', menu: 'mon' }, lo: { panel: 'bando' }, quan: { panel: 'bando' },
   }

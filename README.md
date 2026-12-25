@@ -85,7 +85,7 @@ Mỗi phần mở ra khi nhà hàng đầu tiên lên cấp, kèm một thẻ gi
 | 2 | Cửa hàng và sắp xếp quán |
 | 3 | Bản đồ và mua đất |
 | 4 | Nâng sao, đập thẻ |
-| 5 | Mở thêm quán, quán món phụ, ngân hàng |
+| 5 | Mở thêm quán, quán món phụ, ngân hàng, nhân viên tiếp thị |
 | 6 | Đấu giá khu đặc biệt, mua lại quán của nhà đầu tư nhỏ |
 | 8 | Thâu tóm |
 
@@ -139,6 +139,20 @@ Ba cỡ cuối cùng rộng gần như nhau nên giá đất không tính theo c
 
 Đồ trang trí, kiểu sàn, kiểu tường và bàn ghế cấp cao cho quán **điểm đẹp**. Phòng càng rộng càng cần nhiều điểm. Đủ điểm thì khách trả thêm 8% và hài lòng hơn, chưa đủ thì được theo tỉ lệ. Trước khi mua, cửa hàng ghi sẵn món đó giúp lời thêm khoảng bao nhiêu xu mỗi ngày. Bày nhiều món giống nhau thì món sau đẹp thêm ít dần, nên mua đa dạng sẽ lợi hơn.
 
+### Nhân viên tiếp thị
+
+Mở ở cấp 5. Có bậc, sao, cấp, skill và đập thẻ như mọi nghề khác, nhưng làm cho cả chuỗi nên không chiếm chỗ của quán nào. Mỗi 4 quán được một người, ít nhất một. Chợ việc ngày nào cũng có vài người.
+
+Mỗi người lo một chương trình một lúc. Bạn chọn quán và ngày bắt đầu, hẹn trước từ 1 đến 5 ngày. Chưa tới ngày thì hủy được và nhận lại đủ phí.
+
+| Chương trình | Tác dụng | Kéo dài | Phí |
+|---|---|---|---|
+| **Đón nhà phê bình** | Bắt buộc có để mời. Ngày chấm cả quán làm nhanh hơn 8 đến 15%, khách hài lòng thêm 3 đến 6%. Hôm sau nhân viên hơi mệt | 1 ngày | 600 xu |
+| **Quảng bá** | Khách tới một quán đông hơn 20 đến 40% | 2 ngày | 160 xu |
+| **Chăm danh tiếng** | Danh tiếng của quán tăng nhanh gấp 2 đến 3,4 lần | 3 ngày | không |
+
+Tay nghề càng cao thì tác dụng càng mạnh. Trước khi chọn ngày chấm, game cho xem số nhóm và độ hài lòng mấy ngày gần nhất, khả năng đạt và còn thiếu gì. Quán đã gần kín bàn thì game báo trước là quảng bá không giúp được mấy.
+
 ### Bà con ủng hộ
 
 Trợ lực nhẹ cho người bị bỏ xa, chỉ có ở ván dài hơn 3 giờ và không có ở ván Vô tận.
@@ -158,7 +172,7 @@ Trợ lực nhẹ cho người bị bỏ xa, chỉ có ở ván dài hơn 3 gi�
 | **Khách quen** | 24 người, ai cũng có món ruột. Phục vụ tốt 2 và 5 lần thì họ kể chuyện, đủ 9 lần thì tặng món kỷ niệm để bày trong quán. Khách thân rủ thêm bạn và boa 8%. Xem ở **Hồ sơ → Khách quen**. |
 | **Món ăn** | 4 hướng: châu Á, châu Âu, châu Mỹ, Trung Đông và châu Phi. Mỗi hướng 100 món (40 bình dân, 35 trung lưu, 25 sang trọng), học dần bằng xu. Thêm 4 món cơ bản có sẵn và 60 món của 5 loại quán phụ. |
 | **Cấp quán** | Tăng khi phục vụ khách, tối đa 20. Số món bán cùng lúc tăng từ 4 đến 20. Món trung lưu mở ở cấp 8. |
-| **Được công nhận** | Cấp 15 và danh tiếng từ 4,0 thì mời được nhà phê bình đến chấm một ngày. Đạt thì mở món sang trọng. |
+| **Được công nhận** | Cấp 15, danh tiếng từ 4,0 và có **nhân viên tiếp thị** thì mời được nhà phê bình đến chấm một ngày. Ngày đó phục vụ từ 8 nhóm và hài lòng từ 70% là đạt, mở món sang trọng. |
 | **Sao Bếp Vàng** | Đã công nhận, cấp 20 và đủ xu, lô cỡ nào cũng lên được 10 sao. Mỗi sao cho 5 kim cương, thêm 1 xu mỗi suất bán ra, đông khách hơn và không bị thâu tóm. |
 | **Nhân viên** | 7 bậc C, B, A, S, SS, SSS, SSS+; mỗi bậc 5 sao; 10 cấp. Đủ 5 sao thì đập thẻ để lên bậc. |
 | **Cửa hàng** | Bộ bàn ghế, bếp, đồ trang trí sàn và tường, kiểu lát sàn, kiểu tường. Bấm **Sắp xếp** để kéo thả, xoay, cất kho hoặc chọn một trong ba kiểu xếp. |
@@ -197,7 +211,7 @@ Bản mô tả để ngỏ các điểm sau, và đây là cách game đang làm
 **Quán, món ăn và danh hiệu**
 - Danh tiếng, thực đơn, cấp và sao tính riêng cho từng quán. Danh tiếng của cả chuỗi là trung bình theo số khách. Quán mới hưởng một nửa phần danh tiếng vượt trên 2,5.
 - Giá từng món đặt chung cho cả chuỗi, mỗi quán có thêm một mức giá riêng.
-- Nhà phê bình tốn 600 xu (nhân theo độ dài ván), chấm trong ngày và báo kết quả lúc đóng cửa. Trượt thì 3 ngày sau mới mời lại được.
+- Nhà phê bình tốn 600 xu (nhân theo độ dài ván), hẹn trước ít nhất một ngày và báo kết quả lúc đóng cửa kèm lý do nếu trượt. Trượt thì 3 ngày sau mới mời lại được.
 - Cấp cao và nhiều sao thì đông khách hơn. Tiền lên sao được giữ nguyên trong tổng tài sản.
 - Quán phụ bán 12 món riêng, có nhóm khách ăn vặt riêng, không có công nhận và Sao Bếp Vàng.
 - Quán cùng loại ở gần nhau chia khách. Càng nhiều quán thì mở quán mới càng đắt và phí điều hành chuỗi càng cao.
@@ -281,6 +295,14 @@ Bản mô tả để ngỏ các điểm sau, và đây là cách game đang làm
 - Lời mời việc được giữ kín 8 giây, ai trả lương cao nhất thì được, bằng nhau thì xét danh tiếng.
 - Chỉ mời được nhân viên đối thủ khi họ đang chán nản. Kết quả chốt lúc đóng cửa, chủ cũ có thể tăng lương để giữ. Người từ bậc S trở lên thì phải bồi thường cho chủ cũ một nửa số xu đã đầu tư.
 
+**Nhân viên tiếp thị**
+- Cùng một người hoặc cùng một quán phải nghỉ 2 đến 3 ngày mới chạy lại đúng chương trình đó.
+- Khách hài lòng thêm nhờ ngày chấm được tính chung vào mức tối đa 0,12 với trang trí và độ thoáng.
+- Người tiếp thị nghỉ việc trước ngày hẹn thì nhà phê bình vẫn tới, chỉ là không có ai giúp.
+- Sự kiện ngẫu nhiên có nhà phê bình ghé phố vẫn chấm quán đủ điều kiện, không cần người tiếp thị. Đây là may mắn, không hẹn được.
+- Khả năng đạt là ước tính theo 5 ngày gần nhất, ngày càng gần càng được coi trọng.
+- Mở ván lưu từ bản trước: quán đã được công nhận và lịch hẹn đã đặt giữ nguyên, lịch đó không cần người tiếp thị.
+
 **Thời gian và online**
 - Ván dài thì mọi khoản đầu tư đắt hơn và lên cấp chậm hơn, để cuối ván vẫn còn việc để làm. Riêng giá Sao Bếp Vàng giữ nguyên, nên 10 sao chỉ hợp với ván từ 10 giờ.
 - Trong phòng chờ, mỗi người tự chọn hướng ẩm thực. Máy chọn hướng chưa ai dùng.
@@ -310,6 +332,7 @@ Bản mô tả để ngỏ các điểm sau, và đây là cách game đang làm
 | `node scripts/layouts.ts 12 4 4 20` | Đo lãi của ba kiểu xếp ở sáu khu: 12 ván nền, đo 4 ngày, phòng cỡ 4 (0 đến 4), từ ngày 20. Thêm `ban` để đo bốn cấp bàn ghế, `dep` để đo trang trí |
 | `node scripts/storeys.ts 10 20 40` | Lãi và số ngày hoàn vốn của từng tầng theo ba cỡ lô ở quán đông khách, 10 ván, đo từ ngày 20 và ngày 40 |
 | `node scripts/decor.ts 10` | Số ngày hoàn vốn đồ trang trí ở các quán đông khách, 10 ván toàn máy |
+| `node scripts/marketing.ts 6` | Đo từng chương trình tiếp thị ở các quán của máy, 6 ván, và so khả năng đạt mà game báo với kết quả thật |
 | `node scripts/perf.ts` | Đo tốc độ máy chủ khi thành phố có 100 quán |
 | `npm run build` | Đóng gói giao diện vào `dist` |
 | `npm run build:web` | Đóng gói bản web chơi với máy vào `web/dist` |
@@ -439,10 +462,27 @@ Bàn vẫn có khách 85 đến 90% thời gian sau khi xây kín số tầng. �
 
 Bỏ điều kiện mở rộng hết phòng không làm sao đến sớm hơn, vì tiền nay dành cho tầng và đồ đẹp.
 
+**Bà con ủng hộ sau khi có tầng.** Đo lại 40 ván 5 giờ, 4 đối thủ: người chót lúc nửa ván thoát hạng chót 25%, người dẫn đầu vẫn thắng 88%. Cả hai còn trong đích.
+
+**Nhân viên tiếp thị.** Đo ngày 25-12-2026 bằng `node scripts/marketing.ts 6`, mỗi quán chạy hai lần, có và không có chương trình.
+
+| Quán đang hài lòng | Số quán | Đạt khi không có người giúp | Người bậc B giúp | Người bậc S giúp | Game báo trước (bậc B) |
+|---|---|---|---|---|---|
+| Dưới 60% | 422 | 0% | 0% | 0% | 1% |
+| 60 đến 65% | 71 | 0% | 3% | 8% | 11% |
+| 65 đến 70% | 67 | 0% | 72% | 93% | 60% |
+| Từ 70% | 190 | 100% | 100% | 100% | 93 đến 98% |
+
+- **Chăm danh tiếng:** danh tiếng tăng thêm 0,05 đến 0,12 sau 6 ngày. Trong thời gian đó lời chưa thay đổi rõ.
+- **Quảng bá:** gần như không thêm khách, vì trong mô phỏng hầu hết quán đã kín bàn cả ngày. Thử hạ danh tiếng xuống còn 0,8 đến 1,8, quán vẫn kín.
+
+Ván 3 giờ, 4 đối thủ máy Khó: 96 ván trước, 48 ván sau khi có tiếp thị. Gom đất / chăm chút / săn nhân viên / thâu tóm thắng 27 / 17 / 35 / 21% → 15 / 27 / 33 / 25%. Người dẫn đầu lúc nửa ván vẫn thắng 77% → 67%, thoát hạng chót 36% → 27%. Ngày được công nhận không đổi (27).
+
 **Những điểm còn lệch**, để ngỏ vì sửa thì phải đổi luật lớn:
 
 - Ván 3 giờ có 6 đối thủ: vị trí (4, 14) thắng 22 trên 80 ván, vượt mức mong muốn 1,5 lần. Ván 1 giờ không thấy lệch như vậy.
 - Ván 3 giờ có 4 đối thủ, sau khi có tầng: vị trí (10, 1) thắng 41 trên 96 ván, gấp 1,7 lần. Vị trí (5, 14) đối xứng hoàn toàn với nó chỉ thắng 20 ván, nên một phần là may rủi. Trước khi có tầng, bốn vị trí thắng 21 đến 27%.
+- Quảng bá chưa có ích trong nhịp kinh tế hiện tại, vì khách trong phố nhiều hơn số bàn.
 - Ván 10 giờ: người chót lúc nửa ván hầu như không thắng ngược được, và gần như phải mua lại quán nhỏ mới thắng.
 - Ván 2 đối thủ dài 10 giờ (32 ván, máy Khó): người dẫn đầu lúc nửa ván luôn thắng, 20 ván kết thúc sớm vì đủ đất. Tính theo mỗi lần góp mặt, "Hay thâu tóm" thắng 64%, "Thích gom đất" 58%, "Săn nhân viên giỏi" 50%, "Chăm chút nhà hàng" 29%.
 - Chưa ván nào có người phá sản hay có nhân viên bậc SSS.

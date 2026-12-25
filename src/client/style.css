@@ -190,7 +190,7 @@ table.t2 { width: 100%; border-collapse: collapse; font-size: 15px; }
 .rar.r5 { background: var(--r5); color: var(--r5t); }
 .rar.r6 { background: var(--r6); color: var(--r6t); }
 .skills { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
-.card .pt { width: 92px; flex: none; position: relative; }
+.card .pt { width: 92px; min-height: 101px; flex: none; position: relative; }
 .card .pt img { width: 92px; height: 101px; display: block; border-radius: var(--r-m); border: 2px solid var(--c-ink); }
 .card .nm { font: 700 19px/1.15 var(--f-title); }
 .card .rl { display: inline-block; background: var(--c-ink); color: var(--c-cream); border-radius: 99px; padding: 1px 10px; font-size: 14px; font-weight: 500; }
@@ -462,3 +462,8 @@ button.chip { min-height: 44px; font: 500 14px/1.35 var(--f-body); text-align: l
 #game > #eventbar { z-index: 3; }
 #weather.flags::before { content: ''; position: absolute; left: 0; right: 0; top: 12px; height: 26px;
   background: conic-gradient(from 150deg at 50% 100%, var(--c-tomato) 60deg, transparent 0) 0 0/84px 24px repeat-x, conic-gradient(from 150deg at 50% 100%, var(--c-turmeric) 60deg, transparent 0) 28px 0/84px 24px repeat-x, conic-gradient(from 150deg at 50% 100%, var(--c-leaf) 60deg, transparent 0) 56px 0/84px 24px repeat-x; }
+/* Mấy ngày gần nhất so với mức cần để được công nhận */
+table.recent { width: 100%; border-collapse: collapse; }
+.recent th, .recent td { padding: 3px 6px; text-align: right; border-bottom: 1px solid var(--c-line); font-weight: 400; font-variant-numeric: tabular-nums; }
+.recent th:first-child, .recent td:first-child { text-align: left; }
+#tiepthi label { display: flex; flex-direction: column; gap: 4px; min-width: 110px; }

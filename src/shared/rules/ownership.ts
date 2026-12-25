@@ -4,6 +4,7 @@ import { ITEM } from '../data/shop.ts'
 import type { Branch, GameState, Lot } from '../types.ts'
 import { gainXp } from './investor.ts'
 import { branchAt, branchesOf, staffCap } from './land.ts'
+import { cleanPromos } from './marketing.ts'
 import { bestMenu, dishFits } from './progress.ts'
 import { dropCache } from './restaurant.ts'
 import { noteLevel } from './unlock.ts'
@@ -21,7 +22,8 @@ export function sendHome(state: GameState, player: number, lost: Branch) {
     s.branchId = h.id
     count.set(h.id, count.get(h.id)! + 1)
   }
-  if (!homes.length) p.staff = p.staff.filter((s) => s.branchId !== lost.id)
+  // không còn quán nào thì người tiếp thị cũng nghỉ theo
+  if (!homes.length) p.staff = []
 }
 
 /** Chủ cũ mất quán: nhân viên về quán khác, và nếu đó là nhà hàng đầu tiên thì quán cấp cao nhất còn lại thay thế */
@@ -63,6 +65,8 @@ export function giveLot(state: GameState, l: Lot, to: number, withStaff = false)
     b.delegated = false
     b.priceMul = 1
     b.criticDay = 0
+    b.recent = []
+    cleanPromos(state)
     for (const t of b.tables) Object.assign(t, { customer: null, dirty: false, claimed: false })
     // chủ mới chỉ bán được món mình đã học
     if (isSnack(b.kind)) for (const d of SNACK_DISHES[b.kind].slice(0, 4)) if (!p.owned.includes(d.id)) p.owned.push(d.id)

@@ -45,6 +45,7 @@ export const GOALS: Record<string, Def> = {
   lo: { go: 'bando', now: (s, p) => lotsOf(s, p.id).length, text: (_s, _p, g) => (g.from <= 1 ? 'Mua lô đất đầu tiên cạnh quán' : 'Mua thêm một lô đất') },
   quan: { go: 'bando', now: (s, p) => branchesOf(s, p.id).length, text: (_s, _p, g) => (g.from <= 1 ? 'Mở quán thứ hai' : `Mở quán thứ ${g.target}`) },
   sao: { go: 'nhanvien', now: (_s, p) => power(p), text: () => 'Nâng sao hoặc đập thẻ một nhân viên' },
+  tiepThi: { go: 'nhanvien', why: 'Quán đủ điều kiện được công nhận, cần người lo việc đón nhà phê bình.', now: (_s, p) => p.staff.filter((x) => x.role === 'marketer').length, text: () => 'Tuyển một nhân viên tiếp thị' },
   congNhan: { go: 'nhahang', now: (s, p) => branchesOf(s, p.id).filter((b) => b.recognized).length, text: () => 'Mời nhà phê bình công nhận nhà hàng' },
   saoBep: { go: 'nhahang', now: (s, p) => branchesOf(s, p.id).reduce((a, b) => a + b.stars, 0), text: () => 'Mua Sao Bếp Vàng' },
 }
@@ -97,7 +98,7 @@ function candidates(s: GameState, p: Player): { kind: string; arg: number; add?:
   if (can('banDo') && lots < 2) out.push({ kind: 'lo', arg: 0 })
   if (can('moRong') && (p.small === null || shops.length < CONFIG.small.maxShops)) out.push({ kind: 'quan', arg: 0 })
   if (can('nangSao') && p.staff.length) out.push({ kind: 'sao', arg: 0 })
-  if (h && !h.recognized && !recognizeMissing(h).length) out.push({ kind: 'congNhan', arg: 0 })
+  if (h && !h.recognized && !recognizeMissing(h).length) out.push({ kind: p.staff.some((x) => x.role === 'marketer') || !unlocked(s, p, 'tiepThi') ? 'congNhan' : 'tiepThi', arg: 0 })
   if (h && !starMissing(h).length) out.push({ kind: 'saoBep', arg: 0 })
   if (can('banDo') && p.small === null) out.push({ kind: 'lo', arg: 0 })
   if (h && h.level < CONFIG.shop.maxLevel) out.push({ kind: 'cap', arg: 0 })

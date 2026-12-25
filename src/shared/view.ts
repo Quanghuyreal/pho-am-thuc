@@ -1,3 +1,4 @@
+import { promoCrew } from './rules/marketing.ts'
 import { CONFIG } from './config.ts'
 import { branchLock, expandCost, stoveMax, tableMax, zoneLock } from './rules/actions.ts'
 import { minNextBid, sessionLots } from './rules/auction.ts'
@@ -109,6 +110,7 @@ export interface MyBranch {
   reputation: number
   yesterdayGroups: number
   lastFull: Branch['lastFull']
+  recent: Branch['recent']
   recognized: boolean
   recognizeMissing: string[]
   criticDay: number
@@ -213,7 +215,7 @@ export function branchView(state: GameState, id: number): BranchView | null {
   const b = state.branches.find((x) => x.id === id)
   if (!b) return null
   const { owner, lot, name, kind, level, recognized, stars, room, items, upper, floor, wall, welcome, uniform, sign, facade, menu, tables, customers } = b
-  return { id, owner, lot, name, kind, level, recognized, stars, room, items, upper, floor, wall, welcome, uniform, sign, facade, menu, tables, customers, reputation: Math.round(b.reputation * 10) / 10, zone: state.lots[lot]!.zone, staff: staffOf(state, id).map(publicStaff) }
+  return { id, owner, lot, name, kind, level, recognized, stars, room, items, upper, floor, wall, welcome, uniform, sign, facade, menu, tables, customers, reputation: Math.round(b.reputation * 10) / 10, zone: state.lots[lot]!.zone, staff: [...staffOf(state, id), ...promoCrew(state, state.players[owner]!, id)].map(publicStaff) }
 }
 
 const cent = (v: number) => Math.round(v * 100) / 100
@@ -221,7 +223,7 @@ function myBranch(state: GameState, b: Branch): MyBranch {
   const e = extrasOf(state, b)
   const decor = itemCounts(b.items)
   return {
-    id: b.id, lot: b.lot, name: b.name, kind: b.kind, level: b.level, xp: Math.round(b.xp), xpNeed: Math.round(shopXpNeeded(b.level)), reputation: b.reputation, lastFull: b.lastFull ?? null, yesterdayGroups: b.yesterdayGroups,
+    id: b.id, lot: b.lot, name: b.name, kind: b.kind, level: b.level, xp: Math.round(b.xp), xpNeed: Math.round(shopXpNeeded(b.level)), reputation: b.reputation, lastFull: b.lastFull ?? null, recent: b.recent, yesterdayGroups: b.yesterdayGroups,
     recognized: b.recognized, recognizeMissing: recognizeMissing(b), criticDay: b.criticDay, criticWait: b.criticWait, stars: b.stars, starMissing: starMissing(b), room: b.room, roomMax: roomMax(state.lots[b.lot]!), storeys: storeysOf(b), storeyMax: storeyMax(state.lots[b.lot]!), expandCost: expandCost(state, b),
     menu: b.menu, menuSlots: menuSlots(b), priceMul: b.priceMul, delegated: b.delegated, tables: b.tables.length, tableMax: tableMax(b), seats: b.tables.reduce((a, t) => a + t.seats, 0), halls: Array.from({ length: storeysOf(b) }, (_, f) => ({ style: styleAt(b, f), tables: tablesAt(b.items, f), ...openness(b.items, b.room, f) })), ...wholeSpace(b), floor: b.floor, wall: b.wall, decor, upper: b.upper, beauty: beautyOf(b, decor),
     bigTable: b.tables.some((t) => t.seats >= CONFIG.customers.familySeats), stoves: stoveSpeeds(b), stoveMax: stoveMax(state, b), staffCap: staffCap(b),

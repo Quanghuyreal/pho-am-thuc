@@ -1,6 +1,6 @@
 import type { LobbyView, Live, SavedGame } from '../shared/protocol.ts'
 import type { ShopGroup } from '../shared/data/shop.ts'
-import type { Cuisine, EnhanceResult, Feature, Placed, ShopKind } from '../shared/types.ts'
+import type { Cuisine, EnhanceResult, Feature, Placed, PromoKind, ShopKind } from '../shared/types.ts'
 import type { Quality } from './three/stage.ts'
 import type { LayerId } from './ui/layers.ts'
 import type { ClientView } from '../shared/view.ts'
@@ -50,6 +50,10 @@ export const S = {
   /** quán đang chiếu trên màn hình, có thể là quán đối thủ */
   focus: null as number | null,
   lot: null as number | null,
+  /** chương trình tiếp thị đang chọn, người chạy và ngày bắt đầu */
+  promoKind: 'pheBinh' as PromoKind,
+  promoStaff: '',
+  promoDay: '',
   staffTab: 'doi' as 'doi' | 'cho' | 'moi',
   roleFilter: 'all',
   rarityFilter: 'all',

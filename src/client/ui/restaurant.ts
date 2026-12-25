@@ -4,12 +4,13 @@ import { dec, num, pct, xu } from '../../shared/format.ts'
 import { SIZE_NAMES } from '../../shared/rules/land.ts'
 import { SMALL } from '../../shared/data/small.ts'
 import { storeyPlan } from '../../shared/rules/estimate.ts'
-import { inviteCost, starCost } from '../../shared/rules/progress.ts'
+import { starCost } from '../../shared/rules/progress.ts'
 import type { Role, WagePolicy } from '../../shared/types.ts'
 import type { ClientView, MyBranch } from '../../shared/view.ts'
 import { S, type ShopFilter } from '../state.ts'
 import { act, lockBox, badge, branchTabs, can, current, free, head, kindName, lotName, medals, money, plansBox, profitOf, rank, rep, stepper, styleNames, tabs, troubles } from './bits.ts'
 import { bar, esc } from './html.ts'
+import { promoBox } from './promo.ts'
 
 const R = CONFIG.shop.rooms
 const check = (ok: boolean, t: string) => `<div class="req ${ok ? 'ok' : ''}"><i>${ok ? '✓' : '✕'}</i><span>${t}</span></div>`
@@ -19,12 +20,12 @@ export function titleBox(v: ClientView, b: MyBranch): string {
   if (isSnack(b.kind)) return ''
   const Q = CONFIG.shop.recognize
   if (!b.recognized) {
-    const cost = inviteCost(v)
     const wait = b.criticWait > v.day
+    const last = b.recent[b.recent.length - 1]
     return `<div class="box col"><div class="row sp"><h3>Danh hiệu</h3><span class="tag">Chưa được công nhận</span></div>
       <div>Được nhà phê bình công nhận thì bán được món sang trọng và mở đường lên Sao Bếp Vàng.</div>
-      ${check(b.level >= Q.level, `Nhà hàng cấp ${Q.level} (đang cấp ${b.level})`)}${check(b.reputation >= Q.reputation, `Danh tiếng từ ${dec(Q.reputation)} (đang ${dec(b.reputation)})`)}${check(false, `Phục vụ từ ${Q.minGroups} nhóm và hài lòng từ ${pct(Q.satisfaction)} trong ngày được chấm`)}
-      ${b.criticDay ? `<div class="tip">Nhà phê bình sẽ chấm trong ngày ${b.criticDay}. Kết quả có khi đóng cửa.</div>` : wait ? `<div class="warn small">Ngày ${b.criticWait} mới mời lại được.</div>` : `<button class="gold" ${b.recognizeMissing.length || free(v) < cost ? 'disabled' : ''} ${act({ type: 'inviteCritic', branch: b.id })}>Mời nhà phê bình, ${xu(cost)}</button>`}</div>`
+      ${check(b.level >= Q.level, `Nhà hàng cấp ${Q.level} (đang cấp ${b.level})`)}${check(b.reputation >= Q.reputation, `Danh tiếng từ ${dec(Q.reputation)} (đang ${dec(b.reputation)})`)}${check(!!last && last.groups >= Q.minGroups && last.sat >= Q.satisfaction, `Phục vụ từ ${Q.minGroups} nhóm và hài lòng từ ${pct(Q.satisfaction)} trong ngày được chấm${last ? ` (hôm qua ${num(last.groups)} nhóm, ${pct(last.sat)})` : ''}`)}
+      ${b.criticDay ? `<div class="tip">Nhà phê bình sẽ chấm trong ngày ${b.criticDay}. Kết quả có khi đóng cửa.</div>` : wait ? `<div class="warn small">Ngày ${b.criticWait} mới mời lại được.</div>` : `<button class="gold" ${b.recognizeMissing.length ? 'disabled' : ''} data-do="gopromo">Chọn ngày mời nhà phê bình</button>`}</div>`
   }
   if (b.stars >= CONFIG.shop.star.max) return `<div class="box col"><div class="row sp"><h3>Danh hiệu</h3>${medals(b.stars, 26)}</div><div>Đã đạt ${CONFIG.shop.star.max} Sao Bếp Vàng, mức cao nhất!</div></div>`
   const cost = starCost(v, b.stars)
@@ -117,6 +118,7 @@ export function restaurantPanel(v: ClientView): string {
       ${v.me.locks.cuaHang ? lockBox(v, 'cuaHang') : `<div class="row"><button class="gold grow" data-do="gostore" data-k="ban">Mua đồ</button><button class="grow" data-do="arrange">Sắp xếp</button></div>`}
       ${v.me.locks.cuaHang || isSnack(b.kind) ? '' : growBox(v, b, planned)}</div>
     ${titleBox(v, b)}
+    ${promoBox(v, b)}
     ${plansBox(v)}
     <div class="box col"><h3>Chính sách</h3>
       <div class="row sp"><span>Mức giá ở quán này<br><span class="small soft">so với giá từng món</span></span>${stepper('branchPrice', b.id, `${Math.round(b.priceMul * 100)}%`)}</div>

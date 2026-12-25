@@ -10,6 +10,7 @@ export const FEATURE_INFO: Record<Feature, { name: string; desc: string }> = {
   banDo: { name: 'Bản đồ và mua đất', desc: 'Mua lô kề bên, xây bếp phụ, sân vườn, bãi xe hoặc quầy mang đi.' },
   nangSao: { name: 'Nâng sao và đập thẻ', desc: 'Đưa nhân viên lên bậc cao hơn: nhanh hơn, nấu ngon hơn, thêm ô skill.' },
   moRong: { name: 'Mở thêm quán và ngân hàng', desc: 'Xây nhà hàng thứ hai, quán món phụ, và vay vốn khi cần.' },
+  tiepThi: { name: 'Nhân viên tiếp thị', desc: 'Tuyển người tiếp thị cho cả chuỗi: mời nhà phê bình, quảng bá, chăm danh tiếng.' },
   khuDacBiet: { name: 'Khu đặc biệt và mua lại quán', desc: 'Đấu giá đất trung tâm, khu hành chính, khu nhà giàu; đề nghị mua lại quán của nhà đầu tư nhỏ.' },
   thauTom: { name: 'Thâu tóm', desc: 'Trả gấp đôi giá trị để lấy lô của đối thủ cũng đã mở phần này. Họ cũng làm vậy được với bạn.' },
 }

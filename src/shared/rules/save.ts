@@ -82,6 +82,16 @@ function upgrade5(s: GameState) {
   }
 }
 
+/** Bản 6: chưa có nhân viên tiếp thị. Quán đã được công nhận hoặc đang có hẹn với nhà phê bình thì giữ nguyên. */
+function upgrade6(s: GameState) {
+  s.version = 7
+  for (const p of s.players) {
+    p.promos = []
+    p.promoRest = {}
+  }
+  for (const b of s.branches) b.recent = []
+}
+
 /** Đọc ván đã lưu; báo lỗi rõ ràng nếu tệp hỏng hoặc khác phiên bản */
 export function deserialize(text: string): GameState {
   let s: GameState
@@ -94,6 +104,7 @@ export function deserialize(text: string): GameState {
   if (s.version === 3) upgrade3(s)
   if (s.version === 4) upgrade4(s)
   if (s.version === 5) upgrade5(s)
+  if (s.version === 6) upgrade6(s)
   if (s.version > STATE_VERSION) throw new Error('Ván này được lưu từ bản game mới hơn, hãy cập nhật game rồi mở lại.')
   if (s.version !== STATE_VERSION) throw new Error('Ván này được lưu từ bản game quá cũ nên không mở được. Tệp lưu vẫn được giữ nguyên.')
   // ván lưu trước khi có luật Bà con ủng hộ

@@ -49,6 +49,7 @@ export function lookOf(kind: CharKind, look: number, uniform = ''): Look {
   if (kind === 'cleaner') [shirt, more, hat, outfit] = ['#5b9bc8', '#f2c14e', 'luoiTrai', 'tapDe']
   if (kind === 'cashier') [shirt, more, outfit] = ['#f3e6ce', '#2f8f6b', 'tapDe']
   if (kind === 'manager') [shirt, more, outfit, pants] = ['#3e4f78', '#d9432f', 'vest', '#2f3a58']
+  if (kind === 'marketer') [shirt, more, outfit, pants] = ['#e8963a', '#fff1d4', 'ao', '#5a4632']
   if (kind === 'sanhAn') {
     ;[shirt, pants, outfit, more] = female ? ['#7c3f5d', '#2f2a35', 'vay', '#f2c14e'] : ['#4b4152', '#2f2a35', 'vest', '#e0a92e']
     glasses ||= r() < 0.4

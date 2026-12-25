@@ -126,7 +126,7 @@ describe('quán tự vận hành', () => {
     p.cash = 9000
     grow(s, b, { room: 3 })
     for (let i = 0; i < 8; i++) applyAction(s, 0, { type: 'buyItem', branch: b.id, item: 'banVuong' })
-    for (let i = 0; i < 3; i++) p.staff.push({ ...p.staff[1]!, id: s.nextId++ })
+    for (let i = 0; i < 5; i++) p.staff.push({ ...p.staff[1]!, id: s.nextId++ })
     grow(s, b, { reputation: 5, level: 15 })
     toClosed(s)
     expect(p.staff[0]!.load).toBeGreaterThan(0.88)

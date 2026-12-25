@@ -49,7 +49,7 @@ export function bestMenu(p: Pick<Player, 'owned'>, b: Pick<Branch, 'kind' | 'lev
 }
 
 // ---------- công nhận và Sao Bếp Vàng ----------
-export function recognizeMissing(b: Branch): string[] {
+export function recognizeMissing(b: Pick<Branch, 'level' | 'reputation'>): string[] {
   const R = H.recognize
   const out: string[] = []
   if (b.level < R.level) out.push(`cấp ${R.level} (đang cấp ${b.level})`)
@@ -70,16 +70,25 @@ export function starMissing(b: Branch): string[] {
   return out
 }
 /** Nhà phê bình chấm quán theo mức hài lòng trung bình trong ngày */
-export function judge(state: GameState, b: Branch): boolean {
+export function judge(state: GameState, b: Branch, invited = false): boolean {
   const R = H.recognize
   const pass = b.stats.groups >= R.minGroups && b.stats.sat / b.stats.groups >= R.satisfaction
-  if (b.recognized || isSnack(b.kind) || recognizeMissing(b).length) return pass
+  if (b.recognized || isSnack(b.kind)) return pass
+  const miss = recognizeMissing(b)
+  if (miss.length) {
+    // hẹn rồi mà tới ngày chấm lại tụt điều kiện: phải nói rõ vì sao chưa được
+    if (invited) {
+      b.criticWait = state.day + R.wait
+      notify(state, b.owner, `${b.name} chưa được công nhận vì tới ngày chấm còn thiếu: ${miss.join(', ')}. ${R.wait} ngày nữa mời lại được.`, 'xau')
+    }
+    return pass
+  }
   if (pass) {
     b.recognized = true
     notify(state, null, `${b.name} của ${state.players[b.owner]!.name} được nhà phê bình công nhận!`, 'tot', [b.owner])
   } else {
     b.criticWait = state.day + R.wait
-    notify(state, b.owner, `${b.name} chưa qua được lần chấm này. ${R.wait} ngày nữa mời lại được.`, 'xau')
+    notify(state, b.owner, `${b.name} chưa qua được lần chấm này: ${b.stats.groups} nhóm (cần ${R.minGroups}), hài lòng ${Math.round((b.stats.sat / Math.max(1, b.stats.groups)) * 100)}% (cần ${Math.round(R.satisfaction * 100)}%). ${R.wait} ngày nữa mời lại được.`, 'xau')
   }
   return pass
 }

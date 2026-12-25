@@ -36,6 +36,7 @@ const TIPS: Record<Feature, { nav: PanelId; tip: string }> = {
   banDo: { nav: 'bando', tip: 'Lô viền xanh lá là lô bạn mua được. Mua khi đóng cửa, hoặc lên kế hoạch từ lúc đang mở cửa.' },
   nangSao: { nav: 'nhansu', tip: 'Lên sao luôn thành công. Đủ 5 sao thì đập thẻ để lên bậc, trượt chỉ mất xu.' },
   moRong: { nav: 'bando', tip: 'Muốn mở quán thứ hai thì mua một lô kề bên rồi chọn loại quán. Thiếu vốn thì ghé Ngân hàng.' },
+  tiepThi: { nav: 'nhansu', tip: 'Người tiếp thị không chiếm chỗ của quán. Tuyển ở Chợ việc, rồi vào Nhà hàng, mục Tiếp thị để chọn chương trình và ngày chạy.' },
   khuDacBiet: { nav: 'bando', tip: 'Lịch đấu giá nằm trong bảng Bản đồ. Quán của nhà đầu tư nhỏ kề đất bạn thì hỏi mua được, giữ nguyên quán và nhân viên.' },
   thauTom: { nav: 'bando', tip: 'Từ giờ đối thủ cũng thâu tóm được đất của bạn. Trả phí giữ đất thì giữ lại được, còn lô khởi đầu luôn an toàn.' },
 }
