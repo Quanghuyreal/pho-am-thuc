@@ -539,18 +539,19 @@ Từ khi có tầng và đồ trang trí, khu nhà giàu lời hơn khu hành ch
 
 Tự tuyển chỉ ngang cách cũ khi quản lý giỏi. Phần lời thêm đến từ gợi ý đổi người.
 
-**Với toàn bộ luật hiện tại.** Máy Khó, 4 đối thủ.
+**Với toàn bộ luật hiện tại, trên bản đồ mới.** Máy Khó, 4 đối thủ.
 
-| | 3 giờ (48 ván) | 5 giờ (40 ván) |
+| | 3 giờ (48 ván) | 5 giờ (88 ván) |
 |---|---|---|
-| Gom đất / Chăm chút / Săn nhân viên / Thâu tóm thắng | 15 / 31 / 33 / 21% | 33 / 15 / 35 / 18% |
-| Người dẫn đầu lúc nửa ván vẫn thắng | 65% | 82% |
-| Người chót lúc nửa ván thoát hạng chót | 27% | 33% |
+| Gom đất / Chăm chút / Săn nhân viên / Thâu tóm thắng | 21 / 23 / 23 / 33% | 31 / 17 / 24 / 28% |
+| Người dẫn đầu lúc nửa ván vẫn thắng | 73% | 83% |
+| Người chót lúc nửa ván thoát hạng chót | 29% | 27% |
+| Thắng theo vị trí (5, 1) / (10, 14) / (10, 1) / (5, 14) | 23 / 21 / 33 / 23% | 23 / 31 / 17 / 30% |
 | Phá sản | 0 | 0 |
 
 **Những điểm còn lệch**, để ngỏ vì sửa thì phải đổi luật lớn:
 
-- Ván 3 giờ có 6 đối thủ: vị trí (4, 14) thắng 22 trên 80 ván, vượt mức mong muốn 1,5 lần. Ván 1 giờ không thấy lệch như vậy.
+- Ván 3 giờ có 6 đối thủ: vị trí (4, 14) thắng 22 trên 80 ván, vượt mức mong muốn 1,5 lần. Trên bản đồ mới (20 ván) vị trí này thắng 7 ván, hai vị trí ở cạnh bên là (1, 5) và (14, 10) thắng 1 và 2 ván. Ván 1 giờ không thấy lệch như vậy.
 - Quảng bá chưa có ích trong nhịp kinh tế hiện tại, vì khách trong phố nhiều hơn số bàn.
 - Ván 10 giờ: người chót lúc nửa ván hầu như không thắng ngược được, và gần như phải mua lại quán nhỏ mới thắng.
 - Ván 2 đối thủ dài 10 giờ (32 ván, máy Khó): người dẫn đầu lúc nửa ván luôn thắng, 20 ván kết thúc sớm vì đủ đất. Tính theo mỗi lần góp mặt, "Hay thâu tóm" thắng 64%, "Thích gom đất" 58%, "Săn nhân viên giỏi" 50%, "Chăm chút nhà hàng" 29%.
