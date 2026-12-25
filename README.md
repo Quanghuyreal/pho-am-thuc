@@ -148,10 +148,10 @@ Mỗi người lo một chương trình một lúc. Bạn chọn quán và ngày
 | Chương trình | Tác dụng | Kéo dài | Phí |
 |---|---|---|---|
 | **Đón nhà phê bình** | Bắt buộc có để mời. Ngày chấm cả quán làm nhanh hơn 8 đến 15%, khách hài lòng thêm 3 đến 6%. Hôm sau nhân viên hơi mệt | 1 ngày | 600 xu |
-| **Quảng bá** | Khách tới một quán đông hơn 20 đến 40% | 2 ngày | 160 xu |
+| **Quảng bá** | Khách được mời gọi thêm món, mỗi hóa đơn cao hơn 8 đến 16%. Quán còn bàn trống thì khách tới cũng đông hơn 20 đến 40% | 2 ngày | 160 xu |
 | **Chăm danh tiếng** | Danh tiếng của quán tăng nhanh gấp 2 đến 3,4 lần | 3 ngày | không |
 
-Tay nghề càng cao thì tác dụng càng mạnh. Trước khi chọn ngày chấm, game cho xem số nhóm và độ hài lòng mấy ngày gần nhất, khả năng đạt và còn thiếu gì. Quán đã gần kín bàn thì game báo trước là quảng bá không giúp được mấy.
+Tay nghề càng cao thì tác dụng càng mạnh. Trước khi chọn ngày chấm, game cho xem số nhóm và độ hài lòng mấy ngày gần nhất, khả năng đạt và còn thiếu gì. Với Quảng bá, game ghi sẵn lời thêm khoảng bao nhiêu xu sau khi trừ phí.
 
 ### Giao việc cho quản lý
 
@@ -193,6 +193,8 @@ Trợ lực nhẹ cho người bị bỏ xa, chỉ có ở ván dài hơn 3 gi�
 | **Tin quy hoạch** | Trường học, trung tâm thương mại, công viên, giải tỏa... được báo trước 3 đến 5 ngày kèm khả năng thành. Làm xong thì khách và giá đất quanh đó đổi theo. |
 | **Khách đi nhiều quán** | Khách ăn xong còn đói và còn tiền thì đi tiếp, tối đa 3 quán, không quay lại quán cũ. Báo cáo cho biết khách đến từ đâu, đi sang đâu, bao nhiêu phần trăm ở lại trong chuỗi của bạn. |
 | **Ngân hàng** | Thế chấp đất để vay. Khoản càng lớn lãi càng thấp: 15%, 12%, 9%, 7% mỗi tháng (10 ngày). Vay không thế chấp lãi 18%. Gộp khoản tốn phí 2%. Thiếu lãi quá 2 ngày thì ngân hàng bán đấu giá đất từ 70% giá trị, trừ nợ xong còn dư thì trả lại bạn. |
+| **Bảng bên** | Trên máy tính, bảng mở ra chiếm nửa màn hình và chia hai cột để thấy hết một lượt. Dài hơn một màn hình thì lật trang bằng nút ‹ › hoặc lăn chuột, không phải kéo xuống. Trong Nhân sự, mỗi người một hàng, bấm vào để mở thẻ. |
+| **Giá món** | Trong Thực đơn, mỗi món có thanh ngang để kéo giá từ 50% đến 200% giá gợi ý. Vạch xanh là giá gợi ý. |
 | **Nhiều quán** | Nhà hàng → **Mọi quán**: lọc quán có vấn đề, chọn nhiều quán rồi đổi giá, thực đơn, người quản lý một lần. |
 
 Tỉ lệ đập thẻ (thất bại chỉ mất xu, lần sau tỉ lệ cao hơn):
@@ -331,6 +333,9 @@ Bản mô tả để ngỏ các điểm sau, và đây là cách game đang làm
 - Hết giờ, chỉ cần một người chọn kết thúc là ván kết thúc. Kết quả ở mốc cũ vẫn được giữ.
 - Ván gia hạn giữ nhịp độ cũ. Chế độ Vô tận dùng nhịp của ván 100 ngày.
 - Phòng không còn ai kết nối thì ván dừng lại chờ.
+- Bảng bên chia hai cột khi cửa sổ rộng từ 1.180 điểm ảnh và cao trên 500. Điện thoại và cửa sổ hẹp giữ một cột kéo xuống, vì chia đôi thì chữ quá nhỏ.
+- Khách được mời chi thêm 8 đến 16% chứ không cao hơn. Đã thử 12 đến 24%: một đợt lời 421 đến 506 xu, chuỗi mạnh bỏ xa hơn, người chót thoát đáy chỉ còn 21% (96 ván).
+- Kéo thanh giá thì ngừng tay một chút game mới gửi giá mới, để không gửi hàng chục lần.
 
 **Bà con ủng hộ**
 - Độ dài ván tính theo lúc tạo, nên ván 3 giờ gia hạn thêm vẫn không có luật này.
@@ -513,7 +518,7 @@ Bỏ điều kiện mở rộng hết phòng không làm sao đến sớm hơn, 
 | Từ 70% | 190 | 100% | 100% | 100% | 93 đến 98% |
 
 - **Chăm danh tiếng:** danh tiếng tăng thêm 0,05 đến 0,12 sau 6 ngày. Trong thời gian đó lời chưa thay đổi rõ.
-- **Quảng bá:** gần như không thêm khách, vì trong mô phỏng hầu hết quán đã kín bàn cả ngày. Thử hạ danh tiếng xuống còn 0,8 đến 1,8, quán vẫn kín.
+- **Quảng bá:** một đợt 2 ngày lời thêm 312 xu với người bậc B, 380 xu với người bậc S, phí 160 xu (58 quán đang kín bàn, ngày 6, 12 và 30). Lời đến từ hóa đơn cao hơn, còn khách thì không đông thêm vì quán đã kín. Bản đầu chỉ kéo thêm khách nên gần như vô ích.
 
 Ván 3 giờ, 4 đối thủ máy Khó: 96 ván trước, 48 ván sau khi có tiếp thị. Gom đất / chăm chút / săn nhân viên / thâu tóm thắng 27 / 17 / 35 / 21% → 15 / 27 / 33 / 25%. Người dẫn đầu lúc nửa ván vẫn thắng 77% → 67%, thoát hạng chót 36% → 27%. Ngày được công nhận không đổi (27).
 
@@ -541,18 +546,18 @@ Tự tuyển chỉ ngang cách cũ khi quản lý giỏi. Phần lời thêm đ�
 
 **Với toàn bộ luật hiện tại, trên bản đồ mới.** Máy Khó, 4 đối thủ.
 
-| | 3 giờ (48 ván) | 5 giờ (88 ván) |
+| | 3 giờ (96 ván) | 5 giờ (48 ván) |
 |---|---|---|
-| Gom đất / Chăm chút / Săn nhân viên / Thâu tóm thắng | 21 / 23 / 23 / 33% | 31 / 17 / 24 / 28% |
-| Người dẫn đầu lúc nửa ván vẫn thắng | 73% | 83% |
-| Người chót lúc nửa ván thoát hạng chót | 29% | 27% |
-| Thắng theo vị trí (5, 1) / (10, 14) / (10, 1) / (5, 14) | 23 / 21 / 33 / 23% | 23 / 31 / 17 / 30% |
+| Gom đất / Chăm chút / Săn nhân viên / Thâu tóm thắng | 22 / 31 / 23 / 24% | 19 / 21 / 31 / 29% |
+| Người dẫn đầu lúc nửa ván vẫn thắng | 76% | 87% |
+| Người chót lúc nửa ván thoát hạng chót | 24% | 25% |
+| Thắng theo vị trí (5, 1) / (10, 14) / (10, 1) / (5, 14) | 25 / 21 / 32 / 22% | 29 / 23 / 23 / 25% |
 | Phá sản | 0 | 0 |
 
 **Những điểm còn lệch**, để ngỏ vì sửa thì phải đổi luật lớn:
 
 - Ván 3 giờ có 6 đối thủ: vị trí (4, 14) thắng 22 trên 80 ván, vượt mức mong muốn 1,5 lần. Trên bản đồ mới (20 ván) vị trí này thắng 7 ván, hai vị trí ở cạnh bên là (1, 5) và (14, 10) thắng 1 và 2 ván. Ván 1 giờ không thấy lệch như vậy.
-- Quảng bá chưa có ích trong nhịp kinh tế hiện tại, vì khách trong phố nhiều hơn số bàn.
+- Từ khi Quảng bá có lời, ở ván 3 giờ người chót lúc nửa ván chỉ có 41% tài sản của người dẫn đầu, trước đó là 54%. Tỉ lệ thoát hạng chót vẫn trong đích.
 - Ván 10 giờ: người chót lúc nửa ván hầu như không thắng ngược được, và gần như phải mua lại quán nhỏ mới thắng.
 - Ván 2 đối thủ dài 10 giờ (32 ván, máy Khó): người dẫn đầu lúc nửa ván luôn thắng, 20 ván kết thúc sớm vì đủ đất. Tính theo mỗi lần góp mặt, "Hay thâu tóm" thắng 64%, "Thích gom đất" 58%, "Săn nhân viên giỏi" 50%, "Chăm chút nhà hàng" 29%.
 - Chưa ván nào có người phá sản hay có nhân viên bậc SSS.

@@ -1,6 +1,7 @@
 import { CONFIG } from '../../shared/config.ts'
 import { isSnack } from '../../shared/data/dishes.ts'
-import { dec, num, pct, xu } from '../../shared/format.ts'
+import { dec, num, pct, signed, xu } from '../../shared/format.ts'
+import { promoGain } from '../../shared/rules/estimate.ts'
 import { criticOdds, marketerMax, PROMO_KINDS, PROMO_NAMES, promoCost, promoOf, promoPower, promoSkill, whyNoPromo } from '../../shared/rules/marketing.ts'
 import type { PromoKind } from '../../shared/types.ts'
 import type { ClientView, MyBranch } from '../../shared/view.ts'
@@ -63,11 +64,12 @@ export function promoBox(v: ClientView, b: MyBranch): string {
   const why = days.length ? whyNoPromo(v, v.me, s, b, kind, day) : 'Ván sắp hết, không kịp chạy chương trình nữa.'
   const k = promoPower(s, kind)
   const cost = promoCost(v, s, kind)
+  const gain = kind === 'quangBa' ? promoGain(v, b, k) : 0
   const full = b.lastFull ? b.lastFull[0] : 0
   const body = kind === 'pheBinh'
     ? `<div class="small">Trong ngày được chấm, ${esc(s.name)} đốc thúc cả quán: làm nhanh thêm ${pct(k.speed)}, khách vui hơn. Hôm sau nhân viên quán hơi mệt (tinh thần giảm ${Math.round(k.tired)}).</div>${criticPlan(b, k.sat, 'Hài lòng nhờ tiếp thị')}`
     : kind === 'quangBa'
-      ? `<div class="small">Khách tìm đến quán nhiều hơn khoảng ${pct(k.demand)} trong ${k.days} ngày.</div>${full >= CONFIG.marketing.fullFrom ? `<div class="warn small">Quán đang gần kín, bàn có khách ${pct(full)} thời gian. Kéo thêm khách lúc này phần lớn sẽ bỏ về, hãy thêm bàn hoặc thêm người trước.</div>` : ''}`
+      ? `<div class="small">Khách được mời gọi thêm món, mỗi hóa đơn cao hơn ${pct(k.spend)} trong ${k.days} ngày. Khách tìm đến cũng nhiều hơn khoảng ${pct(k.demand)}${full >= CONFIG.marketing.fullFrom ? `, nhưng bàn đang có khách ${pct(full)} thời gian nên phần này ít giúp được` : ''}.</div>${gain > 0 ? `<div class="kv"><span>Lời thêm cả đợt, đã trừ phí</span><span class="${gain > cost ? 'plus' : 'minus'}">khoảng ${signed(Math.round((gain - cost) / 10) * 10)} xu</span></div>` : ''}`
       : `<div class="small">Danh tiếng tăng nhanh thêm ${pct(k.rep)} trong ${k.days} ngày. Chỉ có ích khi khách đang hài lòng hơn mức danh tiếng hiện có (${dec(b.reputation)}).</div>`
   const opt = (value: string | number, cur: string | number, text: string) => `<option value="${value}" ${String(value) === String(cur) ? 'selected' : ''}>${text}</option>`
   return `${top}${tabs('promokind', kind, kinds.map((x) => [x, PROMO_NAMES[x]] as const))}
@@ -80,5 +82,5 @@ export function promoBox(v: ClientView, b: MyBranch): string {
 /** Thẻ của người tiếp thị nói rõ họ giúp được gì thay cho tốc độ làm việc */
 export function marketerPerks(s: Parameters<typeof promoPower>[0]): string {
   const [c, q, d] = PROMO_KINDS.map((k) => promoPower(s, k)) as [ReturnType<typeof promoPower>, ReturnType<typeof promoPower>, ReturnType<typeof promoPower>]
-  return `<div class="kv small"><span>${PROMO_NAMES.pheBinh}</span><span>hài lòng +${dec(c.sat * 100)}%</span><span>${PROMO_NAMES.quangBa}</span><span>khách +${pct(q.demand)}, ${q.days} ngày</span><span>${PROMO_NAMES.danhTieng}</span><span>+${pct(d.rep)}, ${d.days} ngày</span></div>`
+  return `<div class="kv small"><span>${PROMO_NAMES.pheBinh}</span><span>hài lòng +${dec(c.sat * 100)}%</span><span>${PROMO_NAMES.quangBa}</span><span>hóa đơn +${pct(q.spend)}, khách +${pct(q.demand)}, ${q.days} ngày</span><span>${PROMO_NAMES.danhTieng}</span><span>+${pct(d.rep)}, ${d.days} ngày</span></div>`
 }

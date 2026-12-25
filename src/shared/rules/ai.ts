@@ -7,7 +7,7 @@ import { viewFor, type ClientView, type LotView, type MyBranch, type MyStaff } f
 import { applyAction, itemCost, upgradeCost } from './actions.ts'
 import { lendable, loanRate } from './bank.ts'
 import { fairPrice, goodScale, projectWeight, takeawayIncome } from './city.ts'
-import { bestLayout, chainOf, decorGain, demandMap, fitCurve, GUESTS, levelOf, marginOf, matureShop, menuMargin, menuSum, storeyPlan, sumMargin, upgradeGain, wantOf } from './estimate.ts'
+import { bestLayout, chainOf, decorGain, demandMap, fitCurve, GUESTS, levelOf, marginOf, matureShop, menuMargin, menuSum, promoGain, storeyPlan, sumMargin, upgradeGain, wantOf } from './estimate.ts'
 import { isSpecial, neighbors } from './land.ts'
 import { decorMax, tableCap } from './layout.ts'
 import { CHAIN, criticOdds, marketerMax, promoCost, promoOf, promoPower, promoSkill, whyNoPromo } from './marketing.ts'
@@ -125,7 +125,7 @@ function hireMarketer(c: Ctx) {
   const have = v.me.staff.filter((s) => s.role === 'marketer').length + v.market.filter((m) => m.role === 'marketer' && m.myOffer !== null).length
   if (have >= marketerMax(v.branches.length)) return
   // việc đang chờ: quán sắp đủ điều kiện được chấm, quán có khách mà bàn còn trống
-  const jobs = v.branches.filter((b) => (!isSnack(b.kind) && !b.recognized && b.level >= CONFIG.shop.recognize.level - 2) || (b.yesterdayGroups > 15 && !!b.lastFull && b.lastFull[0] < 0.8)).length
+  const jobs = v.branches.filter((b) => (!isSnack(b.kind) && !b.recognized && b.level >= CONFIG.shop.recognize.level - 2) || b.yesterdayGroups > 15).length
   if (jobs <= have * 3) return
   const pick = v.market
     .filter((m) => m.role === 'marketer' && m.myOffer === null && m.ask * 6 + v.me.wages * 0.3 < cash(v))
@@ -134,7 +134,7 @@ function hireMarketer(c: Ctx) {
   if (pick) c.act({ type: 'hire', candidate: pick.id, branch: CHAIN, wage: Math.max(pick.ask, Math.round(pick.fair * (pick.rivals ? 1.08 : 1.02))) })
 }
 
-/** Mỗi người tiếp thị rảnh: đón nhà phê bình khi dễ đạt, quảng bá quán còn trống bàn, không thì chăm danh tiếng */
+/** Mỗi người tiếp thị rảnh: đón nhà phê bình khi dễ đạt, quảng bá quán đông tiền hoặc còn trống bàn, không thì chăm danh tiếng */
 function promos(c: Ctx) {
   const v = c.v
   for (const s of v.me.staff) {
@@ -154,9 +154,7 @@ function promos(c: Ctx) {
         const odds = criticOdds(b.recent, k.sat)
         return odds && odds.chance > (c.smart ? 0.5 : 0.25) ? odds.chance * served * 40 * c.bias.care : 0
       })
-      // bàn càng kín thì khách kéo thêm càng ít ngồi được
-      const free = b.lastFull ? Math.max(0, Math.min(1, (0.97 - b.lastFull[0]) / 0.3)) : 0
-      add('quangBa', (k) => served * k.demand * free * m * k.days)
+      add('quangBa', (k) => promoGain(v, b, k))
       const last = b.recent[b.recent.length - 1]
       add('danhTieng', (k) => (last ? Math.max(0, last.sat * 5 - b.reputation) * k.rep * served * m * 0.12 * k.days * (b.recognized || isSnack(b.kind) ? 1 : 1.6) : 0))
     }

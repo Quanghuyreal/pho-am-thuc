@@ -232,9 +232,10 @@ export const CONFIG = {
     /** `rest`: số ngày nghỉ trước khi người đó, quán đó chạy lại cùng chương trình */
     kinds: {
       pheBinh: { sat: [0.03, 0.055], satMax: 0.06, speed: [0.08, 0.15], tired: 6, rest: 2 },
-      quangBa: { demand: [0.2, 0.4], days: 2, cost: 160, rest: 3 },
+      // `spend`: khách tới nhờ lời mời gọi thêm món, hoá đơn cả quán cao hơn chừng này; nhờ vậy quán kín bàn cũng có lợi
+      quangBa: { demand: [0.2, 0.4], spend: [0.08, 0.16], days: 2, cost: 160, rest: 3 },
       danhTieng: { rep: [1, 2.4], days: 3, rest: 3 },
-    } satisfies Record<PromoKind, object> as { pheBinh: { sat: [number, number]; satMax: number; speed: [number, number]; tired: number; rest: number }; quangBa: { demand: [number, number]; days: number; cost: number; rest: number }; danhTieng: { rep: [number, number]; days: number; rest: number } },
+    } satisfies Record<PromoKind, object> as { pheBinh: { sat: [number, number]; satMax: number; speed: [number, number]; tired: number; rest: number }; quangBa: { demand: [number, number]; spend: [number, number]; days: number; cost: number; rest: number }; danhTieng: { rep: [number, number]; days: number; rest: number } },
   },
 
   mood: {

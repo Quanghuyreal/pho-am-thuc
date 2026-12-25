@@ -109,19 +109,19 @@ export function restaurantPanel(v: ClientView): string {
       ${S.renaming ? `<div class="row"><input id="rename" maxlength="22" value="${esc(b.name)}" aria-label="Tên quán"/><button class="good" data-do="rename" data-id="${b.id}">Lưu</button></div>` : `<div class="row sp"><h3>${esc(b.name)}</h3><button class="ghost" data-do="editname">Đổi tên</button></div>`}
       <div class="row wrap"><span class="tag">${kindName(b.kind)}</span><span class="tag">${lotName(v.lots[b.lot]!)}</span></div>
       <div class="row"><b class="t" style="font-size:19px;white-space:nowrap">Cấp ${b.level}</b><div class="grow">${bar(maxLv ? 1 : b.xp / b.xpNeed)}</div><span class="small num">${maxLv ? 'cao nhất' : `${num(b.xp)}/${num(b.xpNeed)}`}</span></div>
-      <div class="kv">
+      <div class="kv two">
         <span>Danh tiếng</span><span>${rep(b.reputation)}</span>
-        <span>Hôm nay phục vụ</span><span>${num(b.stats.served)} khách</span>
+        <span>Đã phục vụ</span><span>${num(b.stats.served)} khách</span>
         <span>Tiền món</span><span>${xu(b.stats.revenue)}</span>
         <span>Khách bỏ về</span><span class="${lost ? 'minus' : ''}">${num(lost)} khách</span>
-        <span>Đang xếp hàng</span><span>${queue} nhóm</span>
+        <span>Xếp hàng</span><span>${queue} nhóm</span>
         <span>Nhân viên</span><span>${staff.length} / ${b.staffCap} người</span>
       </div>
       ${extras.length ? `<div class="small soft">Có thêm: ${extras.join(', ')}.</div>` : ''}
     </div>
     ${missing.length ? `<div class="warn small">Còn thiếu ${missing.map((r) => ROLE_NAMES[r].toLowerCase()).join(', ')}. ${missing.includes('chef') || missing.includes('waiter') ? 'Không có đầu bếp hoặc phục vụ thì quán không đón được khách.' : 'Phục vụ đang làm thay nhưng chậm hơn.'}</div>` : ''}
     <div class="box col"><div class="row sp"><h3>Phòng ăn</h3><span class="tag">${R[b.room]!.size} x ${R[b.room]!.size} ô${b.storeys > 1 ? `, ${b.storeys} tầng` : ''}</span></div>
-      <div class="kv"><span>Bàn đang dùng</span><span>${b.tables} / ${b.tableMax}</span><span>Chỗ ngồi</span><span>${b.seats}</span><span>Kiểu bày</span><span>${styleNames(b)}</span><span>Độ thoáng</span><span>${Math.round(b.open * 100)}%</span><span>Độ đẹp</span><span>${pct(b.beauty.share)}, hoá đơn thêm ${dec(b.beauty.share * CONFIG.shop.beauty.bill * 100)}%</span><span>Bếp</span><span>${b.stoves.length} / ${b.stoveMax}</span></div>
+      <div class="kv two"><span>Bàn đang dùng</span><span>${b.tables} / ${b.tableMax}</span><span>Chỗ ngồi</span><span>${b.seats}</span><span>Bếp</span><span>${b.stoves.length} / ${b.stoveMax}</span><span>Độ thoáng</span><span>${Math.round(b.open * 100)}%</span><span>Kiểu bày</span><span class="all">${styleNames(b)}</span><span>Độ đẹp</span><span class="all">${pct(b.beauty.share)}, hoá đơn thêm ${dec(b.beauty.share * CONFIG.shop.beauty.bill * 100)}%</span></div>
       ${b.bigTable ? '' : `<div class="small minus">Chưa có bàn nào đủ ${CONFIG.customers.familySeats} chỗ nên khách gia đình không vào.</div>`}
       ${v.me.locks.cuaHang ? lockBox(v, 'cuaHang') : `<div class="row"><button class="gold grow" data-do="gostore" data-k="ban">Mua đồ</button><button class="grow" data-do="arrange">Sắp xếp</button></div>`}
       ${v.me.locks.cuaHang || isSnack(b.kind) ? '' : growBox(v, b, planned)}</div>

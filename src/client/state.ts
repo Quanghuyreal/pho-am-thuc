@@ -54,6 +54,8 @@ export const S = {
   promoKind: 'pheBinh' as PromoKind,
   promoStaff: '',
   promoDay: '',
+  /** người đang mở thẻ đầy đủ trong danh sách */
+  staffOpen: null as number | null,
   staffTab: 'doi' as 'doi' | 'cho' | 'moi',
   roleFilter: 'all',
   rarityFilter: 'all',
@@ -89,6 +91,8 @@ export const S = {
   auctionMin: false,
   confirm: '',
   wageEdit: {} as Record<number, number>,
+  /** giá món đang kéo, chưa gửi */
+  priceEdit: {} as Record<string, number>,
   maxBid: '',
   /** bảng Ngân hàng: đang vay mới, gộp khoản hay đổi tài sản */
   bank: { mode: 'vay' as 'vay' | 'gop' | 'doi', amount: 500, aid: Infinity, lots: [] as number[], merge: [] as number[], loan: null as number | null },

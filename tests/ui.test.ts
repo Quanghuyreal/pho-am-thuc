@@ -1,4 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
+import { CONFIG } from '../src/shared/config.ts'
+import { DISH } from '../src/shared/data/dishes.ts'
 import { SHOP_GROUPS } from '../src/shared/data/shop.ts'
 import { aiTick } from '../src/shared/rules/ai.ts'
 import { createGame, tick } from '../src/shared/rules/engine.ts'
@@ -15,6 +17,7 @@ g.location = { search: '', origin: 'http://localhost', hostname: 'localhost' }
 const { S } = await import('../src/client/state.ts')
 const { PANELS } = await import('../src/client/ui/panels.ts')
 const { auctionBoard, eventBar, modals, navBar, topBar } = await import('../src/client/ui/overlays.ts')
+const { pageCount } = await import('../src/client/ui/pages.ts')
 const { skillModal, smashModal } = await import('../src/client/ui/staff.ts')
 const { arrangeBar } = await import('../src/client/ui/arrange.ts')
 const { homeScreen } = await import('../src/client/ui/home.ts')
@@ -65,7 +68,10 @@ describe('giao diện vẽ từ dữ liệu thật', () => {
         }
         for (const t of ['doi', 'cho', 'moi'] as const) {
           S.staffTab = t
-          good(PANELS.nhansu(v), `${at} nhân sự ${t}`)
+          for (const list of [v.me.staff, v.market, v.poachable]) {
+            S.staffOpen = list[0]?.id ?? null
+            good(PANELS.nhansu(v), `${at} nhân sự ${t}`)
+          }
         }
         for (const b of v.branches) {
           S.branch = b.id
@@ -171,5 +177,25 @@ describe('giao diện vẽ từ dữ liệu thật', () => {
     S.edit = { branch: v.branches[0]!.id, size: 8, items: s.branches[0]!.items.map((i) => ({ ...i })), sel: s.branches[0]!.items[0]!.id, floor: 0, dirty: false, style: null }
     good(arrangeBar(v), 'sắp xếp')
     S.edit = null
+  })
+
+  it('giá món có thanh kéo ngang trong đúng khoảng luật cho phép', () => {
+    const s = states[2]!
+    const v = show(s, 0, s.branches.find((b) => b.owner === 0)!.id)
+    S.menuTab = 'ban'
+    const html = PANELS.thucdon(v)
+    const id = v.branches[0]!.menu[0]!
+    const d = DISH[id]!
+    expect(html).toContain(`<input type="range" name="gia-${id}" min="${Math.ceil(d.price * CONFIG.policy.minPrice)}" max="${Math.floor(d.price * CONFIG.policy.maxPrice)}"`)
+    S.priceEdit[id] = d.price + 2
+    expect(PANELS.thucdon(v)).toContain(`${d.price + 2} xu</b>`)
+    delete S.priceEdit[id]
+  })
+  it('bảng nhiều cột: tính đúng số trang phải lật', () => {
+    // hai cột 470 cách nhau 16: rộng 956; mỗi cột thừa thêm 486
+    expect(pageCount(956, 956, 16)).toBe(1)
+    expect(pageCount(956 + 486, 956, 16)).toBe(2)
+    expect(pageCount(956 + 486 * 2, 956, 16)).toBe(2)
+    expect(pageCount(956 + 486 * 3, 956, 16)).toBe(3)
   })
 })

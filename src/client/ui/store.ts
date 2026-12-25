@@ -29,7 +29,7 @@ function beautyBox(v: ClientView, b: MyBranch) {
   const { points, cap, share } = b.beauty
   const now = Math.round(beautyGain(v, b, share))
   return `<div class="box col"><div class="row sp"><h3>Độ đẹp</h3><b class="num">${num(Math.min(points, cap))} / ${num(cap)}</b></div><div class="bar"><i style="width:${share * 100}%"></i></div>
-    <div class="small">${now > 0 ? `Đang giúp quán lời thêm khoảng <b class="plus">${num(now)} xu mỗi ngày</b>. ` : ''}Đủ ${num(cap)} điểm thì khách trả thêm ${Math.round(CONFIG.shop.beauty.bill * 100)}% và hài lòng hơn. Đồ trang trí, kiểu sàn, kiểu tường và bàn ghế cấp cao đều được tính, riêng bàn ghế góp nhiều nhất một nửa; cùng một món thì món sau đẹp thêm ít dần${b.room < b.roomMax || b.storeys < b.storeyMax ? ', quán rộng hơn thì cần nhiều điểm hơn' : ''}.</div></div>`
+    <div class="small">${now > 0 ? `Đang giúp quán lời thêm khoảng <b class="plus">${num(now)} xu mỗi ngày</b>. ` : ''}Đủ ${num(cap)} điểm thì khách trả thêm ${Math.round(CONFIG.shop.beauty.bill * 100)}% và hài lòng hơn. Đồ trang trí, kiểu sàn, kiểu tường và bàn ghế cấp cao đều được tính, riêng bàn ghế góp nhiều nhất ${Math.round(CONFIG.shop.beauty.setShare * 100)}%; cùng một món thì món sau đẹp thêm ít dần${b.room < b.roomMax || b.storeys < b.storeyMax ? ', quán rộng hơn thì cần nhiều điểm hơn' : ''}.</div></div>`
 }
 
 function card(v: ClientView, b: MyBranch, i: ShopItem, items: Placed[]): string {
@@ -78,7 +78,7 @@ function ownedBox(v: ClientView, b: MyBranch, g: 'ban' | 'bep', items: Placed[])
     const cost = upgradeCost(v, t)
     const open = next && b.level >= (next.level ?? 1)
     const up = !next ? '<span class="small plus">Cấp cao nhất</span>' : !open ? `<span class="small soft">Cấp sau mở khi quán đạt cấp ${next.level}</span>` : `<button class="gold" ${free(v) < cost ? 'disabled' : ''} ${act({ type: 'upgradeItems', branch: b.id, ids: [all[0]!.id] })}>Nâng 1, ${xu(cost)}</button>`
-    return `<div class="gear">${itemPic(t, 62)}<div class="grow"><div class="b">${it.name} <span class="soft">x${all.length}</span></div><div class="small soft">${effect(it)}${open ? `. Lên ${next.name.toLowerCase()}: ${effect(next).toLowerCase()}` : ''}</div><div class="row wrap">${up}${sellBtn(b, it, items, itemCost(v, t))}</div></div></div>`
+    return `<div class="gear">${itemPic(t, 62)}<div class="grow"><div class="b">${it.name} <span class="soft">x${all.length}</span></div><div class="small soft">${effect(it)}${open ? `. Cấp sau: ${effect(next).toLowerCase().replace('ngồi êm, ', '')}` : ''}</div><div class="row wrap">${up}${sellBtn(b, it, items, itemCost(v, t))}</div></div></div>`
   }
   // nâng tất cả: những món thấp cấp nhất cùng lên một cấp
   const low = Math.min(...mine.map((x) => ITEM[x.t]!.tier!))

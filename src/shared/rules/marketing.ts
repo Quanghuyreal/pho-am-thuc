@@ -26,14 +26,14 @@ type Rank = Pick<Staff, 'rarity' | 'star' | 'level' | 'skills'> & { mood?: numbe
 /** Tay nghề 0..1: bậc C mới vào nghề là 0, bậc S lành nghề khoảng 0,6 */
 export const promoSkill = (s: Rank) => Math.max(0, Math.min(1, (Math.log(staffSpeed(s)) / Math.log(M.topSpeed)) * moodFactor(s.mood ?? 100)))
 const between = ([a, b]: readonly [number, number], q: number) => a + (b - a) * q
-export interface PromoPower { sat: number; speed: number; demand: number; rep: number; days: number; tired: number }
+export interface PromoPower { sat: number; speed: number; demand: number; spend: number; rep: number; days: number; tired: number }
 /** Người này chạy chương trình này thì được những gì */
 export function promoPower(s: Rank, kind: PromoKind): PromoPower {
   const q = promoSkill(s)
   const K = M.kinds
-  const none = { sat: 0, speed: 0, demand: 0, rep: 0, tired: 0 }
+  const none = { sat: 0, speed: 0, demand: 0, spend: 0, rep: 0, tired: 0 }
   if (kind === 'pheBinh') return { ...none, sat: Math.min(K.pheBinh.satMax, between(K.pheBinh.sat, q) + ownFx(s, 'promoSat')), speed: between(K.pheBinh.speed, q) + ownFx(s, 'promoSpeed'), tired: K.pheBinh.tired * (1 - ownFx(s, 'promoRest')), days: 1 }
-  if (kind === 'quangBa') return { ...none, demand: between(K.quangBa.demand, q) + ownFx(s, 'promoDemand'), days: K.quangBa.days + ownFx(s, 'promoDays') }
+  if (kind === 'quangBa') return { ...none, demand: between(K.quangBa.demand, q) + ownFx(s, 'promoDemand'), spend: between(K.quangBa.spend, q) + ownFx(s, 'promoSpend'), days: K.quangBa.days + ownFx(s, 'promoDays') }
   return { ...none, rep: between(K.danhTieng.rep, q) + ownFx(s, 'promoRep'), days: K.danhTieng.days }
 }
 export const promoCost = (state: Timed, s: Rank, kind: PromoKind) =>
@@ -84,7 +84,7 @@ export function cleanPromos(state: GameState) {
     if (p.promos.length) p.promos = p.promos.filter((x) => p.staff.some((s) => s.id === x.staff) && state.branches.some((b) => b.id === x.branch && b.owner === p.id))
 }
 
-const NONE: PromoPower = { sat: 0, speed: 0, demand: 0, rep: 0, days: 0, tired: 0 }
+const NONE: PromoPower = { sat: 0, speed: 0, demand: 0, spend: 0, rep: 0, days: 0, tired: 0 }
 /** Tác dụng của các chương trình đang chạy hôm nay ở quán này */
 export function promoFx(state: Pick<GameState, 'day'>, p: Player, branch: number): PromoPower {
   if (!p.promos.length) return NONE
@@ -97,6 +97,7 @@ export function promoFx(state: Pick<GameState, 'day'>, p: Player, branch: number
     out.sat += k.sat
     out.speed += k.speed
     out.demand += k.demand
+    out.spend += k.spend
     out.rep += k.rep
     out.tired += k.tired
   }

@@ -68,7 +68,7 @@ describe('nhân viên tiếp thị', () => {
     expect(promoSkill(low)).toBeLessThan(promoSkill({ ...low, rarity: 3 }))
     expect(promoPower(low, 'pheBinh').sat).toBeCloseTo(0.03)
     expect(promoPower(top, 'pheBinh').sat).toBeLessThanOrEqual(M.kinds.pheBinh.satMax)
-    for (const k of ['quangBa', 'danhTieng'] as const) for (const f of ['demand', 'rep'] as const) expect(promoPower(top, k)[f]).toBeGreaterThanOrEqual(promoPower(low, k)[f])
+    for (const k of ['quangBa', 'danhTieng'] as const) for (const f of ['demand', 'spend', 'rep'] as const) expect(promoPower(top, k)[f]).toBeGreaterThanOrEqual(promoPower(low, k)[f])
     expect(promoSkill({ ...low, rarity: 3, mood: 5 })).toBeLessThan(promoSkill({ ...low, rarity: 3 }))
   })
 })
@@ -135,10 +135,20 @@ describe('chương trình tiếp thị', () => {
       }
       b.items.push(...Array.from({ length: 3 }, (_, i) => ({ ...b.items.find((x) => x.t.startsWith('bep'))!, id: 9000 + i })))
       toClosed(s)
-      return { groups: b.yesterdayGroups, rep: b.reputation, left: p.promos.length }
+      const last = p.reports[p.reports.length - 1]!
+      return { each: last.stats.revenue / b.yesterdayGroups, groups: b.yesterdayGroups, rep: b.reputation, left: p.promos.length }
     }
     const none = rate()
     expect(rate('quangBa').groups).toBeGreaterThan(none.groups)
+    // khách được mời gọi thêm món: cùng một lượng khách (tắt phần kéo khách) thì tiền món vẫn cao hơn, nên quán kín bàn cũng có lợi
+    const K = M.kinds.quangBa as { demand: [number, number] }
+    const pull = K.demand
+    K.demand = [0, 0]
+    const same = rate('quangBa')
+    K.demand = pull
+    expect(same.groups).toBe(none.groups)
+    expect(same.each / none.each).toBeGreaterThan(1 + M.kinds.quangBa.spend[0] * 0.8)
+    expect(same.each / none.each).toBeLessThan(1 + M.kinds.quangBa.spend[1])
     expect(rate('danhTieng').rep).toBeGreaterThan(none.rep)
     expect(rate('danhTieng').left).toBe(0)
   })

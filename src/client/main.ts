@@ -28,13 +28,14 @@ import { nearLots } from './ui/map.ts'
 import { arrangeBar, styled } from './ui/arrange.ts'
 import { homeScreen, lobbyScreen, smallMax } from './ui/home.ts'
 import { auctionBoard, eventBar, modals, navBar, settingsModal, topBar } from './ui/overlays.ts'
+import { firstPage, fitPages, showPart, turnPage, watchPages } from './ui/pages.ts'
 import { PANELS } from './ui/panels.ts'
 import { skillModal, smashModal } from './ui/staff.ts'
 import { coach, TUTORIAL } from './ui/tutorial.ts'
 
 applyTheme()
 const ui = document.getElementById('ui')!
-ui.innerHTML = '<div id="game" class="hide"><div id="top"></div><div id="eventbar"></div><div id="weather"></div><div id="panel" class="hide"></div><div id="nav"></div><div id="cam"></div></div><div id="toasts" aria-live="polite"></div><div id="over"></div><div id="front"></div><button id="fxskip" data-do="skipfx">Bỏ qua</button><div id="loading" class="hide"><h1>Phố Ẩm Thực</h1><div class="b" id="loadtext">Đang dựng thành phố...</div><div class="bar" role="progressbar" aria-label="Tiến độ dựng thành phố"><i id="loadbar"></i></div></div>'
+ui.innerHTML = '<div id="game" class="hide"><div id="top"></div><div id="eventbar"></div><div id="weather"></div><div id="panel" class="hide"><div id="sheet"></div><div id="pager"></div></div><div id="nav"></div><div id="cam"></div></div><div id="toasts" aria-live="polite"></div><div id="over"></div><div id="front"></div><button id="fxskip" data-do="skipfx">Bỏ qua</button><div id="loading" class="hide"><h1>Phố Ẩm Thực</h1><div class="b" id="loadtext">Đang dựng thành phố...</div><div class="bar" role="progressbar" aria-label="Tiến độ dựng thành phố"><i id="loadbar"></i></div></div>'
 const $ = (id: string) => document.getElementById(id)!
 
 // ---------- sân khấu 3D ----------
@@ -65,7 +66,11 @@ stage.onQuality = (q) => {
   S.quality = q
   if (stage.auto && lower) toast(`Máy đang chậm, đồ họa tự hạ xuống mức ${QUALITY_NAMES[q]}. Đổi lại trong Cài đặt.`)
 }
-addEventListener('resize', () => insets())
+addEventListener('resize', () => {
+  if (S.panel) fitPages($('panel'), $('pager'))
+  insets()
+})
+watchPages($('panel'), () => render())
 if (import.meta.env.DEV) Object.assign(window, { S, quan, bando, stage, fx, showFx, lookAtBranch: lookAt })
 
 /** Chiếu một cảnh 3D ngắn rồi trở lại chỗ cũ; giảm chuyển động thì bỏ qua luôn */
@@ -145,7 +150,8 @@ bando.onSelect = (lot) => {
   S.kind = null
   bando.select(lot)
   render()
-  $('panel').querySelector('.body')?.scrollTo(0, 0)
+  firstPage($('panel'))
+  showPart($('panel'), document.querySelector('.lotbox'))
 }
 
 // ---------- vẽ giao diện ----------
@@ -165,7 +171,10 @@ function render(force = false) {
     $('nav').classList.toggle('hide', !!S.edit)
     $('eventbar').classList.toggle('hide', !!S.edit)
     $('eventbar').classList.toggle('slim', !!S.panel)
-    if (S.panel) morph($('panel'), PANELS[S.panel](v), force)
+    if (S.panel) {
+      morph($('sheet'), PANELS[S.panel](v), force)
+      fitPages($('panel'), $('pager'))
+    }
     $('weather').className = v.event?.type === 'muaBao' ? 'rain' : v.event?.type === 'leHoi' ? 'flags' : ''
     const popup = S.skillFor !== null ? skillModal(v) : S.smash ? smashModal(v) : ''
     morph($('over'), (S.edit ? arrangeBar(v) : '') + auctionBoard(v) + (S.edit || popup || (S.panel && innerWidth < 760) ? '' : coach(v)) + popup + modals(v), force)
@@ -207,7 +216,7 @@ function openPanel(p: PanelId | null, auto = false) {
   }
   render()
   insets()
-  if (was !== p) $('panel').querySelector('.body')?.scrollTo(0, 0)
+  if (was !== p) toTop()
 }
 
 export function toast(text: string, tone: 'tin' | 'tot' | 'xau' = 'tin') {
@@ -643,14 +652,16 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
     S.listMode = false
     openPanel('quan')
   },
-  listmode: (d) => (S.listMode = d.k === 'ds'),
+  listmode: (d) => ((S.listMode = d.k === 'ds'), toTop()),
+  page: (d) => void turnPage(Number(d.d)),
+  staffopen: (d) => (S.staffOpen = S.staffOpen === Number(d.id) ? null : Number(d.id)),
   promokind: (d) => (S.promoKind = d.k as typeof S.promoKind),
   gopromo: () => {
     S.promoKind = 'pheBinh'
     S.listMode = false
     if (S.panel !== 'quan') openPanel('quan')
     render()
-    document.getElementById('tiepthi')?.scrollIntoView({ block: 'start' })
+    showPart($('panel'), document.getElementById('tiepthi'))
   },
   findmarketer: () => {
     S.staffTab = 'cho'
@@ -666,7 +677,7 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
     bando.onSelect(Number(d.id))
     bando.look(Number(d.id))
     render()
-    document.querySelector('.lotbox')?.scrollIntoView({ block: 'nearest' })
+    showPart($('panel'), document.querySelector('.lotbox'))
   },
   layer: (d) => ((S.layer = (d.k || null) as typeof S.layer), bando.setLayer(S.layer)),
   cam: (d) => {
@@ -805,7 +816,7 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
   },
   step: (d) => step(d.what!, d.id!, Number(d.d)),
   allprice: async (d) => {
-    for (const id of S.view!.branches.find((b) => b.id === S.branch)?.menu ?? []) await priceStep(id, Number(d.d))
+    for (const id of S.view!.branches.find((b) => b.id === S.branch)?.menu ?? []) priceStep(id, Number(d.d))
   },
   speed: async (d) => {
     const x = Number(d.v)
@@ -853,7 +864,10 @@ function pickBranch(id: number) {
   S.confirm = ''
   lookAt(id)
 }
-const toTop = () => $('panel').querySelector('.body')?.scrollTo(0, 0)
+const toTop = () => {
+  firstPage($('panel'))
+  if (S.panel) fitPages($('panel'), $('pager'))
+}
 function endTutorial() {
   S.tut = -1
   S.settings.tutorialDone = true
@@ -872,12 +886,30 @@ async function joinRoom(code: string) {
 }
 
 const wageTimers = new Map<string, ReturnType<typeof setTimeout>>()
-async function priceStep(id: string, d: number) {
+const priceRange = (id: string) => [Math.ceil(DISH[id]!.price * CONFIG.policy.minPrice), Math.floor(DISH[id]!.price * CONFIG.policy.maxPrice)] as const
+let priceTimer: ReturnType<typeof setTimeout> | undefined
+/** Đang kéo thì chỉ đổi số trên màn hình; ngừng tay một chút mới gửi, để không gửi hàng chục lần */
+function pricePick(id: string, to: number, wait = 350) {
+  const [lo, hi] = priceRange(id)
+  S.priceEdit[id] = Math.min(hi, Math.max(lo, Math.round(to)))
+  clearTimeout(priceTimer)
+  priceTimer = setTimeout(() => void sendPrices(), wait)
+}
+async function sendPrices() {
+  clearTimeout(priceTimer)
+  for (const [dish, price] of Object.entries(S.priceEdit)) {
+    if (price !== S.view!.me.prices[dish]) await doAct({ type: 'setPrice', dish, price })
+    // trong lúc gửi mà kéo tiếp thì giữ số mới
+    if (S.priceEdit[dish] === price) {
+      S.view!.me.prices[dish] = price
+      delete S.priceEdit[dish]
+    }
+  }
+  render()
+}
+function priceStep(id: string, d: number) {
   const base = DISH[id]!.price
-  const now = S.view!.me.prices[id] ?? base
-  const price = Math.min(Math.floor(base * CONFIG.policy.maxPrice), Math.max(Math.ceil(base * CONFIG.policy.minPrice), now + d * Math.max(1, Math.round(base * 0.05))))
-  S.view!.me.prices[id] = price
-  await doAct({ type: 'setPrice', dish: id, price })
+  pricePick(id, (S.priceEdit[id] ?? S.view!.me.prices[id] ?? base) + d * Math.max(1, Math.round(base * 0.05)))
 }
 function step(what: string, id: string, d: number) {
   const v = S.view!
@@ -939,6 +971,10 @@ ui.addEventListener('input', (e) => {
     S.confirm = ''
     render()
   }
+  else if (d.do === 'price') {
+    pricePick(d.id!, Number(el.value))
+    render()
+  }
   else if (d.do === 'dishq') {
     S.dishQuery = el.value
     S.more = 12
@@ -957,6 +993,7 @@ ui.addEventListener('change', (e) => {
   const el = e.target as HTMLInputElement
   const d = el.dataset
   if (d.do === 'volume') saveSettings()
+  else if (d.do === 'price') void sendPrices()
   else if (d.do === 'setting') {
     S.settings[d.k as 'muted'] = el.checked
     saveSettings()

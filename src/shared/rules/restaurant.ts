@@ -434,7 +434,7 @@ function payUp(state: GameState, c: BranchCache, k: Customer) {
   const extra = fx.sat + (k.type === 'giaDinh' ? fx.satFamily : k.type === 'sanhAn' ? fx.satGourmet : k.type === 'khachVoi' ? fx.satRush : 0) + Math.min(CONFIG.shop.moodCap, spaceSat(c.space, k.type) + CONFIG.shop.beauty.sat * c.beauty + c.promo.sat)
   const sat = satisfaction({ quality: k.quality, wait: Math.max(0, k.patience / k.maxPatience), priceRatio: k.price / DISH[k.dish]!.price / fairPrice(k.trip.income), garden: c.garden, type: k.type, fx: extra })
   // mỗi bậc Sao Bếp Vàng cộng thêm xu trên từng suất
-  let money = Math.round(k.price * k.size * (1 + fx.bill + spaceBill(c.space, k.type) + CONFIG.shop.beauty.bill * c.beauty + (sat > 0.65 ? def.tip + fx.tip : 0))) + b.stars * CONFIG.shop.star.perServing * k.size
+  let money = Math.round(k.price * k.size * (1 + fx.bill + c.promo.spend + spaceBill(c.space, k.type) + CONFIG.shop.beauty.bill * c.beauty + (sat > 0.65 ? def.tip + fx.tip : 0))) + b.stars * CONFIG.shop.star.perServing * k.size
   if (k.reg !== undefined) money += regularPaid(state, p, k.reg, sat, money)
   p.cash += money
   p.served += k.size

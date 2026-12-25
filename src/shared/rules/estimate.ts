@@ -10,6 +10,7 @@ import { bestMenu, starterMenu } from './progress.ts'
 import { storeyUpkeep } from './finance.ts'
 import { roomMax, storeyMax } from './land.ts'
 import { tableCap } from './layout.ts'
+import type { PromoPower } from './marketing.ts'
 import { fame, spaceBill, spaceSat } from './restaurant.ts'
 
 /**
@@ -200,6 +201,14 @@ export function storeyPlan(v: ClientView, b: MyBranch, want = wantOf(v, b)) {
     known: !!b.lastFull, full: b.lastFull?.[0] ?? 0, packed: b.lastFull?.[1] ?? 0, lost: b.lastFull?.[2] ?? 0,
     more, cost: b.expandCost + (b.tableMax - b.tables + more) * itemPrice(v, 'banVuong'), gain: extra - groups * serveCost(b) - (K.upkeep[b.storeys - 1] ?? 0) + beautyGain(v, b, thin),
   }
+}
+
+// ---------- quảng bá ----------
+/** Chạy Quảng bá cả đợt thì lời thêm chừng nào, chưa trừ phí: khách gọi thêm món, và quán còn bàn trống thì đón thêm được khách */
+export function promoGain(v: ClientView, b: MyBranch, k: Pick<PromoPower, 'demand' | 'spend' | 'days'>) {
+  // bàn càng kín thì khách kéo thêm càng ít ngồi được
+  const free = b.lastFull ? Math.max(0, Math.min(1, (0.97 - b.lastFull[0]) / 0.3)) : 0
+  return (dayRevenue(v, b) * k.spend + b.yesterdayGroups * GUESTS * k.demand * free * marginOf(v, b)) * k.days
 }
 
 // ---------- trang trí ----------

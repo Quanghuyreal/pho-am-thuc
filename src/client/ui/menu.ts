@@ -5,7 +5,7 @@ import { dishCost } from '../../shared/rules/pace.ts'
 import { dishFits, dishLock } from '../../shared/rules/progress.ts'
 import type { ClientView, MyBranch } from '../../shared/view.ts'
 import { S } from '../state.ts'
-import { act, branchTabs, current, dishPic, free, head, kindName, select, stepper, tabs } from './bits.ts'
+import { act, branchTabs, current, dishPic, free, head, kindName, select, tabs } from './bits.ts'
 import { esc } from './html.ts'
 
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase()
@@ -15,17 +15,18 @@ function selling(v: ClientView, b: MyBranch): string {
   const last = v.me.reports[v.me.reports.length - 1]
   const row = (id: string) => {
     const d = DISH[id]!
-    const price = v.me.prices[id] ?? d.price
+    const price = S.priceEdit[id] ?? v.me.prices[id] ?? d.price
     const r = price / d.price
-    return `<div class="dish"><div class="row">${dishPic(d, 64)}<div class="grow"><div class="nm">${esc(d.name)}</div><div class="small soft">${d.native !== d.name ? `${esc(d.native)}, ` : ''}${d.country}</div></div><button class="ghost" ${act({ type: 'setMenu', branch: b.id, dish: id, on: false })} aria-label="Ngừng bán ${esc(d.name)}">✕</button></div>
-      <div class="row sp"><span class="small">Vốn ${num(d.cost)}, lãi <span class="${price > d.cost ? 'plus' : 'minus'}">${signed(price - d.cost)}</span><br><span class="soft">${r > 1.25 ? 'Khá đắt' : r < 0.85 ? 'Rẻ' : 'Giá vừa phải'}${last?.stats.dishes[id] ? `, hôm trước bán ${num(last.stats.dishes[id])} suất` : ''}</span></span>${stepper('price', id, num(price))}</div></div>`
+    const lo = Math.ceil(d.price * CONFIG.policy.minPrice)
+    const hi = Math.floor(d.price * CONFIG.policy.maxPrice)
+    return `<div class="dish">${dishPic(d, 64)}<div class="grow"><div class="row"><div class="grow"><span class="nm">${esc(d.name)}</span> <span class="small info" title="Vốn ${num(d.cost)} xu một suất">lãi <span class="${price > d.cost ? 'plus' : 'minus'}">${signed(price - d.cost)}</span><span class="soft">${last?.stats.dishes[id] ? `, bán ${num(last.stats.dishes[id])}` : ''}${r > 1.25 ? ', khá đắt' : r < 0.85 ? ', rẻ' : ''}</span></span><div class="small soft sub">${d.native !== d.name ? `${esc(d.native)}, ` : ''}${d.country}, vốn ${num(d.cost)}</div></div><b class="price num">${num(price)} xu</b><button class="ghost" ${act({ type: 'setMenu', branch: b.id, dish: id, on: false })} aria-label="Ngừng bán ${esc(d.name)}">✕</button></div>
+      <div class="slide"><button data-do="step" data-what="price" data-id="${id}" data-d="-1" aria-label="Giảm giá ${esc(d.name)}">−</button><span class="grow" style="--p:${(d.price - lo) / Math.max(1, hi - lo)}"><input type="range" name="gia-${id}" min="${lo}" max="${hi}" step="1" value="${price}" data-do="price" data-id="${id}" aria-label="Giá ${esc(d.name)}" aria-valuetext="${num(price)} xu, giá gợi ý ${num(d.price)}"/></span><button data-do="step" data-what="price" data-id="${id}" data-d="1" aria-label="Tăng giá ${esc(d.name)}">+</button></div></div></div>`
   }
   const idle = v.me.owned.filter((id) => dishFits(b, id) && !b.menu.includes(id) && !dishLock(b, DISH[id]!))
-  return `<div class="menu-paper"><h3>${esc(b.name)}</h3><div class="small center">Đang bán ${b.menu.length}/${b.menuSlots} món. Lên cấp thì bán được nhiều món hơn.</div>${b.menu.map(row).join('')}</div>
-    <button class="gold" ${act({ type: 'autoMenu', branch: b.id })}>Tự chọn những món lời nhất</button>
+  return `<div class="menu-paper"><h3>${esc(b.name)}</h3><div class="small center">Đang bán ${b.menu.length}/${b.menuSlots} món. Kéo thanh để đổi giá, vạch xanh là giá gợi ý.${last ? ' Số bán là của hôm trước.' : ''}</div>${b.menu.map(row).join('')}</div>
+    <div class="row"><button class="gold grow" ${act({ type: 'autoMenu', branch: b.id })}>Tự chọn những món lời nhất</button><button class="good" data-do="menutab" data-k="mon">Học món mới</button></div>
     <div class="row"><button class="grow" data-do="allprice" data-d="-1">Giảm giá tất cả 5%</button><button class="grow" data-do="allprice" data-d="1">Tăng giá tất cả 5%</button></div>
-    ${idle.length ? `<h3>Đã học nhưng chưa bán</h3><div class="dgrid">${idle.slice(0, S.more).map((id) => dishCard(v, b, DISH[id]!)).join('')}</div>${idle.length > S.more ? `<button data-do="more">Xem thêm (còn ${idle.length - S.more})</button>` : ''}` : ''}
-    <button class="good" data-do="menutab" data-k="mon">Học món mới</button>`
+    ${idle.length ? `<h3>Đã học nhưng chưa bán</h3><div class="dgrid">${idle.slice(0, S.more).map((id) => dishCard(v, b, DISH[id]!)).join('')}</div>${idle.length > S.more ? `<button data-do="more">Xem thêm (còn ${idle.length - S.more})</button>` : ''}` : ''}`
 }
 
 function dishCard(v: ClientView, b: MyBranch, d: Dish): string {

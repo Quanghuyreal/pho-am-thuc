@@ -9,7 +9,7 @@ import { S } from '../state.ts'
 import { act, lockText, badge, branchTabs, can, confirmBtn, current, free, head, select, stepper, tabs } from './bits.ts'
 import { esc, stars } from './html.ts'
 import { ICON } from './icons.ts'
-import { portrait, rarityTag, staffCard } from './staffCard.ts'
+import { portrait, rarityTag, staffCard, staffRow } from './staffCard.ts'
 
 const roles = [['all', 'Mọi vị trí'], ...(Object.keys(ROLE_NAMES) as Role[]).map((r) => [r, ROLE_NAMES[r]])] as [string, string][]
 const rarities = [['all', 'Mọi độ hiếm'], ...RARITY.map((r, i) => [String(i), `Bậc ${r}`])] as [string, string][]
@@ -40,7 +40,7 @@ const fullMarketers = (v: ClientView) => v.me.staff.filter((s) => s.role === 'ma
 const chainNote = (v: ClientView) => `<div class="small soft">${v.me.locks.tiepThi ? `${lockText(v, 'tiepThi')}.` : `Làm cho cả chuỗi, không chiếm chỗ của quán. Bạn đang có ${v.me.staff.filter((s) => s.role === 'marketer').length}/${marketerMax(v.branches.length)} người.`}</div>`
 
 function mine(v: ClientView, list: MyStaff[]) {
-  const shown = list.slice(0, S.more)
+  const shown = list.slice(0, S.more * 2)
   return (
     shown
       .map((s) => {
@@ -56,7 +56,8 @@ function mine(v: ClientView, list: MyStaff[]) {
           ${confirmBtn('nghi' + s.id, { type: 'fire', staff: s.id }, 'Cho nghỉ', 'Cho nghỉ thật?', false)}
           ${s.role === 'marketer' ? `<span class="tag">${jobNow(v, s.id)}</span>` : v.branches.length > 1 ? `<select name="chuyen" data-do="move" data-id="${s.id}" aria-label="Chuyển sang quán khác">${v.branches.map((x) => `<option value="${x.id}" ${x.id === s.branchId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}
         </div>`
-        return staffCard(s, foot)
+        const quick = openSlots > 0 ? `<button class="good" data-do="skill" data-id="${s.id}">Chọn skill</button>` : ''
+        return staffRow(s, S.staffOpen === s.id, s.role === 'marketer' ? jobNow(v, s.id).toLowerCase() : `lương ${num(s.wage)}, bận ${pct(s.load)}`, quick) + (S.staffOpen === s.id ? staffCard(s, foot) : '')
       })
       .join('') + (list.length > shown.length ? `<button data-do="more">Xem thêm ${Math.min(12, list.length - shown.length)} người (còn ${list.length - shown.length})</button>` : '')
   )
@@ -73,10 +74,10 @@ export function staffPanel(v: ClientView): string {
     const all = v.me.staff.filter((s) => ok(s) && (v.branches.length < 2 || S.branchFilter === 'tatca' || s.branchId === b?.id || s.role === 'marketer'))
     const key = { bac: (s: MyStaff) => -(s.rarity * 100 + s.star * 10 + s.level / 10), cap: (s: MyStaff) => -s.level, luong: (s: MyStaff) => -s.wage, vui: (s: MyStaff) => s.mood }[S.staffSort]
     all.sort((x, y) => key(x) - key(y))
-    body = `${v.branches.length > 1 ? tabs('branchfilter', S.branchFilter, [['quan', 'Ở một quán'], ['tatca', 'Ở mọi quán']]) + (S.branchFilter === 'quan' ? branchTabs(v) : '') : ''}<div class="small soft">Tổng lương ${xu(v.me.wages)} mỗi ngày${v.day < v.me.wageStart ? `, <b>được miễn tới hết ngày ${v.me.wageStart - 1}</b>` : ''}.${b ? ` ${esc(b.name)}: ${v.me.staff.filter((s) => s.branchId === b.id).length}/${b.staffCap} chỗ.` : ''}</div>${mine(v, all)}`
+    body = `${v.branches.length > 1 ? tabs('branchfilter', S.branchFilter, [['quan', 'Ở một quán'], ['tatca', 'Ở mọi quán']]) + (S.branchFilter === 'quan' ? branchTabs(v) : '') : ''}<div class="small soft">Tổng lương ${xu(v.me.wages)} mỗi ngày${v.day < v.me.wageStart ? `, <b>được miễn tới hết ngày ${v.me.wageStart - 1}</b>` : ''}.${b ? ` ${esc(b.name)}: ${v.me.staff.filter((s) => s.branchId === b.id).length}/${b.staffCap} chỗ.` : ''} Bấm vào từng người để đào tạo, nâng sao, đổi lương.</div>${mine(v, all)}`
     if (!all.length) body += '<div class="tip">Chưa có ai khớp bộ lọc. Sang Chợ việc để tuyển thêm.</div>'
   } else if (S.staffTab === 'cho') {
-    body = branchTabs(v) + `<div class="tip small">Chợ dùng chung cho mọi người chơi, mỗi ngày làm mới một lần. Ai trả lương cao hơn sẽ được. ${dest}</div>`
+    body = branchTabs(v) + `<div class="tip small">Chợ dùng chung cho mọi người chơi, mỗi ngày làm mới một lần. Ai trả lương cao hơn sẽ được. Bấm vào từng người để xem skill và đổi mức lương. ${dest}</div>`
     body += v.market
       .filter(ok)
       .slice(0, S.more)
@@ -87,7 +88,9 @@ export function staffPanel(v: ClientView): string {
         const shut = chain && (!!v.me.locks.tiepThi || fullMarketers(v))
         const foot = `${chain ? chainNote(v) : ''}<div class="row sp" style="margin-top:8px"><span>${rivals}${c.endsIn !== null ? `<br><span class="small">Chọn quán sau ${Math.ceil(c.endsIn)} giây</span>` : ''}</span>${stepper('wage', c.id, num(wage))}</div>
         <div class="row" style="margin-top:8px"><button class="good grow" ${b && !shut ? '' : 'disabled'} data-do="hire" data-id="${c.id}" data-wage="${wage}">${c.myOffer !== null ? `Đã mời ${num(c.myOffer)} xu${wage !== c.myOffer ? ', đổi giá' : ''}` : `Mời với lương ${num(wage)} xu`}</button>${c.myOffer !== null ? `<button ${act({ type: 'cancelHire', candidate: c.id })}>Rút lại</button>` : ''}</div>`
-        return staffCard({ ...c, wage: c.ask, wageLabel: 'Muốn ít nhất', mood: null }, foot)
+        const open = S.staffOpen === c.id
+        const quick = c.myOffer !== null ? `<button ${act({ type: 'cancelHire', candidate: c.id })}>Rút lại</button>` : `<button class="good" ${b && !shut ? '' : 'disabled'} data-do="hire" data-id="${c.id}" data-wage="${wage}">Mời ${num(wage)} xu</button>`
+        return staffRow({ ...c, wage: c.ask, mood: null }, open, `${c.myOffer !== null ? `<b class="plus">bạn đã mời ${num(c.myOffer)} xu</b>` : `muốn ${num(c.ask)} xu`}${c.rivals ? `, ${c.rivals} chủ khác đang mời` : ''}${c.endsIn !== null ? `, chọn quán sau ${Math.ceil(c.endsIn)} giây` : ''}`, open ? '' : quick) + (open ? staffCard({ ...c, wage: c.ask, wageLabel: 'Muốn ít nhất', mood: null }, foot) : '')
       })
       .join('')
     const total = v.market.filter(ok).length
@@ -100,7 +103,12 @@ export function staffPanel(v: ClientView): string {
       .slice(0, S.more)
       .map((s) => {
         const wage = S.wageEdit[s.id] ?? s.myOffer ?? s.need
-        return staffCard({ ...s, wage: s.need, wageLabel: 'Trả ít nhất' }, `<div class="row sp" style="margin-top:8px"><span class="small">Đang làm cho<br>${badge(v, s.owner, 20)} ${esc(v.players[s.owner]!.name)}</span>${stepper('wage', s.id, num(wage))}</div>${s.fee ? `<div class="small minus">Bồi thường chủ cũ ${xu(s.fee)} khi mời thành công.</div>` : ''}${s.role === 'marketer' ? chainNote(v) : ''}<button class="good" style="width:100%;margin-top:8px" ${b && free(v) >= s.fee && !(s.role === 'marketer' && (v.me.locks.tiepThi || fullMarketers(v))) ? '' : 'disabled'} data-do="poach" data-id="${s.id}" data-wage="${wage}">${s.myOffer !== null ? `Đã mời ${num(s.myOffer)} xu` : v.branches.length > 1 && b && s.role !== 'marketer' ? `Mời về ${esc(b.name)}` : 'Mời về làm'}</button>`)
+        const open = S.staffOpen === s.id
+        const okay = b && free(v) >= s.fee && !(s.role === 'marketer' && (v.me.locks.tiepThi || fullMarketers(v)))
+        const go = `${okay ? '' : 'disabled'} data-do="poach" data-id="${s.id}" data-wage="${wage}"`
+        const where = v.branches.length > 1 && b && s.role !== 'marketer' ? `Mời về ${esc(b.name)}` : 'Mời về làm'
+        const note = `${s.myOffer !== null ? `<b class="plus">bạn đã mời ${num(s.myOffer)} xu</b>` : `cần ít nhất ${num(s.need)} xu`}, đang ở ${esc(v.players[s.owner]!.name)}${s.fee ? `, bồi thường ${num(s.fee)} xu` : ''}`
+        return staffRow({ ...s, wage: s.need }, open, note, open || s.myOffer !== null ? '' : `<button class="good" ${go} title="${where}">Mời ${num(wage)} xu</button>`) + (!open ? '' : staffCard({ ...s, wage: s.need, wageLabel: 'Trả ít nhất' }, `<div class="row sp" style="margin-top:8px"><span class="small">Đang làm cho<br>${badge(v, s.owner, 20)} ${esc(v.players[s.owner]!.name)}</span>${stepper('wage', s.id, num(wage))}</div>${s.fee ? `<div class="small minus">Bồi thường chủ cũ ${xu(s.fee)} khi mời thành công.</div>` : ''}${s.role === 'marketer' ? chainNote(v) : ''}<button class="good" style="width:100%;margin-top:8px" ${go}>${s.myOffer !== null ? `Đã mời ${num(s.myOffer)} xu` : where}</button>`))
       })
       .join('')
     if (!v.poachable.length) body += '<div class="box">Hiện không có ai muốn đổi chỗ làm.</div>'

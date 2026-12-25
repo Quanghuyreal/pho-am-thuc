@@ -27,6 +27,12 @@ export const moodWord = (m: number) => (m >= 72 ? 'Vui vẻ' : m >= 50 ? 'Ổn' 
 export const rarityTag = (r: number) => `<span class="rar r${r}">${RARITY[r]}</span>`
 export const faceOf = (m: number | null): Face => (m === null || m >= 72 ? 'vui' : m >= 48 ? 'thuong' : m >= 30 ? 'met' : 'gian')
 
+/** Một người trên một hàng để nhìn được cả đội một lượt; bấm vào thì mở thẻ đầy đủ ngay bên dưới */
+export function staffRow(d: CardData & { id: number }, open: boolean, note: string, quick = '') {
+  const skill = d.role === 'marketer' ? `tay nghề ${pct(promoSkill({ ...d, mood: d.mood ?? 100 }))}` : `x${dec(staffSpeed(d), 2)}`
+  return `<div class="srow r${d.rarity} ${open ? 'on' : ''}"><button class="who" data-do="staffopen" data-id="${d.id}" aria-expanded="${open}">${portrait(d.role, d.look, faceOf(d.mood), 40)}<span class="grow"><span class="l1">${rarityTag(d.rarity)}<b>${esc(d.name)}</b>${stars(d.star)}</span><span class="l2">${ROLE_NAMES[d.role]} cấp ${d.level}, ${skill}, ${note}</span></span>${d.mood === null ? '' : `<span class="md" title="${moodWord(d.mood)}">${bar(d.mood / 100)}</span>`}</button>${quick}</div>`
+}
+
 export function staffCard(d: CardData, footer = '') {
   return `<article class="card r${d.rarity}">
     <div class="row" style="align-items:flex-start;gap:12px">
