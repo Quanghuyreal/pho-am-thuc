@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { CONFIG } from '../src/shared/config.ts'
 import { ITEM, nextTier, setId, SHOP, SHOP_GROUPS, STYLE_GROUPS } from '../src/shared/data/shop.ts'
 import { applyAction, itemCost, stoveMax, tableMax, upgradeCost } from '../src/shared/rules/actions.ts'
+import { beautyOf, itemCounts } from '../src/shared/rules/beauty.ts'
+import { decorGain } from '../src/shared/rules/estimate.ts'
 import { arrange, footprint, groupOf, LAYOUTS, layoutProblem, openness, placeLoose, roomSize, seating, tableCap } from '../src/shared/rules/layout.ts'
 import { satisfaction, spaceBill, spaceSat } from '../src/shared/rules/restaurant.ts'
 import type { Placed } from '../src/shared/types.ts'
@@ -92,26 +94,59 @@ describe('cửa hàng', () => {
     p.cash = 1e6
     expect(buy('bepVang').ok).toBe(true)
   })
-  it('đồ trang trí không ảnh hưởng gì tới kinh doanh', () => {
-    const run = (deco: boolean) => {
+  it('trang trí làm hoá đơn cao hơn và khách hài lòng hơn, có mức trần, món trùng thì thêm ít dần', () => {
+    const run = (n: number) => {
       const s = game(1, 3, 8)
       const b = s.branches[0]!
       s.players[0]!.cash = 5000
-      s.players[0]!.gems = 100
-      const styles = ['sanGo', 'tuongHoa']
-      if (deco) {
-        for (const item of ['chauCau', 'chauQuat', 'tranhLang', 'denLong']) expect(applyAction(s, 0, { type: 'buyItem', branch: b.id, item }).ok).toBe(true)
-        for (const item of styles) {
-          expect(applyAction(s, 0, { type: 'buyStyle', item }).ok).toBe(true)
-          expect(applyAction(s, 0, { type: 'setStyle', branch: b.id, item }).ok).toBe(true)
-        }
-      }
+      const start = s.lots[b.lot]!.invested
+      const items = ['denDung', 'denLong', 'binhGom', 'dongHo', 'chauQuat'].slice(0, n)
+      for (const item of items) expect(applyAction(s, 0, { type: 'buyItem', branch: b.id, item }).ok).toBe(true)
+      // tiền trang trí tính vào vốn của quán
+      expect(s.lots[b.lot]!.invested - start).toBe(items.reduce((a, x) => a + itemCost(s, x), 0))
       toClosed(s)
-      return [b.stats.revenue, b.stats.groups, Math.round(b.reputation * 1e6)]
+      return { each: b.stats.revenue / b.stats.served, sat: b.stats.sat / b.stats.groups, share: beautyOf(b, itemCounts(b.items)).share }
     }
-    expect(run(true)).toEqual(run(false))
-    // hàm hài lòng không còn nhận trang trí
+    const [none, some, full] = [run(0), run(2), run(5)]
+    expect(none.share).toBe(0)
+    expect(some.share).toBeGreaterThan(0.5)
+    expect(full.share).toBe(1)
+    expect(full.each / none.each).toBeGreaterThan(1.02)
+    expect(full.each / none.each).toBeLessThan(1.25)
+    const at = { room: 4, floor: '', wall: '', upper: [] }
+    const p = [0, 1, 2, 3].map((n) => beautyOf(at, { binhGom: n }).points)
+    expect(p[1]! - p[0]!).toBe(ITEM.binhGom!.beauty)
+    expect(p[2]! - p[1]!).toBeLessThan(p[1]! - p[0]!)
+    expect(p[3]! - p[2]!).toBeLessThan(p[2]! - p[1]!)
+    expect(beautyOf(at, { daiPhun: 500, phuDieu: 500, binhPhong: 500, tranhTheu: 500, bo6c4: 20 }).share).toBe(1)
+    // hàm hài lòng gốc không nhận trang trí, phần cộng thêm có trần chung
     expect(satisfaction({ quality: 0.6, wait: 0.6, priceRatio: 1, garden: 1, type: 'binhDan' })).toBeGreaterThan(satisfaction({ quality: 0.6, wait: 0.6, priceRatio: 1, garden: 0, type: 'binhDan' }))
+    expect(CONFIG.shop.beauty.sat + CONFIG.shop.space.satAiry * 1.6).toBeLessThanOrEqual(CONFIG.shop.moodCap)
+  })
+  it('đủ độ đẹp mà không cần kim cương; đồ kim cương chỉ ngang một món xu hạng vừa', () => {
+    const xu = SHOP.filter((x) => x.beauty && x.xu && (x.group === 'san' || x.group === 'tuong'))
+    const best = Math.max(...xu.map((x) => x.beauty!))
+    for (const x of SHOP) if (x.gem && x.beauty) expect(x.beauty, x.id).toBeLessThan(best / 2)
+    CONFIG.shop.rooms.forEach((_, room) => {
+      const counts: Record<string, number> = {}
+      for (const [g, max] of [['san', CONFIG.shop.floorDecorMax[room]!], ['tuong', CONFIG.shop.wallDecorMax[room]!]] as const) {
+        const list = xu.filter((x) => x.group === g && (x.level ?? 1) <= (room < 2 ? 1 : 20)).sort((x, y) => y.beauty! - x.beauty!)
+        for (let k = 0; k < max; k++) counts[list[k % list.length]!.id] = (counts[list[k % list.length]!.id] ?? 0) + 1
+      }
+      expect(beautyOf({ room, floor: 'sanGo', wall: 'tuongTre', upper: [] }, counts).share, `phòng ${room}`).toBe(1)
+    })
+  })
+  it('cửa hàng cho biết trước món nào lời thêm bao nhiêu; quán đẹp hết mức thì không lời thêm', () => {
+    const { s, b, buy } = rich()
+    toClosed(s)
+    const me = () => viewFor(s, 0).branches[0]!
+    const gain = decorGain(viewFor(s, 0), me(), 'denDung')
+    expect(gain).toBeGreaterThan(0)
+    expect(decorGain(viewFor(s, 0), me(), 'chauCau')).toBeLessThan(gain)
+    for (const x of ['denDung', 'denLong', 'binhGom', 'dongHo', 'chauQuat']) expect(buy(x).ok).toBe(true)
+    expect(me().beauty.share).toBe(1)
+    expect(decorGain(viewFor(s, 0), me(), 'chauCau')).toBe(0)
+    void b
   })
   it('bán lại được một phần xu, phải giữ ít nhất một bàn và một bếp', () => {
     const { s, p, b } = rich()

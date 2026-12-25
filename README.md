@@ -115,6 +115,30 @@ Ván ngắn thì các mốc thấp hơn: ở ván 1 giờ là 2, 3, 3, 4, 5, 6. 
 
 Xếp dày hợp khu đông khách túi tiền vừa phải, Thoáng đẹp hợp khu nhà giàu.
 
+### Diện tích lô đất, xây tầng và độ đẹp của quán
+
+Mỗi lô đất có một cỡ, xem ở bảng thông tin lô, ở sàn đấu giá hoặc bật **Bản đồ → Lớp dữ liệu → Diện tích**.
+
+| Cỡ lô | Phòng ăn rộng nhất | Số tầng nhiều nhất | Tổng số bàn kiểu Cân bằng |
+|---|---|---|---|
+| Nhỏ | 12x12 | 4 | 36 |
+| Vừa | 14x14 | 3 | 42 |
+| Lớn | 16x16 | 2 | 40 |
+
+Ba cỡ cuối cùng rộng gần như nhau nên giá đất không tính theo cỡ. Lô lớn có chỗ sớm, lô nhỏ phải xây dần lên cao. Lô khởi đầu của ai cũng cỡ vừa. Cỡ lô không giới hạn số Sao Bếp Vàng.
+
+![Quán hai tầng và nhà cao tầng trên bản đồ](docs/anh/quan-nhieu-tang.jpg)
+
+**Xây tầng:** nới phòng hết mức của lô rồi mới xây tầng, làm lúc đóng cửa như mở rộng phòng.
+
+- Mỗi tầng thêm số bàn và đồ trang trí như tầng 1, thêm một bếp và thêm chỗ cho nhân viên. Mỗi tầng có kiểu xếp riêng.
+- Bếp, quầy, tủ lạnh ở tầng 1. Cầu thang chiếm hai ô ở mỗi tầng và không được chắn.
+- Tầng sau đắt hơn tầng trước, phí mỗi ngày cũng cao hơn. Phục vụ trên lầu chậm hơn nên cần thêm người.
+- Trước khi xây, game cho biết bàn kín bao nhiêu phần thời gian, khách bỏ về vì hết bàn, vốn và lời thêm ước tính. Quán còn vắng thì có cảnh báo.
+- Trong quán, bấm nút **Tầng 1, Tầng 2...** để xem từng tầng. Trên bản đồ, nhà cao đúng số tầng đã xây.
+
+Đồ trang trí, kiểu sàn, kiểu tường và bàn ghế cấp cao cho quán **điểm đẹp**. Phòng càng rộng càng cần nhiều điểm. Đủ điểm thì khách trả thêm 8% và hài lòng hơn, chưa đủ thì được theo tỉ lệ. Trước khi mua, cửa hàng ghi sẵn món đó giúp lời thêm khoảng bao nhiêu xu mỗi ngày. Bày nhiều món giống nhau thì món sau đẹp thêm ít dần, nên mua đa dạng sẽ lợi hơn.
+
 ### Bà con ủng hộ
 
 Trợ lực nhẹ cho người bị bỏ xa, chỉ có ở ván dài hơn 3 giờ và không có ở ván Vô tận.
@@ -129,13 +153,13 @@ Trợ lực nhẹ cho người bị bỏ xa, chỉ có ở ván dài hơn 3 gi�
 
 | Việc | Cách làm |
 |---|---|
-| **Cấp nhà đầu tư** | Một thang 30 cấp cho mỗi ván, gộp luôn thành tựu. Mỗi cấp tặng 2 kim cương, cấp chia hết cho 5 tặng 5. Có danh hiệu và khung tên, không làm quán mạnh hơn. |
+| **Cấp nhà đầu tư** | Một thang 30 cấp cho mỗi ván, gộp luôn thành tựu. Mỗi cấp tặng 2 kim cương, cấp chia hết cho 5 tặng 5. Có danh hiệu và khung tên. |
 | **Kim cương** | Chỉ mua đồ làm đẹp: đồng phục, biển hiệu, mặt tiền, hiệu ứng đập thẻ, khung tên, vài món trang trí. Bấm **Ngắm thử** để xem trước khi mua. Không đổi ra xu, không nạp tiền. |
 | **Khách quen** | 24 người, ai cũng có món ruột. Phục vụ tốt 2 và 5 lần thì họ kể chuyện, đủ 9 lần thì tặng món kỷ niệm để bày trong quán. Khách thân rủ thêm bạn và boa 8%. Xem ở **Hồ sơ → Khách quen**. |
 | **Món ăn** | 4 hướng: châu Á, châu Âu, châu Mỹ, Trung Đông và châu Phi. Mỗi hướng 100 món (40 bình dân, 35 trung lưu, 25 sang trọng), học dần bằng xu. Thêm 4 món cơ bản có sẵn và 60 món của 5 loại quán phụ. |
 | **Cấp quán** | Tăng khi phục vụ khách, tối đa 20. Số món bán cùng lúc tăng từ 4 đến 20. Món trung lưu mở ở cấp 8. |
 | **Được công nhận** | Cấp 15 và danh tiếng từ 4,0 thì mời được nhà phê bình đến chấm một ngày. Đạt thì mở món sang trọng. |
-| **Sao Bếp Vàng** | Đã công nhận, cấp 20, phòng rộng nhất và đủ xu. Tối đa 10 sao. Mỗi sao cho 5 kim cương, thêm 1 xu mỗi suất bán ra, đông khách hơn và không bị thâu tóm. |
+| **Sao Bếp Vàng** | Đã công nhận, cấp 20 và đủ xu, lô cỡ nào cũng lên được 10 sao. Mỗi sao cho 5 kim cương, thêm 1 xu mỗi suất bán ra, đông khách hơn và không bị thâu tóm. |
 | **Nhân viên** | 7 bậc C, B, A, S, SS, SSS, SSS+; mỗi bậc 5 sao; 10 cấp. Đủ 5 sao thì đập thẻ để lên bậc. |
 | **Cửa hàng** | Bộ bàn ghế, bếp, đồ trang trí sàn và tường, kiểu lát sàn, kiểu tường. Bấm **Sắp xếp** để kéo thả, xoay, cất kho hoặc chọn một trong ba kiểu xếp. |
 | **Khu đặc biệt** | Trung tâm, hành chính, nhà giàu chỉ bán qua đấu giá 4 ngày một phiên. Muốn xây cần quán đầu tiên cấp 15, cấp 10, hoặc được công nhận. |
@@ -185,9 +209,21 @@ Bản mô tả để ngỏ các điểm sau, và đây là cách game đang làm
 - Tự bày tay thì được đặt tới số bàn của kiểu Xếp dày. Đổi sang kiểu ít bàn hơn thì bàn dư cất vào kho, không mất.
 - Tự xếp đặt bếp và tủ lạnh thành cụm sát tường trong, quầy gần cửa, chừa lối thẳng từ cửa tới bếp. Bàn cùng cỡ đứng cạnh nhau, bàn lớn ở phía trong. Cây đặt ở góc và hai bên cửa, đồ treo tường cách đều.
 - Quãng đường nhân viên đi không phụ thuộc cách bày. Chỉ lưu được khi có bếp, bàn, quầy, tủ lạnh và mọi thứ đều có lối đi.
+- Đồ trang trí mua bằng xu tính vào vốn của quán và đắt dần theo độ dài ván như bàn ghế. Bàn ghế góp nhiều nhất một nửa số điểm đẹp, phần còn lại phải nhờ trang trí.
+- Đủ điểm đẹp ở mọi cỡ phòng mà không cần kim cương. Món trang trí bằng kim cương chỉ đẹp ngang một món xu hạng vừa, mua vì thích.
+- Trang trí và độ thoáng cộng lại làm khách hài lòng thêm nhiều nhất 0,12 (thang 0 đến 1).
 - Bán lại đồ được 50% xu. Đồ mua bằng kim cương thì bỏ đi không được hoàn.
 - Kim cương chỉ kiếm được trong ván, không đổi thành xu và không tính vào tài sản.
 - Mặt tiền chỉ thấy trên bản đồ, nên khi ngắm thử mặt tiền thì game tự mở bản đồ.
+
+**Diện tích lô và tầng**
+- Những lô đối xứng nhau trên bản đồ mà cùng khu thì cùng cỡ, để không ai được chỗ ngồi tốt hơn.
+- Quán món phụ không mở rộng phòng, không xây tầng nên cỡ lô nào cũng như nhau.
+- Thêm tầng không làm quán hút khách hơn, chỉ thêm chỗ ngồi. Đã thử cho mỗi tầng tăng sức hút nhưng không cần: quán đông thì tầng nào cũng hoàn vốn.
+- Khách được xếp vào bàn vừa cỡ ở tầng thấp trước. Tiền xây tầng tính vào giá trị quán khi vay, bán, đấu giá và thâu tóm.
+- Lời thêm khi xây tầng được ghi bằng 75% số tính ra, vì đo thực tế thường thấp hơn.
+- Vừa xây hoặc vừa mở bản lưu cũ thì phải hết một ngày mở cửa mới có số đo bàn kín.
+- Mở ván lưu từ bản trước: lô đang có chủ được coi là lô vừa, mọi quán là một tầng, giữ nguyên đồ đạc và sao. Quán đã rộng hơn mức của lô vừa thì lô được tính là lớn và theo số tầng của lô lớn.
 
 **Người mới bắt đầu**
 - Chợ việc ba ngày đầu có nhiều người dọn bàn và thu ngân hơn, vì quán nào cũng cần hai nghề này trước.
@@ -271,7 +307,9 @@ Bản mô tả để ngỏ các điểm sau, và đây là cách game đang làm
 | `npm test` | Toàn bộ kiểm thử |
 | `npm run typecheck` | Kiểm tra kiểu |
 | `npm run simulate -- 144` | Mô phỏng 144 ván toàn máy. Thêm `kho`, `h=1,3` (giờ), `n=2,4,6` (đối thủ chính), `m=0,6` (nhà đầu tư nhỏ) để lọc; `tl=15,0,15,1` để thử mức Bà con ủng hộ khác (khách +15%, lãi 0%, vay ưu đãi 15% tài sản, tối thiểu 1 nhà hàng), `tl=0` là tắt |
-| `node scripts/layouts.ts 12 4 4 20` | Đo lãi của ba kiểu xếp ở sáu khu: 12 ván nền, đo 4 ngày, phòng cỡ 4 (0 đến 4), từ ngày 20. Thêm `ban` để đo bốn cấp bàn ghế |
+| `node scripts/layouts.ts 12 4 4 20` | Đo lãi của ba kiểu xếp ở sáu khu: 12 ván nền, đo 4 ngày, phòng cỡ 4 (0 đến 4), từ ngày 20. Thêm `ban` để đo bốn cấp bàn ghế, `dep` để đo trang trí |
+| `node scripts/storeys.ts 10 20 40` | Lãi và số ngày hoàn vốn của từng tầng theo ba cỡ lô ở quán đông khách, 10 ván, đo từ ngày 20 và ngày 40 |
+| `node scripts/decor.ts 10` | Số ngày hoàn vốn đồ trang trí ở các quán đông khách, 10 ván toàn máy |
 | `node scripts/perf.ts` | Đo tốc độ máy chủ khi thành phố có 100 quán |
 | `npm run build` | Đóng gói giao diện vào `dist` |
 | `npm run build:web` | Đóng gói bản web chơi với máy vào `web/dist` |
@@ -374,9 +412,37 @@ Có thể cố tình để tụt hạng cho được giúp không? Đã thử ch
 
 Không kiểu nào thắng ở mọi khu. Ở khu hành chính, Xếp dày chỉ nhỉnh hơn nhẹ. Bốn cấp bàn ghế chưa làm lãi khác nhau rõ (lệch −5% đến +4%, trong khoảng sai số), nên nâng bàn ghế lúc này chủ yếu cho đẹp và khách kiên nhẫn hơn.
 
+**Xây tầng.** Đo ngày 25-12-2026 bằng `node scripts/storeys.ts 10 20 40`: 22 quán đông khách của máy, mỗi quán thử lần lượt từng cỡ lô và số tầng, đã mua đủ bàn và đủ người. Vốn tính cả bàn ghế.
+
+| Tầng xây thêm | Vốn | Lô nhỏ: lời thêm mỗi ngày | Hoàn vốn | Lô vừa | Hoàn vốn | Lô lớn | Hoàn vốn |
+|---|---|---|---|---|---|---|---|
+| Tầng 2 | 6.400 đến 16.600 | 1.150 đến 1.960 | 3 đến 6 ngày | 2.030 đến 2.850 | 4 đến 5 ngày | 2.840 đến 4.220 | 4 đến 6 ngày |
+| Tầng 3 | 7.700 đến 12.200 | 1.340 đến 1.920 | 4 đến 6 ngày | 1.470 đến 2.540 | 5 đến 8 ngày | không có | |
+| Tầng 4 | 9.200 | 840 đến 1.440 | 6 đến 11 ngày | không có | | không có | |
+
+Bàn vẫn có khách 85 đến 90% thời gian sau khi xây kín số tầng. Đó là ở quán đông; quán vắng thì xây thêm là lỗ và game có cảnh báo.
+
+**Đồ trang trí.** 769 quán đông khách trong 10 ván: mua đủ độ đẹp thì hoàn vốn sau 6,8 / 8,1 / 10,1 ngày (một phần tư, giữa, ba phần tư số quán).
+
+**Trước và sau khi có tầng và đồ trang trí tăng lãi.** Ván 3 giờ, 4 đối thủ máy Khó, 6 nhà đầu tư nhỏ.
+
+| | Trước (48 ván) | Sau (96 ván) |
+|---|---|---|
+| Thích gom đất / Chăm chút / Săn nhân viên / Hay thâu tóm thắng | 19 / 23 / 35 / 23% | 27 / 17 / 35 / 21% |
+| Người dẫn đầu lúc nửa ván vẫn thắng | 88% | 77% |
+| Người chót lúc nửa ván thoát hạng chót | 29% | 36% |
+| Ngày có Sao Bếp Vàng đầu tiên | 40 | 45 |
+| Số sao của quán tốt nhất lúc hết ván | 6,0 | 4,7 |
+| Số quán mỗi người lúc hết ván | 30,5 | 25,2 |
+| Người thích cỡ lô nhỏ / vừa / lớn thắng | chưa có cỡ lô | 25 / 28 / 17% |
+| Phá sản | 0 | 0 |
+
+Bỏ điều kiện mở rộng hết phòng không làm sao đến sớm hơn, vì tiền nay dành cho tầng và đồ đẹp.
+
 **Những điểm còn lệch**, để ngỏ vì sửa thì phải đổi luật lớn:
 
 - Ván 3 giờ có 6 đối thủ: vị trí (4, 14) thắng 22 trên 80 ván, vượt mức mong muốn 1,5 lần. Ván 1 giờ không thấy lệch như vậy.
+- Ván 3 giờ có 4 đối thủ, sau khi có tầng: vị trí (10, 1) thắng 41 trên 96 ván, gấp 1,7 lần. Vị trí (5, 14) đối xứng hoàn toàn với nó chỉ thắng 20 ván, nên một phần là may rủi. Trước khi có tầng, bốn vị trí thắng 21 đến 27%.
 - Ván 10 giờ: người chót lúc nửa ván hầu như không thắng ngược được, và gần như phải mua lại quán nhỏ mới thắng.
 - Ván 2 đối thủ dài 10 giờ (32 ván, máy Khó): người dẫn đầu lúc nửa ván luôn thắng, 20 ván kết thúc sớm vì đủ đất. Tính theo mỗi lần góp mặt, "Hay thâu tóm" thắng 64%, "Thích gom đất" 58%, "Săn nhân viên giỏi" 50%, "Chăm chút nhà hàng" 29%.
 - Chưa ván nào có người phá sản hay có nhân viên bậc SSS.

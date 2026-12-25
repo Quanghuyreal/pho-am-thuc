@@ -443,7 +443,7 @@ describe('lưu và tải ván với luật mới', () => {
     const cash = p.cash
     const t = deserialize(JSON.stringify(s))
     const n = t.branches[0]!
-    expect(t.version).toBe(5)
+    expect(t.version).toBe(6)
     expect('chairs' in n).toBe(false)
     expect(n.items.map((i) => i.id).sort()).toEqual(b.items.map((i: any) => i.id).sort())
     const at = (id: number) => ITEM[n.items.find((i) => i.id === id)!.t]!

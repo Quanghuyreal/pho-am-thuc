@@ -1,13 +1,14 @@
 import { CONFIG, ROLE_NAMES } from '../../shared/config.ts'
 import { isSnack } from '../../shared/data/dishes.ts'
 import { dec, num, pct, xu } from '../../shared/format.ts'
+import { SIZE_NAMES } from '../../shared/rules/land.ts'
 import { SMALL } from '../../shared/data/small.ts'
-import { LAYOUTS } from '../../shared/rules/layout.ts'
+import { storeyPlan } from '../../shared/rules/estimate.ts'
 import { inviteCost, starCost } from '../../shared/rules/progress.ts'
 import type { Role, WagePolicy } from '../../shared/types.ts'
 import type { ClientView, MyBranch } from '../../shared/view.ts'
 import { S, type ShopFilter } from '../state.ts'
-import { act, lockBox, badge, branchTabs, can, current, free, head, kindName, lotName, medals, money, plansBox, profitOf, rank, rep, stepper, tabs, troubles } from './bits.ts'
+import { act, lockBox, badge, branchTabs, can, current, free, head, kindName, lotName, medals, money, plansBox, profitOf, rank, rep, stepper, styleNames, tabs, troubles } from './bits.ts'
 import { bar, esc } from './html.ts'
 
 const R = CONFIG.shop.rooms
@@ -25,13 +26,31 @@ export function titleBox(v: ClientView, b: MyBranch): string {
       ${check(b.level >= Q.level, `Nhà hàng cấp ${Q.level} (đang cấp ${b.level})`)}${check(b.reputation >= Q.reputation, `Danh tiếng từ ${dec(Q.reputation)} (đang ${dec(b.reputation)})`)}${check(false, `Phục vụ từ ${Q.minGroups} nhóm và hài lòng từ ${pct(Q.satisfaction)} trong ngày được chấm`)}
       ${b.criticDay ? `<div class="tip">Nhà phê bình sẽ chấm trong ngày ${b.criticDay}. Kết quả có khi đóng cửa.</div>` : wait ? `<div class="warn small">Ngày ${b.criticWait} mới mời lại được.</div>` : `<button class="gold" ${b.recognizeMissing.length || free(v) < cost ? 'disabled' : ''} ${act({ type: 'inviteCritic', branch: b.id })}>Mời nhà phê bình, ${xu(cost)}</button>`}</div>`
   }
-  if (b.stars >= CONFIG.shop.star.max) return `<div class="box col"><div class="row sp"><h3>Danh hiệu</h3>${medals(b.stars, 26)}</div><div>Đã đạt mức cao nhất, 10 Sao Bếp Vàng!</div></div>`
+  if (b.stars >= CONFIG.shop.star.max) return `<div class="box col"><div class="row sp"><h3>Danh hiệu</h3>${medals(b.stars, 26)}</div><div>Đã đạt ${CONFIG.shop.star.max} Sao Bếp Vàng, mức cao nhất!</div></div>`
   const cost = starCost(v, b.stars)
   return `<div class="box col"><div class="row sp"><h3>Danh hiệu</h3>${b.stars ? medals(b.stars, 26) : '<span class="tag">Đã được công nhận</span>'}</div>
-    ${b.stars ? '' : check(true, 'Được nhà phê bình công nhận') + check(b.level >= CONFIG.shop.maxLevel, `Nhà hàng cấp ${CONFIG.shop.maxLevel} (đang cấp ${b.level})`) + check(b.room >= R.length - 1, 'Phòng ăn mở rộng tối đa')}
+    ${b.stars ? '' : check(true, 'Được nhà phê bình công nhận') + check(b.level >= CONFIG.shop.maxLevel, `Nhà hàng cấp ${CONFIG.shop.maxLevel} (đang cấp ${b.level})`)}
     ${check(free(v) >= cost, `Có đủ ${xu(cost)}`)}
     <div class="small">Mỗi sao: nhận ${CONFIG.shop.star.gems} kim cương, mỗi suất bán ra được thêm ${CONFIG.shop.star.perServing} xu, khách đông hơn và không bị thâu tóm.</div>
     <button class="main" ${b.starMissing.length || free(v) < cost ? 'disabled' : ''} ${act({ type: 'buyStar', branch: b.id })}>Lên ${b.stars + 1} Sao Bếp Vàng, ${xu(cost)}</button></div>`
+}
+
+/** Nới phòng, hết mức của lô thì xây thêm tầng; trước khi xây cho biết bàn có đang kín không và ước tính lời lỗ */
+function growBox(v: ClientView, b: MyBranch, planned: boolean): string {
+  const lot = SIZE_NAMES[v.lots[b.lot]!.size]!.toLowerCase()
+  if (planned) return `<div class="small plus">Đã lên kế hoạch ${b.room < b.roomMax ? 'mở rộng phòng' : `xây tầng ${b.storeys + 1}`} khi đóng cửa.</div>`
+  const btn = (text: string) => `<button class="good" ${can(v, b.expandCost) ? '' : 'disabled'} ${act({ type: 'expandRoom', branch: b.id })}>${text}, ${xu(b.expandCost)}</button>`
+  if (b.room < b.roomMax) return `${btn(`Mở rộng lên ${R[b.room + 1]!.size} x ${R[b.room + 1]!.size}`)}<div class="small soft">Thêm chỗ cho ${R[b.room + 1]!.tables} bàn, ${R[b.room + 1]!.stoves} bếp và ${CONFIG.staff.cap[b.room + 1]} nhân viên. Lô đất ${lot} cho phòng tới ${R[b.roomMax]!.size} x ${R[b.roomMax]!.size} ô rồi xây được ${b.storeyMax} tầng.</div>`
+  if (b.storeys >= b.storeyMax) return `<div class="small soft">Quán đã lớn hết mức của lô đất ${lot}: phòng ${R[b.room]!.size} x ${R[b.room]!.size} ô, ${b.storeyMax} tầng.</div>`
+  const s = storeyPlan(v, b)
+  const gain = Math.round(s.gain / 10) * 10
+  const quiet = s.known && (gain <= 0 || s.packed < 0.1)
+  // tầng đang có còn trống nhiều thì mua thêm bàn đã
+  if (b.tables < b.tableMax * 0.75) return `<div class="small soft">Đang bày ${b.tables}/${b.tableMax} bàn. Mua thêm bàn ghế cho kín các tầng đang có rồi hãy xây tầng ${b.storeys + 1}.</div>`
+  return `<div class="tip col small"><b>Xây tầng ${b.storeys + 1}</b>
+    <div class="kv">${s.known ? `<span>Bàn có khách, ngày gần nhất</span><span>${pct(s.full)}</span><span>Thời gian kín hết bàn</span><span>${pct(s.packed)}</span><span>Khách bỏ về vì hết bàn</span><span class="${s.lost ? 'minus' : ''}">${num(s.lost)} khách</span>` : ''}<span>Vốn, tính cả bàn ghế</span><span>${xu(s.cost)}</span><span>Lời thêm mỗi ngày</span><span class="${gain > 0 ? 'plus' : 'minus'}">${gain > 0 ? '+' : ''}${num(gain)} xu</span>${gain > 0 ? `<span>Lấy lại vốn sau khoảng</span><span>${num(Math.ceil(s.cost / gain))} ngày</span>` : ''}</div>
+    ${!s.known ? '<div class="b">Chưa đo xong bàn kín tới đâu. Đợi hết một ngày mở cửa rồi hãy quyết định.</div>' : quiet ? '<div class="minus b">Quán còn nhiều bàn trống, xây thêm tầng bây giờ dễ lỗ. Hãy kéo thêm khách trước.</div>' : ''}
+    <div>Thêm ${s.more} bàn, ${CONFIG.shop.storey.stoves} bếp, chỗ cho ${Math.round(CONFIG.staff.cap[b.room]! * CONFIG.shop.storey.staff)} người. Phí mỗi ngày thêm ${xu(CONFIG.shop.storey.upkeep[b.storeys - 1]!)}, bưng món lên lầu chậm hơn nên cần thêm phục vụ.</div></div>${btn(`Xây tầng ${b.storeys + 1}`)}`
 }
 
 const FILTERS: [ShopFilter, string][] = [['tatca', 'Tất cả'], ['vande', 'Có vấn đề'], ['lo', 'Đang lỗ'], ['sao', 'Có sao']]
@@ -58,7 +77,7 @@ export function restaurantPanel(v: ClientView): string {
     return `${head('Ghé thăm quán')}<div class="body">
       <div class="box col"><h3>${esc(other.name)}</h3><div>${badge(v, o.id)} Quán của <b>${esc(o.name)}</b></div>${o.small ? `<div class="small soft">${esc(SMALL[o.small]!.intro)}</div>` : ''}<div class="quote">${esc(other.welcome)}</div>
       ${isSnack(other.kind) ? '' : `<div class="starboard" role="img" aria-label="${other.stars}/10 Sao Bếp Vàng">${Array.from({ length: 10 }, (_, i) => `<i aria-hidden="true" class="${i < other.stars ? 'on' : ''}">${medals(1, 28)}</i>`).join('')}</div>`}
-      <div class="kv"><span>Loại quán</span><span>${kindName(other.kind)}</span><span>Danh hiệu</span><span>${rank(other)}</span><span>Cấp</span><span>${other.level}</span><span>Danh tiếng</span><span>${rep(other.reputation)}</span><span>Phòng ăn</span><span>${R[other.room]!.size} x ${R[other.room]!.size} ô, ${other.tables.length} bàn</span><span>Số món đang bán</span><span>${other.menu.length}</span><span>Nhân viên</span><span>${other.staff.length} người</span></div></div>
+      <div class="kv"><span>Loại quán</span><span>${kindName(other.kind)}</span><span>Danh hiệu</span><span>${rank(other)}</span><span>Cấp</span><span>${other.level}</span><span>Danh tiếng</span><span>${rep(other.reputation)}</span><span>Phòng ăn</span><span>${R[other.room]!.size} x ${R[other.room]!.size} ô${other.upper.length ? `, ${other.upper.length + 1} tầng` : ''}, ${other.tables.length} bàn</span><span>Số món đang bán</span><span>${other.menu.length}</span><span>Nhân viên</span><span>${other.staff.length} người</span></div></div>
       <div class="small soft">Khách ghé thăm chỉ ngắm quán, không xem được sổ sách.</div>
       <button class="gold" data-do="home">Về quán của tôi</button></div>`
   }
@@ -92,11 +111,11 @@ export function restaurantPanel(v: ClientView): string {
       ${extras.length ? `<div class="small soft">Có thêm: ${extras.join(', ')}.</div>` : ''}
     </div>
     ${missing.length ? `<div class="warn small">Còn thiếu ${missing.map((r) => ROLE_NAMES[r].toLowerCase()).join(', ')}. ${missing.includes('chef') || missing.includes('waiter') ? 'Không có đầu bếp hoặc phục vụ thì quán không đón được khách.' : 'Phục vụ đang làm thay nhưng chậm hơn.'}</div>` : ''}
-    <div class="box col"><div class="row sp"><h3>Phòng ăn</h3><span class="tag">${R[b.room]!.size} x ${R[b.room]!.size} ô</span></div>
-      <div class="kv"><span>Bàn đang dùng</span><span>${b.tables} / ${b.tableMax}</span><span>Chỗ ngồi</span><span>${b.seats}</span><span>Kiểu bày</span><span>${b.layout === null ? 'Tự bày' : LAYOUTS[b.layout]}</span><span>Độ thoáng</span><span>${Math.round(b.open * 100)}%</span><span>Bếp</span><span>${b.stoves.length} / ${b.stoveMax}</span></div>
+    <div class="box col"><div class="row sp"><h3>Phòng ăn</h3><span class="tag">${R[b.room]!.size} x ${R[b.room]!.size} ô${b.storeys > 1 ? `, ${b.storeys} tầng` : ''}</span></div>
+      <div class="kv"><span>Bàn đang dùng</span><span>${b.tables} / ${b.tableMax}</span><span>Chỗ ngồi</span><span>${b.seats}</span><span>Kiểu bày</span><span>${styleNames(b)}</span><span>Độ thoáng</span><span>${Math.round(b.open * 100)}%</span><span>Độ đẹp</span><span>${pct(b.beauty.share)}, hoá đơn thêm ${dec(b.beauty.share * CONFIG.shop.beauty.bill * 100)}%</span><span>Bếp</span><span>${b.stoves.length} / ${b.stoveMax}</span></div>
       ${b.bigTable ? '' : `<div class="small minus">Chưa có bàn nào đủ ${CONFIG.customers.familySeats} chỗ nên khách gia đình không vào.</div>`}
       ${v.me.locks.cuaHang ? lockBox(v, 'cuaHang') : `<div class="row"><button class="gold grow" data-do="gostore" data-k="ban">Mua đồ</button><button class="grow" data-do="arrange">Sắp xếp</button></div>`}
-      ${v.me.locks.cuaHang || isSnack(b.kind) || b.room >= R.length - 1 ? '' : planned ? '<div class="small plus">Đã lên kế hoạch mở rộng khi đóng cửa.</div>' : `<button class="good" ${can(v, b.expandCost) ? '' : 'disabled'} ${act({ type: 'expandRoom', branch: b.id })}>Mở rộng lên ${R[b.room + 1]!.size} x ${R[b.room + 1]!.size}, ${xu(b.expandCost)}</button><div class="small soft">Thêm chỗ cho ${R[b.room + 1]!.tables} bàn, ${R[b.room + 1]!.stoves} bếp và ${CONFIG.staff.cap[b.room + 1]} nhân viên.</div>`}</div>
+      ${v.me.locks.cuaHang || isSnack(b.kind) ? '' : growBox(v, b, planned)}</div>
     ${titleBox(v, b)}
     ${plansBox(v)}
     <div class="box col"><h3>Chính sách</h3>

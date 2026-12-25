@@ -168,7 +168,7 @@ describe('giao diện vẽ từ dữ liệu thật', () => {
       good(modals(v), m)
     }
     S.modal = null
-    S.edit = { branch: v.branches[0]!.id, size: 8, items: s.branches[0]!.items.map((i) => ({ ...i })), sel: s.branches[0]!.items[0]!.id, style: null }
+    S.edit = { branch: v.branches[0]!.id, size: 8, items: s.branches[0]!.items.map((i) => ({ ...i })), sel: s.branches[0]!.items[0]!.id, floor: 0, dirty: false, style: null }
     good(arrangeBar(v), 'sắp xếp')
     S.edit = null
   })

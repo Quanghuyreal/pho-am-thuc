@@ -1,9 +1,11 @@
 import { CONFIG } from '../config.ts'
 import { DISH, DISHES } from '../data/dishes.ts'
+import { isGear, isInvest, SHOP } from '../data/shop.ts'
 import { SMALL } from '../data/small.ts'
 import { skillsOf } from '../data/skills.ts'
 import type { Action, Branch, GameState, Player, Role } from '../types.ts'
-import { applyAction, expandCost, itemCost, stoveMax, tableMax } from './actions.ts'
+import { applyAction, expandCost, itemCost, stoveMax, tableMax, nextGrow } from './actions.ts'
+import { beautyOf, itemCounts } from './beauty.ts'
 import { unsecuredLeft } from './bank.ts'
 import { staffNeed } from './engine.ts'
 import { available, wageBill } from './finance.ts'
@@ -78,8 +80,12 @@ function fixShop(state: GameState, p: Player, b: Branch, spare: () => number, ac
   const stoves = stoveSpeeds(b).length
   if (L.bep > 2 && chefs >= stoves && stoves < stoveMax(state, b) && spare() > itemCost(state, 'bepDon')) act({ type: 'buyItem', branch: b.id, item: 'bepDon' })
   if (L.ban + L.don > 3 && b.tables.length < tableMax(b) && spare() > itemCost(state, 'banVuong')) act({ type: 'buyItem', branch: b.id, item: 'banVuong' })
-  else if (L.ban > 8 && b.tables.length >= tableMax(b) && b.room < 2 && spare() > expandCost(state, b) * 1.3) act({ type: 'expandRoom', branch: b.id })
-  void p
+  else if (L.ban > 8 && b.tables.length >= tableMax(b) && (nextGrow(state, b) === 'phong' ? b.room < 2 : b.upper.length < 1) && spare() > expandCost(state, b) * 1.3) act({ type: 'expandRoom', branch: b.id })
+  // dư tiền thì trang trí dần, món rẻ trước
+  if (b.stats.groups > 6 && beautyOf(b, itemCounts(b.items)).share < 1) {
+    const d = SHOP.filter((x) => x.beauty && isInvest(x.id) && !isGear(x.id) && b.level >= (x.level ?? 1) && !b.items.some((i) => i.t === x.id)).sort((x, y) => x.xu! - y.xu!)[0]
+    if (d && spare() > itemCost(state, d.id) * 4) act({ type: 'buyItem', branch: b.id, item: d.id })
+  }
 }
 
 /** Mở quán thứ hai, thứ ba đúng sở trường, trên lô đông khách nhất kề bên */

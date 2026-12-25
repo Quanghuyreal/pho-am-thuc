@@ -37,7 +37,7 @@ function build(key: string): THREE.Object3D {
   const add = (k: Kit, m: THREE.Material = MAT) => g.add(new THREE.Mesh(k.geo(), m))
   if (kind === 'mon') add(dishKit(DISH[id]!))
   else if (kind === 'do' && ITEM[id]?.group === 'matTien') {
-    const h = restaurant('chauA', 3, id)
+    const h = restaurant('chauA', 3, 2, id)
     add(h.body())
     add(h.win!(), WINDOW)
     add(h.glow!(), GLOW)

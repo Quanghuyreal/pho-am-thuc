@@ -119,6 +119,10 @@ label.check input { width: 24px; height: 24px; min-height: 0; accent-color: var(
 #cam { position: absolute; left: max(10px, env(safe-area-inset-left)); bottom: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 #cam button { padding: 0; width: 46px; height: 46px; box-shadow: 0 2px 0 var(--c-ink); }
 #cam button svg { width: 24px; height: 24px; }
+#cam .floors { grid-column: 1 / -1; order: -1; display: flex; flex-direction: column-reverse; gap: 4px; }
+#cam .floors button { width: auto; height: 40px; font-size: 14px; padding: 0 8px; }
+.arrange .floors { display: flex; gap: 6px; flex-wrap: wrap; }
+.arrange .floors button { min-height: 36px; padding: 2px 12px; }
 #fxskip { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); display: none; z-index: 40; }
 body.fx #game, body.fx #over { visibility: hidden; }
 body.fx #fxskip { display: inline-flex; }
@@ -412,6 +416,10 @@ button.chip { min-height: 44px; font: 500 14px/1.35 var(--f-body); text-align: l
   #toasts { bottom: 62px; }
   #cam { left: 8px; bottom: 64px; grid-template-columns: repeat(4, 1fr); gap: 4px; }
   #cam button { width: 44px; height: 44px; }
+  /* bên trái đã có thẻ mục tiêu và tin, nút đổi tầng đứng bên phải, sát bảng đang mở */
+  #cam .floors { position: fixed; right: 8px; bottom: 62px; }
+  :has(> #nav.shift) > #cam .floors { right: calc(min(340px, 46vw) + 8px); }
+  #cam .floors button { height: 34px; min-height: 34px; font-size: 13px; padding: 0 8px; }
   #nav { gap: 1px; }
   #nav button { padding: 2px 1px; }
   .modal { padding: 12px 14px; gap: 8px; }

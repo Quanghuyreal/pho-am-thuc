@@ -1,10 +1,14 @@
 import { CONFIG } from '../config.ts'
 import { CUISINES, DISH, DISHES, isSnack, SNACKS, type Scale } from '../data/dishes.ts'
+import { ITEM, nextTier } from '../data/shop.ts'
 import type { BuildingType, CustomerType, ShopKind } from '../types.ts'
 import type { ClientView, LotView, MyBranch } from '../view.ts'
+import { beautyOf } from './beauty.ts'
 import { fairPrice, goodScale, menuFit, mixOf, taste } from './city.ts'
-import { costMul } from './pace.ts'
+import { costMul, roundCost } from './pace.ts'
 import { bestMenu, starterMenu } from './progress.ts'
+import { storeyUpkeep } from './finance.ts'
+import { roomMax, storeyMax } from './land.ts'
 import { tableCap } from './layout.ts'
 import { fame, spaceBill, spaceSat } from './restaurant.ts'
 
@@ -120,6 +124,8 @@ function makeMap(v: ClientView) {
   }
 }
 
+const itemPrice = (v: ClientView, id: string) => roundCost(ITEM[id]!.xu! * costMul(v))
+
 // ---------- xếp quán kiểu nào ----------
 
 /** Lãi gộp một khách của quán: theo sổ hôm nay nếu đã đủ khách, không thì theo thực đơn */
@@ -157,10 +163,77 @@ export function layoutGain(v: ClientView, b: MyBranch, tables: number, mood: num
   const served = (come * room) / (come ** 4 + room ** 4) ** 0.25
   return served * GUESTS * marginOf(v, b) * (1 + bill)
 }
-/** Kiểu tự xếp lời nhất khi đã mua đủ bàn cho kiểu đó */
-export function bestLayout(v: ClientView, b: MyBranch, want = wantOf(v, b)) {
-  const gains = [-1, 0, 1].map((mood, style) => layoutGain(v, b, tableCap(b.room, style), mood, want))
+/** Số bàn và độ thoáng của cả quán khi riêng tầng `f` đổi thành `tables` bàn, độ thoáng `mood` */
+export function hallSwap(b: Pick<MyBranch, 'halls'>, f: number, tables: number, mood: number) {
+  let [n, sum] = [tables, tables * mood]
+  b.halls.forEach((h, k) => {
+    if (k !== f) [n, sum] = [n + h.tables, sum + h.tables * h.mood]
+  })
+  return { tables: n, mood: n ? sum / n : 0 }
+}
+/** Kiểu tự xếp lời nhất cho một tầng khi đã mua đủ bàn cho kiểu đó */
+export function bestLayout(v: ClientView, b: MyBranch, f = 0, want = wantOf(v, b)) {
+  const gains = [-1, 0, 1].map((mood, style) => {
+    const all = hallSwap(b, f, tableCap(b.room, style), mood)
+    return layoutGain(v, b, all.tables, all.mood, want)
+  })
   return { gains, style: gains.indexOf(Math.max(...gains)) }
+}
+
+// ---------- xây thêm tầng ----------
+
+/** Tiền nhân viên cho mỗi nhóm khách thêm, món càng lâu nấu càng tốn */
+const serveCost = (b: Pick<MyBranch, 'menu'>) => 2.3 + (0.2 * b.menu.reduce((a, d) => a + DISH[d]!.time, 0)) / Math.max(1, b.menu.length)
+/**
+ * Có nên xây thêm một tầng không. Theo ngày mở cửa gần nhất đã xong (`known`: đã đo chưa): `full`: phần thời gian các bàn có khách, `packed`: phần thời gian kín bàn, `lost`: khách bỏ về vì hết bàn,
+ * `cost`: tiền xây và mua đủ bàn ghế gỗ, `gain`: lãi thêm mỗi ngày khi đã đủ bàn, đủ người.
+ */
+export function storeyPlan(v: ClientView, b: MyBranch, want = wantOf(v, b)) {
+  const K = CONFIG.shop.storey
+  const more = tableCap(b.room, 1)
+  const now = layoutGain(v, b, b.tables, b.mood, want)
+  const next = layoutGain(v, b, b.tableMax + more, hallSwap(b, -1, more, 0).mood, want)
+  const extra = (next - now) * K.sure
+  const groups = Math.max(0, extra) / Math.max(1, GUESTS * marginOf(v, b))
+  const thin = beautyOf({ ...b, upper: [...b.upper, 1] }, b.decor).share - b.beauty.share
+  return {
+    known: !!b.lastFull, full: b.lastFull?.[0] ?? 0, packed: b.lastFull?.[1] ?? 0, lost: b.lastFull?.[2] ?? 0,
+    more, cost: b.expandCost + (b.tableMax - b.tables + more) * itemPrice(v, 'banVuong'), gain: extra - groups * serveCost(b) - (K.upkeep[b.storeys - 1] ?? 0) + beautyGain(v, b, thin),
+  }
+}
+
+// ---------- trang trí ----------
+
+/** Doanh thu một ngày của quán: đang mở cửa thì lấy lượng khách hôm qua nhân với tiền mỗi nhóm hôm nay */
+function dayRevenue(v: ClientView, b: MyBranch) {
+  const { groups, revenue } = b.stats
+  const each = groups > 4 ? revenue / groups : menuMargin(b.menu, v.lots[b.lot]!) * b.priceMul * GUESTS * 1.5
+  return Math.max(groups, b.yesterdayGroups) * each
+}
+/** Đẹp thêm `share` (0..1) thì lời thêm chừng này xu mỗi ngày: hoá đơn cao hơn, và khách hài lòng hơn nên kéo thêm khách mới */
+export function beautyGain(v: ClientView, b: MyBranch, share: number) {
+  const B = CONFIG.shop.beauty
+  const day = dayRevenue(v, b)
+  // khách mới chỉ thêm được khi còn bàn trống
+  const free = Math.max(0, Math.min(1, 1 - Math.max(b.stats.groups, b.yesterdayGroups) / Math.max(1, b.tables * 7)))
+  return share * day * (B.bill + ((B.sat * 5) / b.reputation) * D.reputationExp * 0.6 * free)
+}
+/** Lợi mỗi ngày nếu bày thêm một món, hoặc đổi sang kiểu sàn, kiểu tường này */
+export function decorGain(v: ClientView, b: MyBranch, id: string) {
+  const g = ITEM[id]!.group
+  const at = { room: b.room, floor: g === 'latSan' ? id : b.floor, wall: g === 'kieuTuong' ? id : b.wall, upper: b.upper }
+  const next = g === 'latSan' || g === 'kieuTuong' ? b.decor : { ...b.decor, [id]: (b.decor[id] ?? 0) + 1 }
+  return beautyGain(v, b, beautyOf(at, next).share - b.beauty.share)
+}
+/** Lợi mỗi ngày nhờ đẹp hơn khi nâng những bộ bàn ghế này lên một cấp */
+export function upgradeGain(v: ClientView, b: MyBranch, sets: string[]) {
+  const next = { ...b.decor }
+  for (const id of sets) {
+    if (next[id]) next[id]!--
+    const up = nextTier(id)!.id
+    next[up] = (next[up] ?? 0) + 1
+  }
+  return beautyGain(v, b, beautyOf(b, next).share - b.beauty.share)
 }
 
 // ---------- mở quán ở đâu, bán gì ----------
@@ -208,12 +281,15 @@ export function matureShop(v: ClientView, l: LotView, shop: ShopKind, scale: Sca
   const learn = snack ? 160 : menu.reduce((a, d) => a + (v.me.owned.includes(d) ? 0 : DISH[d]!.learn), 0) * 0.6 * k
   let best: LotPlan | null = null
   let build = v.buildCosts[snack ? 'snack' : 'branch'] + learn
-  // phòng rộng tới đâu là vừa với lượng khách của lô
-  for (let r = 0; r < (snack ? 1 : H.rooms.length); r++) {
+  // phòng rộng tới đâu, xây mấy tầng là vừa với lượng khách của lô
+  const top = snack ? 0 : roomMax(l)
+  for (let n = 0; n <= (snack ? 0 : top + storeyMax(l) - 1); n++) {
+    const r = Math.min(n, top)
+    const up = n - r
     const room = H.rooms[r]!
-    build += room.cost * k
-    const g = Math.min(want, room.tables * CONFIG.customers.turns[scale])
-    const gain = g * margin - W.chef - W.waiter - g * (snack ? 2 : 2.3 + 0.2 * time) - H.upkeepBase - H.upkeepPerRoom * r - H.chainUpkeep * chainOf(v) * (snack ? H.snackChain : 1)
+    build += (up ? H.storey.cost[r]! * H.storey.mul ** (up - 1) : room.cost) * k
+    const g = Math.min(want, room.tables * (1 + up) * CONFIG.customers.turns[scale])
+    const gain = g * margin - W.chef - W.waiter - g * (snack ? 2 : 2.3 + 0.2 * time) - H.upkeepBase - H.upkeepPerRoom * r - storeyUpkeep(up) - H.chainUpkeep * chainOf(v) * (snack ? H.snackChain : 1)
     const cost = build + g * (snack ? 16 : 26) * k
     const p: LotPlan = { shop, type: snack ? 'snack' : 'branch', scale, guests: Math.round(g * GUESTS), gain, cost }
     if (!best || gain / (cost + l.price) > best.gain / (best.cost + l.price)) best = p

@@ -1,9 +1,10 @@
 /** Các lớp xem của bản đồ: mỗi lớp một thang màu đơn sắc, luôn kèm số trên từng lô và ở chú giải. */
 import { dec, num } from '../../shared/format.ts'
 import { crowd } from '../../shared/rules/estimate.ts'
+import { SIZE_NAMES } from '../../shared/rules/land.ts'
 import type { ClientView, LotView } from '../../shared/view.ts'
 
-export type LayerId = 'density' | 'income' | 'price' | 'trend' | 'rivals'
+export type LayerId = 'density' | 'income' | 'price' | 'trend' | 'rivals' | 'size'
 interface Layer {
   name: string
   hint: string
@@ -18,6 +19,7 @@ export const LAYERS: Record<LayerId, Layer> = {
   income: { name: 'Thu nhập', hint: 'Mức sống của dân quanh lô, từ 0 đến 100', get: (_v, l) => l.income, text: (n) => num(Math.round(n)), ramp: ['#E8F5EE', '#7CC3AE', '#14614F'] },
   price: { name: 'Giá đất', hint: 'Giá lô trống hiện nay, xu', get: (_v, l) => l.price, text: short, ramp: ['#F3ECFA', '#B79ADB', '#54308A'] },
   trend: { name: 'Xu hướng', hint: 'Giá đất còn tăng hay giảm bao nhiêu phần trăm', get: (_v, l) => Math.round(l.trend * 100), text: (n) => `${n > 0 ? '+' : ''}${n}%`, ramp: ['#C4513B', '#F1ECE2', '#3F8A4B'] },
+  size: { name: 'Diện tích', hint: 'Lô lớn có phòng rộng sớm và rẻ hơn, lô nhỏ phòng hẹp nhưng xây được nhiều tầng', get: (_v, l) => l.size, text: (n) => SIZE_NAMES[Math.round(n)]!, ramp: ['#EAF1DC', '#A9C46C', '#4F7A2A'] },
   rivals: { name: 'Cạnh tranh', hint: 'Số quán trong vòng 3 lô', get: crowd, text: num, ramp: ['#FBE9EC', '#E58A9C', '#9A2340'] },
 }
 export const LAYER_IDS = Object.keys(LAYERS) as LayerId[]

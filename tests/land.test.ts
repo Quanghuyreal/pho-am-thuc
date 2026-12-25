@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { viewFor } from '../src/shared/view.ts'
 import { CONFIG } from '../src/shared/config.ts'
 import { applyAction, whyNoBuild } from '../src/shared/rules/actions.ts'
 import { sessionLots, setMaxBid } from '../src/shared/rules/auction.ts'
-import { branchesOf, isSpecial, landPrice, levelValue, lotId, lotValue, makeLots } from '../src/shared/rules/land.ts'
+import { branchesOf, isSpecial, landPrice, levelValue, lotId, lotSizes, lotValue, makeLots, roomMax, storeyMax } from '../src/shared/rules/land.ts'
+import { deserialize, serialize } from '../src/shared/rules/save.ts'
 import { startLevel } from '../src/shared/rules/progress.ts'
 import { dropCache } from '../src/shared/rules/restaurant.ts'
 import { defendFee, takeoverPrice } from '../src/shared/rules/takeover.ts'
@@ -24,6 +26,82 @@ describe('mua đất và xây dựng', () => {
       // mỗi lô một giá, xê dịch quanh giá gốc của khu theo mật độ và thu nhập riêng
       expect(Math.abs(landPrice(s, l) / CONFIG.zones[z].price - 1), z).toBeLessThan(0.45)
     }
+  })
+  it('mỗi lô có diện tích: đối xứng như bản đồ, khu nào cũng có vài lô lớn, tỉ lệ theo khu', () => {
+    for (const seed of [1, 7, 99]) {
+      const lots = makeLots(seed)
+      expect(lots.map((l) => l.size)).toEqual(lotSizes(seed))
+      for (const l of lots)
+        for (const m of [lots[lotId(15 - l.x, 15 - l.y)]!, lots[lotId(15 - l.x, l.y)]!, lots[lotId(l.x, 15 - l.y)]!]) if (m.zone === l.zone) expect(m.size).toBe(l.size)
+      const share = (z: Zone, k: number) => lots.filter((l) => l.zone === z && l.size === k).length / lots.filter((l) => l.zone === z).length
+      for (const z of Object.keys(CONFIG.zones) as Zone[]) expect(share(z, 2), z).toBeGreaterThan(0)
+      for (const z of Object.keys(CONFIG.zones) as Zone[]) expect(share(z, 0), z).toBeGreaterThan(0)
+    }
+    expect(lotSizes(1)).not.toEqual(lotSizes(2))
+    for (const n of [1, 2, 4, 6]) expect(new Set(game(n).lots.filter((l) => l.start).map((l) => l.size))).toEqual(new Set([CONFIG.land.sizes.start]))
+  })
+  it('ba cỡ lô cùng giá; lô nhỏ xây 4 tầng, vừa 3, lớn 2; cỡ nào cũng lên được 10 sao', () => {
+    const s = game(1)
+    const b = s.branches[0]!
+    const l = s.lots[b.lot]!
+    expect(new Set([0, 1, 2].map((size) => landPrice(s, { ...l, size }))).size).toBe(1)
+    const area = [0, 1, 2].map((size) => CONFIG.shop.rooms[roomMax({ size })]!.size ** 2 * storeyMax({ size }))
+    expect(Math.max(...area) / Math.min(...area)).toBeLessThan(1.2)
+    forceClosed(s)
+    for (const [size, room, storeys] of [[0, 2, 4], [1, 3, 3], [2, 4, 2]] as const) {
+      l.size = size
+      grow(s, b, { level: 20, recognized: true, room: 0, stars: 0 })
+      b.upper = []
+      const costs: number[] = []
+      for (;;) {
+        s.players[0]!.cash = 1e8
+        const cost = viewFor(s, 0).branches[0]!.expandCost
+        const put = l.invested
+        const r = applyAction(s, 0, { type: 'expandRoom', branch: b.id })
+        if (!r.ok) {
+          expect(r.msg).toMatch('lớn nhất')
+          break
+        }
+        expect(1e8 - s.players[0]!.cash).toBe(cost)
+        expect(l.invested - put).toBe(cost)
+        // nới hết phòng rồi mới được lên tầng
+        if (b.upper.length) expect(b.room).toBe(room)
+        costs.push(cost)
+      }
+      expect(b.room).toBe(room)
+      expect(1 + b.upper.length).toBe(storeys)
+      // mỗi tầng đắt hơn tầng trước
+      expect([...costs].sort((x, y) => x - y)).toEqual(costs)
+      while (applyAction(s, 0, { type: 'buyStar', branch: b.id }).ok) s.players[0]!.cash = 1e8
+      expect(b.stars).toBe(10)
+    }
+  })
+  it('ván lưu bản 5: lô nào cũng có diện tích, giá trị đất đang có không giảm, quán đã rộng và nhiều sao thì giữ nguyên', () => {
+    const s = game(2, 3, 5)
+    const b = s.branches[0]!
+    grow(s, b, { room: 4, stars: 9, level: 20, recognized: true })
+    own(s, 1, lotId(8, 3))
+    const old = JSON.parse(serialize(s))
+    old.version = 5
+    for (const l of old.lots) delete l.size
+    for (const x of old.branches) {
+      delete x.upper
+      delete x.stats.busy
+      delete x.stats.packed
+    }
+    const t = deserialize(JSON.stringify(old))
+    expect(t.lots.every((l) => l.size === 0 || l.size === 1 || l.size === 2)).toBe(true)
+    expect(t.lots[b.lot]!.size).toBe(2)
+    expect(t.branches[0]!.room).toBe(4)
+    expect(t.branches[0]!.stars).toBe(9)
+    expect(t.branches.every((x) => x.upper.length === 0)).toBe(true)
+    // phòng rộng hơn lô vừa thì theo số tầng của lô lớn
+    expect(viewFor(t, 0).branches[0]!.storeyMax).toBe(2)
+    expect(t.branches[0]!.items).toEqual(b.items)
+    expect(t.lots[s.branches[1]!.lot]!.size).toBe(1)
+    expect(t.lots[lotId(8, 3)]!.size).toBe(1)
+    toClosed(t)
+    expect(t.branches.every((x) => x.stats.busy >= 0)).toBe(true)
   })
   it('giá đất tăng theo thời gian và mức phát triển xung quanh', () => {
     const s = game(1)

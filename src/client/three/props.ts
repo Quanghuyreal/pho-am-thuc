@@ -286,6 +286,21 @@ function floorDecor(id: string): Kit {
       for (const y of [1.08, 1.62]) k.cyl(0.24, 0.24, 0.035, C.woodD, 0, y, 0, { seg: 12 })
       for (let i = 0; i < 6; i++) k.box(0.02, 0.54, 0.02, C.woodD, Math.cos(i * 1.047) * 0.235, 1.09, Math.sin(i * 1.047) * 0.235, { r: 0 })
       return k
+    case 'binhPhong':
+      // ba cánh gấp nhẹ, khung gỗ, tranh hoa sen
+      for (const [x, z, ry] of [[-0.3, 0.02, 0.32], [0, -0.03, 0], [0.3, 0.02, -0.32]] as const) {
+        k.box(0.3, 1.36, 0.05, '#7a3d22', x, 0.06, z, { ry, r: 0.012 }).box(0.24, 0.84, 0.062, '#f3e4bd', x, 0.44, z, { ry, r: 0 }).box(0.24, 0.24, 0.062, '#a9542c', x, 0.13, z, { ry, r: 0 }).box(0.06, 0.06, 0.07, C.yellow, x, 0.22, z, { ry, r: 0, rz: Math.PI / 4 })
+        for (const f of [1, -1]) k.box(0.014, 0.4, 0.008, C.leafD, x, 0.52, z + f * 0.036, { r: 0 }).sph(0.07, C.pink, x, 0.98, z + f * 0.036, { s: [1, 1.1, 0.25], seg: 7, seg2: 5 }).sph(0.08, C.leaf, x + 0.04, 0.66, z + f * 0.036, { s: [1.1, 0.4, 0.2], seg: 7, seg2: 4 })
+        for (const s of [-0.12, 0.12]) k.box(0.035, 0.08, 0.08, '#5d2d18', x + s, 0, z, { r: 0 })
+      }
+      return k.hip(0.32, 0.09, 0.09, C.yellow, 0, 1.42, -0.03)
+    case 'daiPhun':
+      k.cyl(0.46, 0.42, 0.2, '#b9bfc2', 0, 0, 0, { seg: 16 }).tor(0.44, 0.035, '#dfe3e2', 0, 0.21, 0, { rx: HALF, seg: 18 }).cyl(0.41, 0.41, 0.02, '#7cc8dc', 0, 0.185, 0, { seg: 16 })
+      k.cyl(0.06, 0.1, 0.42, '#cfd4d4', 0, 0.18, 0, { seg: 9 }).cyl(0.27, 0.12, 0.1, '#b9bfc2', 0, 0.56, 0, { seg: 14 }).cyl(0.24, 0.24, 0.02, '#8fd6e6', 0, 0.65, 0, { seg: 14 })
+      k.cyl(0.04, 0.06, 0.24, '#cfd4d4', 0, 0.64, 0, { seg: 8 }).cyl(0.14, 0.07, 0.07, '#b9bfc2', 0, 0.86, 0, { seg: 12 }).sph(0.08, C.yellow, 0, 0.99, 0, { seg: 8, seg2: 6 })
+      for (let i = 0; i < 8; i++) k.cyl(0.014, 0.022, 0.42, '#d8f3f8', Math.cos(i * 0.785) * 0.3, 0.22, Math.sin(i * 0.785) * 0.3, { seg: 5, rz: Math.cos(i * 0.785) * 0.16, rx: -Math.sin(i * 0.785) * 0.16 })
+      for (let i = 0; i < 3; i++) k.sph(0.06, C.leaf, Math.cos(i * 2.1 + 0.5) * 0.34, 0.21, Math.sin(i * 2.1 + 0.5) * 0.34, { s: [1, 0.2, 1], seg: 7, seg2: 4 }).sph(0.035, C.pink, Math.cos(i * 2.1 + 0.5) * 0.34, 0.24, Math.sin(i * 2.1 + 0.5) * 0.34, { seg: 6, seg2: 4 })
+      return k
     case 'beCa':
       k.box(0.86, 0.42, 0.62, C.woodD, 0, 0, 0).box(0.76, 0.3, 0.02, C.wood, 0, 0.06, 0.31, { r: 0 })
       k.box(0.8, 0.5, 0.54, '#8fd0de', 0, 0.44, 0, { r: 0.02 }).box(0.82, 0.05, 0.56, '#e9d9b0', 0, 0.42, 0, { r: 0 }).box(0.86, 0.06, 0.6, C.dark, 0, 0.93, 0, { r: 0.015 })
@@ -344,6 +359,20 @@ function wallDecor(id: string): Kit {
       for (const x of [-0.42, 0.42]) k.box(0.03, 0.03, 0.18, C.woodD, x, Y + 0.56, 0.08, { r: 0 })
       for (const [x, y] of [[-0.3, 0.12], [0, -0.06], [0.3, 0.12]] as const) k.box(0.008, 0.4 - y, 0.008, C.dark, x, Y + 0.17 + y, 0.16, { r: 0 }).cyl(0.045, 0.045, 0.025, C.dark, x, Y + 0.17 + y, 0.16, { seg: 7 }).cyl(0.045, 0.045, 0.025, C.dark, x, Y - 0.09 + y, 0.16, { seg: 7 }).cyl(0.01, 0.018, 0.12, C.yellow, x, Y - 0.21 + y, 0.16, { seg: 5 })
       return k
+    case 'tranhTheu':
+      // bốn bức nhỏ: mai, lan, cúc, trúc
+      ;([['#f2c53d', '#7a4526'], ['#b06fc0', C.leafD], ['#e8862e', C.leafD], ['#6fa84a', '#4f7d33']] as const).forEach(([flower, stem], i) => {
+        const x = -0.345 + i * 0.23
+        k.box(0.21, 0.86, 0.05, '#8a4a28', x, Y - 0.43, 0.025, { r: 0.01 }).box(0.17, 0.76, 0.02, '#fbf3dc', x, Y - 0.38, 0.045, { r: 0 }).box(0.17, 0.08, 0.022, '#c23b2e', x, Y - 0.38, 0.046, { r: 0 }).box(0.016, 0.48, 0.012, stem, x + 0.01, Y - 0.27, 0.056, { r: 0, rz: i % 2 ? 0.12 : -0.12 })
+        for (let j = 0; j < 4; j++) k.sph(0.036, flower, x + (j % 2 ? 0.035 : -0.03), Y - 0.14 + j * 0.11, 0.06, { s: [1, i === 3 ? 0.5 : 1, 0.3], seg: 6, seg2: 4 })
+      })
+      return k
+    case 'phuDieu':
+      k.cyl(0.46, 0.46, 0.05, '#8c5a22', 0, Y - 0.025, 0.03, { rx: HALF, seg: 26 })
+      for (const [r, t, c] of [[0.44, 0.022, '#d9a441'], [0.34, 0.014, '#d9a441'], [0.24, 0.014, '#e6bb5e'], [0.14, 0.012, '#e6bb5e']] as const) k.tor(r, t, c, 0, Y, 0.06, { seg: 24 })
+      for (let i = 0; i < 14; i++) k.box(0.028, 0.12, 0.014, '#ffd978', Math.sin(i * 0.449) * 0.075, Y + Math.cos(i * 0.449) * 0.075 - 0.06, 0.062, { r: 0, rz: -i * 0.449 })
+      for (let i = 0; i < 12; i++) k.box(0.075, 0.03, 0.014, '#f0c766', Math.sin(i * 0.5236) * 0.29, Y + Math.cos(i * 0.5236) * 0.29 - 0.015, 0.062, { r: 0, rz: -i * 0.5236 + 0.3 }).sph(0.018, '#ffd978', Math.sin(i * 0.5236 + 0.26) * 0.39, Y + Math.cos(i * 0.5236 + 0.26) * 0.39, 0.062, { seg: 5, seg2: 4 })
+      return k.sph(0.05, '#ffe7a3', 0, Y, 0.07, { s: [1, 1, 0.5], seg: 8, seg2: 5 })
     case 'quatGiay': {
       for (let i = 0; i < 9; i++) {
         const a = -1.12 + i * 0.28
@@ -450,6 +479,20 @@ function swatch(id: string): Kit {
     k.box(1.9, 0.12, 0.3, C.cap, 0, 1.7, -0.1)
   }
   return k
+}
+
+/** Cầu thang ở góc trong bên phải, chiếm hai ô: còn tầng trên thì bậc đi lên, tầng trên cùng thì là lỗ thang có lan can */
+export function stairs(k: Kit, x: number, z: number, more: boolean, rail: string) {
+  if (more) {
+    for (let i = 0; i < 8; i++) k.box(0.9, 0.22 * (i + 1), 0.25, i % 2 ? '#b98452' : '#a8754a', x, 0, z + 0.87 - i * 0.25, { r: 0 })
+    for (let i = 0; i < 3; i++) k.box(0.05, 0.6, 0.05, rail, x - 0.42, 0.3 + i * 0.66, z + 0.8 - i * 0.75, { r: 0 })
+    k.box(0.06, 0.06, 2.3, rail, x - 0.42, 1.55, z + 0.05, { rx: 0.72, r: 0 })
+  } else {
+    k.box(0.92, 0.015, 1.9, '#3d2c22', x, 0, z, { r: 0 })
+    for (let i = 0; i < 4; i++) k.box(0.84, 0.02, 0.2, mix('#a8754a', '#3d2c22', i * 0.22), x, 0.012, z + 0.8 - i * 0.3, { r: 0 })
+    k.box(0.05, 0.05, 1.95, rail, x - 0.47, 0.72, z, { r: 0 }).box(0.94, 0.05, 0.05, rail, x, 0.72, z - 0.95, { r: 0 })
+    for (let i = 0; i < 5; i++) k.box(0.04, 0.72, 0.04, rail, x - 0.47, 0, z - 0.93 + i * 0.465, { r: 0 })
+  }
 }
 
 // ---------- ngoài phố ----------

@@ -2,7 +2,7 @@ import { CONFIG, ROLE_NAMES } from '../config.ts'
 import { DISHES } from '../data/dishes.ts'
 import { xu } from '../format.ts'
 import type { Branch, GameState, Goal, LostReason, Player, Role } from '../types.ts'
-import { stoveMax, tableMax } from './actions.ts'
+import { nextGrow, stoveMax, tableMax } from './actions.ts'
 import { notify } from './events.ts'
 import { branchesOf, lotsOf, staffCap, staffOf } from './land.ts'
 import { stoveSpeeds } from './layout.ts'
@@ -39,7 +39,7 @@ export const GOALS: Record<string, Def> = {
   thuNgan: role('cashier', 'Khách chờ tính tiền lâu nên phật ý.'),
   bep: { go: 'cuahang', why: 'Đủ đầu bếp mà thiếu bếp nấu.', now: (s, p, g) => (at(s, p, g.arg) ? stoveSpeeds(at(s, p, g.arg)!).length : 0), text: (s, p, g) => `Mua thêm bếp cho ${at(s, p, g.arg)?.name ?? 'quán'}` },
   ban: { go: 'cuahang', why: 'Khách tới mà hết bàn.', now: (s, p, g) => at(s, p, g.arg)?.tables.length ?? 0, text: (s, p, g) => `Mua thêm bộ bàn ghế cho ${at(s, p, g.arg)?.name ?? 'quán'}` },
-  phong: { go: 'nhahang', why: 'Phòng đã kín bàn, cần rộng hơn.', now: (s, p, g) => at(s, p, g.arg)?.room ?? 0, text: (s, p, g) => `Mở rộng phòng ăn của ${at(s, p, g.arg)?.name ?? 'quán'}` },
+  phong: { go: 'nhahang', why: 'Phòng đã kín bàn, cần thêm chỗ.', now: (s, p, g) => (at(s, p, g.arg) ? at(s, p, g.arg)!.room + at(s, p, g.arg)!.upper.length : 0), text: (s, p, g) => (at(s, p, g.arg) && nextGrow(s, at(s, p, g.arg)!) === 'tang' ? `Xây thêm tầng cho ${at(s, p, g.arg)!.name}` : `Mở rộng phòng ăn của ${at(s, p, g.arg)?.name ?? 'quán'}`) },
   mon: { go: 'thucdon', why: 'Thực đơn còn chỗ trống.', now: (_s, p) => p.owned.length, text: () => 'Học thêm một món mới' },
   cap: { go: 'nhahang', now: (s, p) => home(s, p)?.level ?? 0, text: (s, p, g) => `Đưa ${home(s, p)?.name ?? 'nhà hàng'} lên cấp ${g.target}` },
   lo: { go: 'bando', now: (s, p) => lotsOf(s, p.id).length, text: (_s, _p, g) => (g.from <= 1 ? 'Mua lô đất đầu tiên cạnh quán' : 'Mua thêm một lô đất') },
@@ -55,6 +55,7 @@ export const goalReward = (s: GameState, p: Player) => roundCost(Math.min(G.maxR
 /** Việc đang cần làm nhất, đứng đầu danh sách */
 function candidates(s: GameState, p: Player): { kind: string; arg: number; add?: number }[] {
   const out: { kind: string; arg: number; add?: number }[] = []
+  const canGrow = (b: Branch) => !!nextGrow(s, b)
   const shops = branchesOf(s, p.id)
   const lostOf = (b: Branch) => Object.values(b.stats.lost).reduce((a, n) => a + n, 0)
   const worst = [...shops].sort((a, b) => lostOf(b) - lostOf(a))[0]
@@ -75,11 +76,11 @@ function candidates(s: GameState, p: Player): { kind: string; arg: number; add?:
       if (why === 'bep') {
         if (n('chef') < stoves && room) out.push({ kind: 'dauBep', arg: b.id })
         else if (can('cuaHang') && stoves < stoveMax(s, b)) out.push({ kind: 'bep', arg: b.id })
-        else if (can('cuaHang') && b.room < CONFIG.shop.rooms.length - 1) out.push({ kind: 'phong', arg: b.id })
+        else if (can('cuaHang') && canGrow(b)) out.push({ kind: 'phong', arg: b.id })
       }
       if (why === 'ban') {
         if (can('cuaHang') && b.tables.length < tableMax(b)) out.push({ kind: 'ban', arg: b.id })
-        else if (can('cuaHang') && b.room < CONFIG.shop.rooms.length - 1) out.push({ kind: 'phong', arg: b.id })
+        else if (can('cuaHang') && canGrow(b)) out.push({ kind: 'phong', arg: b.id })
       }
       if (why === 'don' && room) out.push({ kind: 'donBan', arg: b.id })
       if ((why === 'goiMon' || why === 'bung') && room) out.push({ kind: 'phucVu', arg: b.id })

@@ -1,15 +1,15 @@
 import { CONFIG } from '../config.ts'
 import { CUISINES, DISH, DISHES, isSnack, SNACKS } from '../data/dishes.ts'
-import { ITEM, nextTier, SHOP } from '../data/shop.ts'
+import { isInvest, isGear, ITEM, nextTier, SHOP } from '../data/shop.ts'
 import { SKILL, skillsOf } from '../data/skills.ts'
 import type { Action, ActionResult, BuildingType, GameState, Player, Role, ShopKind } from '../types.ts'
 import { viewFor, type ClientView, type LotView, type MyBranch, type MyStaff } from '../view.ts'
 import { applyAction, itemCost, upgradeCost } from './actions.ts'
 import { lendable, loanRate } from './bank.ts'
 import { fairPrice, goodScale, projectWeight, takeawayIncome } from './city.ts'
-import { bestLayout, chainOf, demandMap, fitCurve, GUESTS, levelOf, marginOf, matureShop, menuMargin, menuSum, sumMargin, wantOf } from './estimate.ts'
+import { bestLayout, chainOf, decorGain, demandMap, fitCurve, GUESTS, levelOf, marginOf, matureShop, menuMargin, menuSum, storeyPlan, sumMargin, upgradeGain, wantOf } from './estimate.ts'
 import { isSpecial, neighbors } from './land.ts'
-import { tableCap } from './layout.ts'
+import { decorMax, tableCap } from './layout.ts'
 import { costMul, dishCost } from './pace.ts'
 import { startLevel, bestMenu, dishFits, dishLock, inviteCost, starCost, starterMenu } from './progress.ts'
 import { rnd, rndInt } from './rng.ts'
@@ -30,7 +30,6 @@ interface Ctx {
   /** 1 ở ván chuẩn, nhỏ dần ở ván dài */
   calm: number
   smart: boolean
-  /** mã những bếp loại này trong quán mình */
   /** bàn hoặc bếp của quán mình, món cấp thấp trước */
   gear: (branch: number, group: 'ban' | 'bep') => { id: number; t: string }[]
 }
@@ -372,13 +371,17 @@ function staffIdeas(c: Ctx, list: Idea[]) {
 /** Đã bày kín kiểu đang dùng thì xem khu này hợp kiểu nào hơn; mỗi quán vài ngày mới xét lại một lần để không đổi qua đổi lại */
 function restyle(c: Ctx, b: MyBranch, dm: Demand) {
   const v = c.v
-  if (!c.smart || b.layout === null || (v.day + b.id) % 4 || b.stats.groups + b.yesterdayGroups < 20 || b.tables < tableCap(b.room, 2)) return
+  if (!c.smart || (v.day + b.id) % 4 || b.stats.groups + b.yesterdayGroups < 20) return
+  // mỗi lần xét một tầng
+  const f = Math.floor((v.day + b.id) / 4) % b.storeys
+  const { style, tables } = b.halls[f]!
+  if (style === null || tables < tableCap(b.room, 2)) return
   const cost = itemCost(v, 'banVuong')
-  const { gains } = bestLayout(v, b, wantOf(v, b, dm))
+  const { gains } = bestLayout(v, b, f, wantOf(v, b, dm))
   // bàn phải mua thêm tính vào dần trong 12 ngày
-  const net = gains.map((g, k) => g - (Math.max(0, tableCap(b.room, k) - b.tables) * cost) / 12)
+  const net = gains.map((g, k) => g - (Math.max(0, tableCap(b.room, k) - tables) * cost) / 12)
   const top = net.indexOf(Math.max(...net))
-  if (top !== b.layout && net[top]! > net[b.layout]! * 1.05) c.act({ type: 'autoLayout', branch: b.id, style: top })
+  if (top !== style && net[top]! > net[style]! * 1.05) c.act({ type: 'autoLayout', branch: b.id, style: top, floor: f })
 }
 
 function branchIdeas(c: Ctx, list: Idea[], dm: Demand) {
@@ -386,7 +389,7 @@ function branchIdeas(c: Ctx, list: Idea[], dm: Demand) {
   if (v.me.locks.cuaHang) return
   const H = CONFIG.shop
   // dồn sức đưa quán tốt nhất lên sao
-  const best = v.branches.filter((b) => !isSnack(b.kind)).sort((x, y) => y.stars - x.stars || y.level - x.level || y.room - x.room)[0]
+  const best = v.branches.filter((b) => !isSnack(b.kind) && b.stars < CONFIG.shop.star.max).sort((x, y) => y.stars - x.stars || y.level - x.level || y.room - x.room)[0]
   for (const b of v.branches) {
     restyle(c, b, dm)
     const m = marginOf(v, b)
@@ -407,11 +410,13 @@ function branchIdeas(c: Ctx, list: Idea[], dm: Demand) {
         key, cost: itemCost(v, pick), gain: (Math.min(lostSeat * 0.8, 9) + Math.min(family, 9)) * m * 0.85 - 2, sunk: 0.25,
         run: () => c.act({ type: 'buyItem', branch: b.id, item: pick }),
       })
-    else if (b.room < H.rooms.length - 1 && !isSnack(b.kind)) {
+    else if (b.room < b.roomMax && !isSnack(b.kind)) {
       const more = H.rooms[b.room + 1]!.tables - b.tables
-      // lên sao cần phòng lớn nhất, nên quán cấp cao vẫn nên mở rộng
-      const star = b.level >= 12 && best === b ? b.stats.served * (1.5 + 0.06 * m) * c.bias.care + 60 : 0
-      list.push({ key, cost: b.expandCost, gain: (Math.min(lostSeat * 0.75, more * 8) * m - H.upkeepPerRoom) * 0.8 + star, sunk: 0.25, run: () => c.act({ type: 'expandRoom', branch: b.id }) })
+      list.push({ key, cost: b.expandCost, gain: (Math.min(lostSeat * 0.75, more * 8) * m - H.upkeepPerRoom) * 0.8, sunk: 0.25, run: () => c.act({ type: 'expandRoom', branch: b.id }) })
+    } else if (b.storeys < b.storeyMax && !isSnack(b.kind)) {
+      // hết chỗ nới phòng thì lên tầng, chỉ khi bàn đã kín phần lớn thời gian
+      const s = storeyPlan(v, b, want)
+      if (s.packed > 0.15) list.push({ key, cost: s.cost, gain: s.gain * (1 - 0.75 * tight), sunk: 0.25, run: () => c.act({ type: 'expandRoom', branch: b.id }) })
     }
     // bếp: thêm chỗ nấu, hoặc nâng bếp chậm nhất
     const chefs = cooks.length
@@ -434,6 +439,47 @@ function branchIdeas(c: Ctx, list: Idea[], dm: Demand) {
     if (!isSnack(b.kind) && !b.recognized && !b.recognizeMissing.length && !b.criticDay && v.day >= b.criticWait)
       list.push({ key: `pb${b.id}`, cost: inviteCost(v), gain: b.stats.served * 6 * c.bias.care, sunk: 1, run: () => c.act({ type: 'inviteCritic', branch: b.id }) })
     if (!b.starMissing.length) list.push({ key: `sao${b.id}`, cost: starCost(v, b.stars), gain: b.stats.served * (H.star.perServing + D.starPull * 0.6 * m) * c.bias.care + 25, sunk: 0, run: () => c.act({ type: 'buyStar', branch: b.id }) })
+    decorIdeas(c, b, list)
+  }
+}
+
+const DECOR = SHOP.filter((x) => isInvest(x.id) && !isGear(x.id))
+const STYLES = SHOP.filter((x) => (x.group === 'latSan' || x.group === 'kieuTuong') && x.xu)
+/** Trang trí và nâng cấp bàn ghế: chọn thứ lời nhất trên mỗi xu */
+function decorIdeas(c: Ctx, b: MyBranch, list: Idea[]) {
+  const v = c.v
+  const H = CONFIG.shop
+  if (b.yesterdayGroups < 8 || b.beauty.share >= 1) return
+  let best: Idea | null = null
+  const add = (i: Idea) => {
+    if (i.gain > 0 && (!best || i.gain / i.cost > best.gain / best.cost)) best = i
+  }
+  const used = { san: 0, tuong: 0 } as Record<string, number>
+  for (const id in b.decor) if (ITEM[id]!.group in used) used[ITEM[id]!.group]! += b.decor[id]!
+  for (const x of DECOR) {
+    if (b.level < (x.level ?? 1) || used[x.group]! >= decorMax(b.room, x.group) * b.storeys) continue
+    add({ key: `dep${b.id}`, cost: itemCost(v, x.id), gain: decorGain(v, b, x.id), sunk: 0.35, run: () => c.act({ type: 'buyItem', branch: b.id, item: x.id }) })
+  }
+  for (const x of STYLES) {
+    if (v.me.styles.some((id) => ITEM[id]?.group === x.group && ITEM[id]!.beauty)) continue
+    add({ key: `dep${b.id}`, cost: x.xu!, gain: v.branches.reduce((a, q) => a + decorGain(v, q, x.id), 0), sunk: 1, run: () => c.act({ type: 'buyStyle', item: x.id }) })
+  }
+  const sets = c.gear(b.id, 'ban')
+  const low = sets[0] && ITEM[sets[0].t]!
+  const next = low && nextTier(low.id)
+  if (next && b.level >= (next.level ?? 1)) {
+    const lot = sets.filter((x) => ITEM[x.t]!.tier === low.tier).slice(0, 4)
+    // ghế êm hơn thì bớt khách bỏ về vì chờ lâu
+    const calm = (lostOf(b) * (next.comfort! - low.comfort!) * (lot.length / sets.length)) * marginOf(v, b)
+    add({ key: `dep${b.id}`, cost: lot.reduce((a, x) => a + upgradeCost(v, x.t), 0), gain: upgradeGain(v, b, lot.map((x) => x.t)) + calm, sunk: 0.35, run: () => c.act({ type: 'upgradeItems', branch: b.id, ids: lot.map((x) => x.id) }) })
+  }
+  if (best) list.push(best)
+}
+/** Kiểu sàn, kiểu tường đã mua thì dùng cho mọi quán */
+function dressUp(c: Ctx) {
+  for (const [group, field] of [['latSan', 'floor'], ['kieuTuong', 'wall']] as const) {
+    const own = c.v.me.styles.find((id) => ITEM[id]?.group === group && ITEM[id]!.beauty)
+    if (own) for (const b of c.v.branches) if (!ITEM[b[field]]?.beauty) c.act({ type: 'setStyle', branch: b.id, item: own })
   }
 }
 
@@ -485,6 +531,7 @@ function invest(c: Ctx, saving = 0) {
     const reserve = Math.min((v.me.wages + v.me.upkeep + v.me.tax) * (0.6 + c.level.reserve), 60 + v.me.wages) + (due.day - v.day <= 3 ? due.amount : due.amount * 0.4)
     const list: Idea[] = []
     const dm = demandMap(v)
+    if (!pass) dressUp(c)
     branchIdeas(c, list, dm)
     staffIdeas(c, list)
     dishIdeas(c, list)
@@ -635,7 +682,7 @@ const v0 = (c: Ctx) => c.v.branches.length
 function rivalLotGain(c: Ctx, l: LotView) {
   const v = c.v
   if (l.shop) {
-    const g = Math.min(demandMap(v)(l, l.shop.kind, l.shop, l), CONFIG.shop.rooms[l.shop.room]!.tables * 5)
+    const g = Math.min(demandMap(v)(l, l.shop.kind, l.shop, l), CONFIG.shop.rooms[l.shop.room]!.tables * l.shop.storeys * 5)
     const known = v.me.owned.filter((d) => dishFits({ kind: l.shop!.kind }, d))
     const m = known.length ? menuMargin(known, l) : 9
     return g * GUESTS * m * 0.75 - 80 - g * 2.5

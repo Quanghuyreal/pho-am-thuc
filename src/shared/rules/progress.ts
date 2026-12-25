@@ -67,7 +67,6 @@ export function starMissing(b: Branch): string[] {
   const out: string[] = []
   if (!b.recognized) out.push('được nhà phê bình công nhận')
   if (b.level < H.maxLevel) out.push(`cấp ${H.maxLevel} (đang cấp ${b.level})`)
-  if (b.room < H.rooms.length - 1) out.push('phòng ăn mở rộng tối đa')
   return out
 }
 /** Nhà phê bình chấm quán theo mức hài lòng trung bình trong ngày */

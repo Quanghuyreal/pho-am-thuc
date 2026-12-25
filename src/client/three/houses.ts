@@ -377,13 +377,16 @@ export const allHouses = () => Object.keys(LIB).flatMap((n) => Array.from({ leng
 
 // ---------- quán trên bản đồ ----------
 
-/** Nhà hàng lớn dần theo cấp: 1 quán cóc, 2 nhà một tầng, 3 hai tầng, 4 được công nhận */
-export function restaurant(kind: ShopKind, tier: number, facade = '', sign = ''): House {
+/** Mỗi tầng lầu cao thêm chừng này */
+const FLOOR = 0.6
+/** Nhà hàng: bề ngang và đồ trang trí lớn dần theo cấp (1 quán cóc, 2 và 3 cao cấp hơn, 4 được công nhận), chiều cao đúng số tầng đã xây */
+export function restaurant(kind: ShopKind, tier: number, storeys = 1, facade = '', sign = ''): House {
   const [main, sub] = KIND_COLORS[kind]
   const face = facadeStyle(facade)
   const board = signStyle(sign)
   const wall = face?.wall ?? mix(sub, '#ffffff', 0.25)
-  const H = [0.56, 0.66, 1.26, 1.36][tier - 1]!
+  const H = [0.56, 0.66, 0.7, 0.74][tier - 1]! + FLOOR * (storeys - 1)
+  const floors = Array.from({ length: storeys - 1 }, (_, i) => i + 1)
   const [W, D] = [[1.3, 1.0], [1.6, 1.2], [1.7, 1.3], [1.9, 1.4]][tier - 1] as [number, number]
   const z = -0.24
   return {
@@ -392,9 +395,10 @@ export function restaurant(kind: ShopKind, tier: number, facade = '', sign = '')
       const k = K().box(W + 0.12, 0.07, D + 0.12, '#dcc8a6', 0, 0, z, FLATBOX).box(W, H, D, wall, 0, 0.07, z, { r: 0.02 }).box(W + 0.02, 0.12, D + 0.02, mix(main, '#ffffff', 0.25), 0, 0.07, z, FLATBOX)
       const top = 0.07 + H
       const f = z + D / 2
+      // gờ ngăn giữa hai tầng
+      for (const i of floors) k.box(W + (kind === 'chauA' ? 0.24 : 0.08), 0.07, D + (kind === 'chauA' ? 0.24 : 0.08), kind === 'chauA' ? main : mix(sub, '#ffffff', 0.45), 0, 0.07 + FLOOR * i, z, FLATBOX)
       if (kind === 'chauA') {
         k.hip(W + 0.34, 0.36, D + 0.34, main, 0, top, z)
-        if (tier > 2) k.box(W + 0.24, 0.07, D + 0.24, main, 0, 0.66, z, FLATBOX)
       } else if (kind === 'chauAu') {
         k.roof(W + 0.16, 0.5, D + 0.16, main, 0, top, z).box(0.14, 0.4, 0.14, '#b5533c', W * 0.3, top + 0.12, z - 0.2, FLATBOX)
         if (tier > 2) for (const x of [-0.4, 0.4]) k.box(0.26, 0.24, 0.2, wall, x, top + 0.08, f - 0.18, FLATBOX).roof(0.24, 0.14, 0.3, main, x, top + 0.32, f - 0.18, { ry: HALF })
@@ -417,15 +421,15 @@ export function restaurant(kind: ShopKind, tier: number, facade = '', sign = '')
       const g = K()
       for (const x of [-1, 1]) g.box(W * 0.24, 0.24, 0.03, GLASS, x * W * 0.32, 0.2, f + 0.005, FLATBOX)
       sidePanes(g, W, D, 0.22, 2, 0, z)
-      if (tier > 2) {
-        panes(g, W * 0.9, D, 0.84, 4, 0, z, 0.2, 0.24)
-        sidePanes(g, W, D, 0.86, 3, 0, z)
+      for (const i of floors) {
+        panes(g, W * 0.9, D, 0.22 + FLOOR * i, 4, 0, z, 0.2, 0.24)
+        sidePanes(g, W, D, 0.24 + FLOOR * i, 3, 0, z)
       }
       return g
     },
     glow: () => {
       const f = z + D / 2
-      const g = K().box(W * 0.62, 0.17, 0.05, board?.bg ?? main, 0, 0.56 + (tier > 2 ? 0.12 : 0), f + 0.06, FLATBOX).box(W * 0.5, 0.05, 0.06, board?.fg ?? sub, 0, 0.62 + (tier > 2 ? 0.12 : 0), f + 0.06, FLATBOX)
+      const g = K().box(W * 0.62, 0.17, 0.05, board?.bg ?? main, 0, 0.56 + (storeys > 1 ? 0.12 : 0), f + 0.06, FLATBOX).box(W * 0.5, 0.05, 0.06, board?.fg ?? sub, 0, 0.62 + (storeys > 1 ? 0.12 : 0), f + 0.06, FLATBOX)
       if (tier > 1) for (const x of [-1, 1]) g.sph(0.07, kind === 'chauA' ? '#ff6a3c' : '#ffd98a', x * (W / 2 - 0.05), 0.42, f + 0.28, { seg: 7, seg2: 5 })
       if (tier > 3) for (let i = 0; i < 5; i++) g.sph(0.035, '#ffe2a0', -W / 2 + (W / 4) * i, 0.07 + H + 0.03, f + 0.18, { seg: 5, seg2: 4 })
       return g

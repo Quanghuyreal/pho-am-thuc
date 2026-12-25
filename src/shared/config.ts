@@ -407,6 +407,13 @@ export const CONFIG = {
       { size: 14, cost: 2000, tables: 14, stoves: 7 },
       { size: 16, cost: 4200, tables: 20, stoves: 9 },
     ],
+    /**
+     * Tầng lầu, xây sau khi phòng đã rộng hết mức của lô. `cost` là giá tầng 2 theo mức phòng, mỗi tầng cao hơn đắt thêm `mul` lần; `upkeep` là phí mỗi ngày của tầng 2, 3, 4.
+     * Mỗi tầng cho thêm số bàn, đồ trang trí như tầng trệt, thêm `stoves` bếp, thêm `staff` lần mức nhân viên của phòng, và cần thêm `beauty` lần điểm đẹp.
+     * Việc ở tầng lầu chậm hơn `slow` mỗi tầng. `sure`: lời thật thường chỉ bằng chừng này phần lời tính ra, dùng cho ước tính trước khi xây.
+     * Đổi số thì chạy lại `node scripts/storeys.ts`.
+     */
+    storey: { cost: [0, 0, 5000, 8000, 13500], mul: 1.25, upkeep: [16, 22, 28], stoves: 1, staff: 0.5, beauty: 0.25, slow: 0.05, sure: 0.75 },
     /** Bộ bàn kèm ghế, 4 cấp: gỗ, mây, nệm, nhung. `price` là giá bộ gỗ theo số chỗ, `perSeat` là phần đắt thêm mỗi chỗ so với bộ gỗ */
     sets: {
       price: { 2: 73, 4: 156, 6: 274 } as Record<number, number>,
@@ -440,6 +447,12 @@ export const CONFIG = {
     },
     /** Trang trí, độ thoáng và chương trình tiếp thị cộng lại không làm khách hài lòng thêm quá mức này */
     moodCap: 0.12,
+    /**
+     * Độ đẹp: đồ trang trí, kiểu sàn, kiểu tường và bàn ghế cấp cao cho điểm. Đủ `cap` điểm (theo cỡ phòng) thì được trọn phần thưởng, chưa đủ thì được theo tỉ lệ.
+     * Mua đủ bằng xu được; đồ kim cương chỉ ngang một món xu hạng vừa. Cùng một món thì món sau chỉ còn `again` lần món trước.
+     * `set` là điểm của mỗi bộ bàn ghế theo cấp; cả quán thì bàn ghế góp nhiều nhất `setShare` mức cần, phần còn lại phải nhờ trang trí.
+     */
+    beauty: { bill: 0.08, sat: 0.03, cap: [14, 30, 66, 90, 140], again: 0.6, gem: 4, gift: 2, style: 2, set: [0, 2, 4.5, 8], setShare: 0.5 },
     floorDecorMax: [6, 8, 10, 12, 14],
     wallDecorMax: [6, 8, 10, 12, 14],
     upkeepBase: 8,
@@ -479,6 +492,17 @@ export const CONFIG = {
 
   land: {
     size: 16,
+    /**
+     * Diện tích lô: nhỏ, vừa, lớn. `room` là mức phòng ăn rộng nhất (thứ tự trong shop.rooms: 12x12, 14x14, 16x16), `storeys` là số tầng cao nhất kể cả tầng trệt:
+     * lô nhỏ xây cao, lô lớn trải rộng, tổng diện tích gần bằng nhau nên giá đất không khác. `share` là phần lô nhỏ và phần lô lớn của mỗi khu, còn lại là lô vừa. Mọi lô khởi đầu đều cỡ `start`.
+     */
+    sizes: {
+      names: ['Nhỏ', 'Vừa', 'Lớn'],
+      room: [2, 3, 4],
+      storeys: [4, 3, 2],
+      start: 1,
+      share: { ngoaiO: [0.2, 0.45], sinhVien: [0.35, 0.3], khuPho: [0.4, 0.25], hanhChinh: [0.45, 0.2], trungTam: [0.45, 0.2], nhaGiau: [0.2, 0.45] } as Record<Zone, [number, number]>,
+    },
     /** Đến cuối ván chuẩn 60 ngày, giá đất tăng thêm bấy nhiêu lần giá gốc */
     growthAtEnd: 1.1,
     devPerNeighbor: 0.05,

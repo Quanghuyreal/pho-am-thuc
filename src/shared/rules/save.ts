@@ -7,7 +7,7 @@ import { STATE_VERSION } from './engine.ts'
 import { noXp } from './investor.ts'
 import { arrange, BALANCED, refitTables, roomSize } from './layout.ts'
 import { costMul, roundCost } from './pace.ts'
-import { staffOf } from './land.ts'
+import { lotSizes, staffOf } from './land.ts'
 import { aidLimit } from './support.ts'
 
 export const serialize = (state: GameState): string => JSON.stringify(state)
@@ -67,6 +67,21 @@ function upgrade4(s: GameState) {
   }
 }
 
+/** Bản 5: lô đất chưa có diện tích, quán chỉ có một tầng. Lô đang có chủ coi là lô vừa; quán đã rộng hơn mức đó thì tính là lô lớn, giữ nguyên phòng và theo số tầng của lô lớn. */
+function upgrade5(s: GameState) {
+  s.version = 6
+  const Z = CONFIG.land.sizes
+  const sizes = lotSizes(s.seed)
+  for (const l of s.lots) l.size = l.owner === null ? sizes[l.id]! : Z.start
+  for (const b of s.branches) {
+    const l = s.lots[b.lot]!
+    while (l.size < 2 && Z.room[l.size]! < b.room) l.size++
+    b.upper = []
+    b.lastFull = null
+    b.stats = { ...b.stats, busy: 0, packed: 0 }
+  }
+}
+
 /** Đọc ván đã lưu; báo lỗi rõ ràng nếu tệp hỏng hoặc khác phiên bản */
 export function deserialize(text: string): GameState {
   let s: GameState
@@ -78,6 +93,7 @@ export function deserialize(text: string): GameState {
   if (!s || typeof s !== 'object' || !Array.isArray(s.players) || !Array.isArray(s.lots) || !Array.isArray(s.branches)) throw new Error('Tệp lưu bị hỏng.')
   if (s.version === 3) upgrade3(s)
   if (s.version === 4) upgrade4(s)
+  if (s.version === 5) upgrade5(s)
   if (s.version > STATE_VERSION) throw new Error('Ván này được lưu từ bản game mới hơn, hãy cập nhật game rồi mở lại.')
   if (s.version !== STATE_VERSION) throw new Error('Ván này được lưu từ bản game quá cũ nên không mở được. Tệp lưu vẫn được giữ nguyên.')
   // ván lưu trước khi có luật Bà con ủng hộ

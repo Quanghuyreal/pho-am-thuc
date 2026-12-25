@@ -25,49 +25,56 @@ export interface ShopItem {
   /** quà của khách quen: không mua, không bán */
   gift?: boolean
   speed?: number
+  /** điểm đẹp, xem CONFIG.shop.beauty */
+  beauty?: number
   look: string
 }
 const i = (group: ShopGroup, id: string, name: string, look: string, o: Partial<ShopItem>): ShopItem => ({ id, group, name, look, ...o })
 
 const K = CONFIG.shop.sets
+const Q = CONFIG.shop.beauty
 /** Bốn cấp bộ bàn ghế: tên và màu chính */
 const SET_LOOKS: [string, string][] = [['gỗ', '#B9834F'], ['mây', '#D8B06A'], ['nệm', '#4C8C4A'], ['nhung', '#7E3B8C']]
 /** Mã bộ bàn ghế theo số chỗ và cấp; cấp 1 giữ mã của bản cũ */
 export const setId = (seats: number, tier: number) => (tier === 1 ? { 2: 'banGo', 4: 'banVuong', 6: 'banDai' }[seats]! : `bo${seats}c${tier}`)
 
 export const SHOP: ShopItem[] = [
-  ...SET_LOOKS.flatMap(([name, look], k) => [2, 4, 6].map((n) => i('ban', setId(n, k + 1), `Bộ bàn ${name} ${n} chỗ`, look, { xu: K.price[n]! + K.perSeat[k]! * n, seats: n, comfort: K.comfort[k]!, tier: k + 1, level: Math.max(K.level[k]!, n === 6 ? K.bigLevel : 1) }))),
+  ...SET_LOOKS.flatMap(([name, look], k) => [2, 4, 6].map((n) => i('ban', setId(n, k + 1), `Bộ bàn ${name} ${n} chỗ`, look, { xu: K.price[n]! + K.perSeat[k]! * n, seats: n, comfort: K.comfort[k]!, beauty: Q.set[k]!, tier: k + 1, level: Math.max(K.level[k]!, n === 6 ? K.bigLevel : 1) }))),
   i('bep', 'bepDon', 'Bếp nấu', '#9AA0A6', { xu: 160, speed: 1, tier: 1 }),
   i('bep', 'bepGas', 'Bếp ga đôi', '#5C7FA3', { xu: 420, speed: 1.15, level: 5, tier: 2 }),
   i('bep', 'bepCongNghiep', 'Bếp công nghiệp', '#6B737A', { xu: 1200, speed: 1.32, level: 10, tier: 3 }),
   i('bep', 'bepVang', 'Bếp hoàng gia', '#C9992E', { xu: 3400, speed: 1.55, level: 16, tier: 4 }),
-  i('san', 'chauCau', 'Chậu cau', 'cay', { xu: 60 }),
-  i('san', 'chauQuat', 'Chậu quất', 'quat', { xu: 80 }),
-  i('san', 'binhGom', 'Bình gốm', 'gom', { xu: 120 }),
-  i('san', 'denDung', 'Đèn đứng tre', 'den', { xu: 180 }),
-  i('san', 'beCa', 'Bể cá vàng', 'beca', { gem: 8 }),
-  i('san', 'honNonBo', 'Hòn non bộ', 'nonbo', { gem: 12 }),
-  i('san', 'suTuDa', 'Đôi sư tử đá', 'sutu', { gem: 20 }),
-  i('tuong', 'tranhLang', 'Tranh làng quê', 'tranh', { xu: 60 }),
-  i('tuong', 'lichTreo', 'Lịch treo tường', 'lich', { xu: 30 }),
-  i('tuong', 'dongHo', 'Đồng hồ quả lắc', 'dongho', { xu: 90 }),
-  i('tuong', 'nonLa', 'Bộ nón lá', 'non', { xu: 70 }),
-  i('tuong', 'denLong', 'Dây đèn lồng', 'denlong', { xu: 160 }),
-  i('tuong', 'quatGiay', 'Quạt giấy lớn', 'quat', { gem: 5 }),
-  i('tuong', 'khungHoa', 'Khung hoa giấy', 'hoa', { gem: 8 }),
-  i('tuong', 'tranhSonMai', 'Tranh sơn mài', 'sonmai', { gem: 15 }),
+  i('san', 'chauCau', 'Chậu cau', 'cay', { xu: 60, beauty: 2 }),
+  i('san', 'chauQuat', 'Chậu quất', 'quat', { xu: 80, beauty: 3 }),
+  i('san', 'binhGom', 'Bình gốm', 'gom', { xu: 120, beauty: 4 }),
+  i('san', 'denDung', 'Đèn đứng tre', 'den', { xu: 180, beauty: 6 }),
+  i('san', 'binhPhong', 'Bình phong chạm gỗ', 'binhphong', { xu: 600, beauty: 19, level: 8 }),
+  i('san', 'daiPhun', 'Đài phun nước', 'daiphun', { xu: 1200, beauty: 36, level: 13 }),
+  i('san', 'beCa', 'Bể cá vàng', 'beca', { gem: 8, beauty: Q.gem }),
+  i('san', 'honNonBo', 'Hòn non bộ', 'nonbo', { gem: 12, beauty: Q.gem }),
+  i('san', 'suTuDa', 'Đôi sư tử đá', 'sutu', { gem: 20, beauty: Q.gem }),
+  i('tuong', 'tranhLang', 'Tranh làng quê', 'tranh', { xu: 60, beauty: 2 }),
+  i('tuong', 'lichTreo', 'Lịch treo tường', 'lich', { xu: 30, beauty: 1 }),
+  i('tuong', 'dongHo', 'Đồng hồ quả lắc', 'dongho', { xu: 90, beauty: 3 }),
+  i('tuong', 'nonLa', 'Bộ nón lá', 'non', { xu: 70, beauty: 2 }),
+  i('tuong', 'denLong', 'Dây đèn lồng', 'denlong', { xu: 160, beauty: 5 }),
+  i('tuong', 'tranhTheu', 'Tranh thêu tứ quý', 'theu', { xu: 500, beauty: 16, level: 8 }),
+  i('tuong', 'phuDieu', 'Phù điêu trống đồng', 'phudieu', { xu: 1100, beauty: 33, level: 13 }),
+  i('tuong', 'quatGiay', 'Quạt giấy lớn', 'quat', { gem: 5, beauty: Q.gem }),
+  i('tuong', 'khungHoa', 'Khung hoa giấy', 'hoa', { gem: 8, beauty: Q.gem }),
+  i('tuong', 'tranhSonMai', 'Tranh sơn mài', 'sonmai', { gem: 15, beauty: Q.gem }),
   i('latSan', 'sanXiMang', 'Nền xi măng', '#D8CDBB,#CFC3AF', { xu: 0 }),
-  i('latSan', 'sanGachBong', 'Gạch bông', '#F0D9A8,#4C8C8A', { xu: 200 }),
-  i('latSan', 'sanGo', 'Sàn gỗ', '#C48B55,#B77E49', { xu: 260 }),
-  i('latSan', 'sanGachTau', 'Gạch tàu đỏ', '#C0623F,#B25736', { xu: 220 }),
-  i('latSan', 'sanCaRo', 'Ca rô đen trắng', '#F4F0E8,#5A5048', { gem: 6 }),
-  i('latSan', 'sanCamThach', 'Cẩm thạch', '#EFEAE2,#DCD3C6', { gem: 15 }),
+  i('latSan', 'sanGachBong', 'Gạch bông', '#F0D9A8,#4C8C8A', { xu: 200, beauty: Q.style }),
+  i('latSan', 'sanGo', 'Sàn gỗ', '#C48B55,#B77E49', { xu: 260, beauty: Q.style }),
+  i('latSan', 'sanGachTau', 'Gạch tàu đỏ', '#C0623F,#B25736', { xu: 220, beauty: Q.style }),
+  i('latSan', 'sanCaRo', 'Ca rô đen trắng', '#F4F0E8,#5A5048', { gem: 6, beauty: Q.style }),
+  i('latSan', 'sanCamThach', 'Cẩm thạch', '#EFEAE2,#DCD3C6', { gem: 15, beauty: Q.style }),
   i('kieuTuong', 'tuongVoi', 'Tường vôi kem', '#F6E3BC,#C9992E', { xu: 0 }),
-  i('kieuTuong', 'tuongXanh', 'Tường vôi xanh', '#A9CDB4,#4C8C4A', { xu: 160 }),
-  i('kieuTuong', 'tuongVang', 'Tường vàng phố cổ', '#F2B84B,#A5542A', { xu: 200 }),
-  i('kieuTuong', 'tuongTre', 'Vách tre', '#DDB871,#9B7435', { xu: 240 }),
-  i('kieuTuong', 'tuongGach', 'Tường gạch trần', '#B9623F,#7E3B25', { gem: 6 }),
-  i('kieuTuong', 'tuongHoa', 'Giấy dán hoa sen', '#F3C9C4,#B0496A', { gem: 10 }),
+  i('kieuTuong', 'tuongXanh', 'Tường vôi xanh', '#A9CDB4,#4C8C4A', { xu: 160, beauty: Q.style }),
+  i('kieuTuong', 'tuongVang', 'Tường vàng phố cổ', '#F2B84B,#A5542A', { xu: 200, beauty: Q.style }),
+  i('kieuTuong', 'tuongTre', 'Vách tre', '#DDB871,#9B7435', { xu: 240, beauty: Q.style }),
+  i('kieuTuong', 'tuongGach', 'Tường gạch trần', '#B9623F,#7E3B25', { gem: 6, beauty: Q.style }),
+  i('kieuTuong', 'tuongHoa', 'Giấy dán hoa sen', '#F3C9C4,#B0496A', { gem: 10, beauty: Q.style }),
   // đồng phục: màu áo, màu tạp dề
   i('dongPhuc', 'dpBaBa', 'Áo bà ba nâu', '#7A5234,#F1E2C6', { gem: 2 }),
   i('dongPhuc', 'dpHoaCuc', 'Tạp dề hoa cúc', '#FFF1D4,#F2A922', { gem: 4 }),
@@ -100,15 +107,17 @@ export const SHOP: ShopItem[] = [
   i('khungTen', 'ktVangSon', 'Khung sơn son thếp vàng', '#B8862B,#8E1F1A,vang', { gem: 25 }),
 ]
 /** Quà kỷ niệm của khách quen, treo như đồ trang trí tường */
-export const KEEPSAKES: ShopItem[] = REGULARS.map((r) => i('tuong', keepsakeId(r.id), r.gift, `ky,${r.giftLook},${r.color}`, { gift: true }))
+export const KEEPSAKES: ShopItem[] = REGULARS.map((r) => i('tuong', keepsakeId(r.id), r.gift, `ky,${r.giftLook},${r.color}`, { gift: true, beauty: Q.gift }))
 export const ITEM: Record<string, ShopItem> = Object.assign(Object.create(null), Object.fromEntries([...SHOP, ...KEEPSAKES].map((x) => [x.id, x])))
 /** Món cấp kế tiếp khi nâng tại chỗ: cùng loại, cùng số chỗ */
 export const nextTier = (id: string): ShopItem | undefined => {
   const it = ITEM[id]
   return it?.tier ? SHOP.find((x) => x.group === it.group && x.seats === it.seats && x.tier === it.tier! + 1) : undefined
 }
-/** Đồ dùng hằng ngày, đắt dần theo độ dài ván và tính vào vốn của quán */
+/** Đồ dùng để buôn bán: quán phải giữ ít nhất một bàn và một bếp */
 export const isGear = (id: string) => ITEM[id]?.group === 'ban' || ITEM[id]?.group === 'bep'
+/** Đồ mua cho riêng một quán để sinh lời: đắt dần theo độ dài ván và tính vào vốn của quán */
+export const isInvest = (id: string) => isGear(id) || ((ITEM[id]?.group === 'san' || ITEM[id]?.group === 'tuong') && !!ITEM[id]!.xu)
 
 /** Thành tựu cho điểm nhà đầu tư, không tặng kim cương trực tiếp */
 export interface Achievement { id: string; name: string; desc: string; xp: number }

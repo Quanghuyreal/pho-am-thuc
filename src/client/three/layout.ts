@@ -1,6 +1,6 @@
 import { ITEM } from '../../shared/data/shop.ts'
 import { chairOf } from './props.ts'
-import { doorOf, footprint, groupOf, roomSize, seating } from '../../shared/rules/layout.ts'
+import { doorOf, footprint, groupOf, landingOf, levelAt, roomSize, seating, stairsOf } from '../../shared/rules/layout.ts'
 import type { Placed, Rotation } from '../../shared/types.ts'
 
 export interface P2 {
@@ -26,7 +26,10 @@ export interface RoomLayout {
   counterItem: Placed | undefined
   counter: P2 & { r: Rotation }
   counterSpot: P2
+  /** cửa ra vào ở tầng trệt, chân cầu thang ở tầng lầu */
   door: P2
+  /** chỗ người ta bước vào cầu thang rồi khuất đi; null = quán một tầng */
+  stairs: P2 | null
   /** đường đi tránh đồ đạc, ưu tiên lối trống hơn là lách qua ghế */
   route: (from: P2, to: P2) => P2[]
 }
@@ -43,10 +46,11 @@ export function seatsOf(i: Placed, n: number): Omit<Seat, 'chair'>[] {
   return all.slice(0, n)
 }
 
-export function sceneLayout(b: { items: Placed[]; room: number }): RoomLayout {
+/** Mọi thứ của một tầng */
+export function sceneLayout(b: { items: Placed[]; room: number; upper: unknown[] }, level = 0): RoomLayout {
   const size = roomSize(b)
   const cost = new Float32Array(size * size).fill(1)
-  const on = b.items.filter((i) => i.on)
+  const on = b.items.filter((i) => i.on && levelAt(i) === level)
   const cells = (i: Placed) => {
     const [w, h] = footprint(i)
     const out: [number, number, boolean][] = []
@@ -55,7 +59,8 @@ export function sceneLayout(b: { items: Placed[]; room: number }): RoomLayout {
     return out.filter(([x, y]) => x >= 0 && y >= 0 && x < size && y < size)
   }
   for (const i of on) if (groupOf(i.t) !== 'tuong') for (const [x, y, solid] of cells(i)) cost[y * size + x] = solid ? Infinity : 4
-  const [dx, dy] = doorOf(size)
+  if (b.upper.length) for (const [x, y] of stairsOf(size)) cost[y * size + x] = Infinity
+  const [dx, dy] = level ? landingOf(size) : doorOf(size)
   const door = { x: dx + 0.5, y: dy + 0.5 }
 
   // khoảng cách từ cửa tới mọi ô: dùng để chọn chỗ đứng cạnh từng món đồ
@@ -116,7 +121,7 @@ export function sceneLayout(b: { items: Placed[]; room: number }): RoomLayout {
     return [...mid.slice(0, -1), to]
   }
 
-  const tables = seating(b).tables.map((t): SceneTable => {
+  const tables = seating({ items: on }).tables.map((t): SceneTable => {
     const item = on.find((i) => i.id === t.item)!
     const len = ITEM[item.t]!.seats! / 2
     const plates = Array.from({ length: len }, (_, k) => (item.r & 1 ? { x: item.x + 1.5, y: item.y + k + 0.5 } : { x: item.x + k + 0.5, y: item.y + 1.5 }))
@@ -124,7 +129,7 @@ export function sceneLayout(b: { items: Placed[]; room: number }): RoomLayout {
   })
   const quay = on.find((i) => i.t === 'quay')
   return {
-    size, tables, door, route,
+    size, tables, door, route, stairs: b.upper.length ? { x: size - 0.5, y: 1.5 } : null,
     stoves: on.filter((i) => groupOf(i.t) === 'bep').sort((x, y) => (ITEM[y.t]!.speed ?? 1) - (ITEM[x.t]!.speed ?? 1)).map((item) => ({ item, spot: spotOf(item) })),
     counter: quay ? { x: quay.x, y: quay.y, r: quay.r } : { x: size - 1, y: size - 4, r: 1 },
     counterItem: quay,

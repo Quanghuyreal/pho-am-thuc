@@ -1,7 +1,7 @@
 import { CONFIG } from '../config.ts'
 import { isSnack } from '../data/dishes.ts'
 import type { Branch, BuildingType, GameState, Lot, Player, Staff, Zone } from '../types.ts'
-import { baseMetrics } from './city.ts'
+import { baseMetrics, noise } from './city.ts'
 import { costMul, landGrowth, roundCost } from './pace.ts'
 
 const N = CONFIG.land.size
@@ -17,12 +17,45 @@ export function zoneAt(x: number, y: number): Zone {
 }
 export const isSpecial = (z: Zone) => CONFIG.zones[z].special
 export const lotId = (x: number, y: number) => y * N + x
+const Z = CONFIG.land.sizes
+export const SIZE_NAMES = Z.names
+/** Phòng ăn rộng nhất và số tầng cao nhất mà lô đất cho phép */
+export const roomMax = (l: Pick<Lot, 'size'>) => Z.room[l.size]!
+export const storeyMax = (l: Pick<Lot, 'size'>) => Z.storeys[l.size]!
+/**
+ * Diện tích từng lô theo mã ván. Trong mỗi khu, số lô nhỏ, vừa, lớn theo đúng tỉ lệ `share` và luôn có vài lô lớn;
+ * những lô đối xứng nhau qua hai đại lộ mà cùng khu thì cùng cỡ, nên không ai được chỗ ngồi tốt hơn.
+ */
+export function lotSizes(seed: number): number[] {
+  const spots = new Map<Zone, Map<number, { ids: number[]; order: number }>>()
+  for (let id = 0; id < N * N; id++) {
+    const x = id % N
+    const y = Math.floor(id / N)
+    const fx = Math.min(x, N - 1 - x)
+    const fy = Math.min(y, N - 1 - y)
+    const zone = zoneAt(x, y)
+    if (!spots.has(zone)) spots.set(zone, new Map())
+    const at = spots.get(zone)!
+    const key = fy * N + fx
+    if (!at.has(key)) at.set(key, { ids: [], order: noise(seed, fx, fy, 3) })
+    at.get(key)!.ids.push(id)
+  }
+  const out = Array<number>(N * N).fill(1)
+  for (const [zone, at] of spots) {
+    const list = [...at.values()].sort((a, b) => a.order - b.order)
+    const large = Math.max(1, Math.round(list.length * Z.share[zone][1]))
+    const small = Math.round(list.length * Z.share[zone][0])
+    list.forEach((s, i) => s.ids.forEach((id) => (out[id] = i < large ? 2 : i < large + small ? 0 : 1)))
+  }
+  return out
+}
 export function makeLots(seed = 0): Lot[] {
+  const sizes = lotSizes(seed)
   return Array.from({ length: N * N }, (_, id) => {
     const x = id % N
     const y = Math.floor(id / N)
     const zone = zoneAt(x, y)
-    return { id, x, y, zone, owner: null, building: null, invested: 0, start: false, protectedUntil: 0, priceMul: 1, ...baseMetrics(seed, x, y, zone) }
+    return { id, x, y, zone, size: sizes[id]!, owner: null, building: null, invested: 0, start: false, protectedUntil: 0, priceMul: 1, ...baseMetrics(seed, x, y, zone) }
   })
 }
 
@@ -126,4 +159,4 @@ export const lotValue = (state: GameState, lot: Lot) => landPrice(state, lot) + 
 export const chainSize = (state: GameState, player: number) => branchesOf(state, player).reduce((n, b) => n + (isSnack(b.kind) ? CONFIG.shop.snackChain : 1), 0)
 /** Mở quán đắt dần theo số quán đang có */
 export const buildCost = (state: GameState, type: BuildingType, player: number) => roundCost(CONFIG.buildings[type].cost * costMul(state) * (isShop(type) ? 1 + CONFIG.shop.chainCost * Math.max(0, chainSize(state, player) - 1) : 1))
-export const staffCap = (b: Pick<Branch, 'room' | 'kind'>) => CONFIG.staff.cap[b.room]!
+export const staffCap = (b: Pick<Branch, 'room' | 'upper'>) => Math.round(CONFIG.staff.cap[b.room]! * (1 + CONFIG.shop.storey.staff * b.upper.length))

@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { CONFIG } from '../../shared/config.ts'
 import { isSnack } from '../../shared/data/dishes.ts'
 import { num } from '../../shared/format.ts'
+import { SIZE_NAMES } from '../../shared/rules/land.ts'
 import type { WalkerView } from '../../shared/protocol.ts'
 import type { ClientView, LotView } from '../../shared/view.ts'
 import { Rain, umbrella, umbrellaColor, wetGround } from './decor.ts'
@@ -343,7 +344,7 @@ export class CityScene implements View {
     this.view = v
     if (!this.plan) return
     // công trình vừa mọc hoặc vừa đổi chủ thì nảy lên một nhịp
-    const looks = v.lots.map((l) => `${l.owner}:${l.shop ? l.shop.kind + tierOf(l.shop) : l.building}`)
+    const looks = v.lots.map((l) => `${l.owner}:${l.shop ? l.shop.kind + tierOf(l.shop) + l.shop.storeys : l.building}`)
     if (this.looks.length)
       looks.forEach((k, i) => {
         if (k === this.looks[i]) return
@@ -475,7 +476,7 @@ export class CityScene implements View {
         const snack = isSnack(l.shop.kind)
         const t = tierOf(l.shop)
         const look = `${this.preview?.lot === l.id ? this.preview.facade : l.shop.facade}:${l.shop.sign}`
-        const key = snack ? `phu:${l.shop.kind}:0:${look}` : `quan:${l.shop.kind}:${t}:${look}`
+        const key = snack ? `phu:${l.shop.kind}:0:${look}` : `quan:${l.shop.kind}:${t}.${l.shop.storeys}:${look}`
         put(key, houseOf(key), M4)
         const n = Math.min(5, l.shop.stars)
         for (let i = 0; i < n; i++) {
@@ -747,7 +748,7 @@ export class CityScene implements View {
           g.drawImage(icon, s.x - (text ? g.measureText(text).width / 2 + r / 2 + 6 : r / 2), s.y - 4 - r / 2, r, r)
         }
         if (l.pledged && cell > 34) lock(g, s.x + (text ? g.measureText(text).width / 2 + 30 : 15), s.y - 4)
-      } else if (sel || (m === 'buy' && cell > 46)) pill(num(l.price), s.x, s.y, sel ? COLORS.turmeric : COLORS.cream)
+      } else if (sel || (m === 'buy' && cell > 46)) pill(sel || cell > 74 ? `${num(l.price)}, ${SIZE_NAMES[l.size]!.toLowerCase()}` : num(l.price), s.x, s.y, sel ? COLORS.turmeric : COLORS.cream)
       if ((m === 'soon' || m === 'hot') && this.gavel.complete) g.drawImage(this.gavel, s.x - 13, s.y - (l.owner !== null ? 46 : 34), 26, 29)
     }
     if (!this.layer)
@@ -767,7 +768,7 @@ export class CityScene implements View {
     const v = this.view
     if (!v || !this.plan) return
     // thử từng tầng cao từ trên xuống để bấm trúng mái nhà vẫn ra đúng lô
-    for (const y of [1.5, 1.0, 0.5, 0]) {
+    for (const y of [2.5, 2.0, 1.5, 1.0, 0.5, 0]) {
       const hit = pick(this.rig, p, new THREE.Plane(new THREE.Vector3(0, 1, 0), -y))
       if (!hit) continue
       const half = y ? 0.85 : LOT / 2 + 0.12
@@ -781,13 +782,13 @@ export class CityScene implements View {
   }
 }
 
-const lookKey = (l: LotView) => (l.shop ? (isSnack(l.shop.kind) ? `phu:${l.shop.kind}` : `quan:${l.shop.kind}:${tierOf(l.shop)}`) : `phuTro:${l.building}`)
+const lookKey = (l: LotView) => (l.shop ? (isSnack(l.shop.kind) ? `phu:${l.shop.kind}` : `quan:${l.shop.kind}:${tierOf(l.shop)}.${l.shop.storeys}`) : `phuTro:${l.building}`)
 const built = new Map<string, H.House>()
 function houseOf(key: string): H.House {
   let h = built.get(key)
   if (!h) {
     const [t, k, n, face, sign] = key.split(':') as [string, never, string, string | undefined, string | undefined]
-    built.set(key, (h = t === 'quan' ? H.restaurant(k, Number(n), face, sign) : t === 'phu' ? H.snackShop(k, face, sign) : H.utility(k)))
+    built.set(key, (h = t === 'quan' ? H.restaurant(k, Number(n.split('.')[0]), Number(n.split('.')[1]), face, sign) : t === 'phu' ? H.snackShop(k, face, sign) : H.utility(k)))
   }
   return h
 }

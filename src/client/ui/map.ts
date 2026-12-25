@@ -9,7 +9,7 @@ import { peakHour, takeawayIncome } from '../../shared/rules/city.ts'
 import { LAYER_IDS, LAYERS, layerRange } from './layers.ts'
 import { SMALL } from '../../shared/data/small.ts'
 import { shot } from '../three/thumbs.ts'
-import { act, lockBox, lockText, nameTag, badge, can, confirmBtn, free, head, kindLow, kindName, lotName, medals, plansBox, rank } from './bits.ts'
+import { act, lockBox, lockText, nameTag, badge, can, confirmBtn, free, head, kindLow, kindName, lotName, medals, plansBox, rank, sizeName, sizeText } from './bits.ts'
 import { esc } from './html.ts'
 import { ICON } from './icons.ts'
 
@@ -22,7 +22,7 @@ export const nearLots = (v: ClientView) => v.lots.filter((l) => l.owner === null
 function nearBox(v: ClientView) {
   const list = nearLots(v)
   if (!list.length || v.me.locks.banDo) return ''
-  return `<details class="box near"><summary>Lô trống kề đất của bạn (${list.length})</summary><div class="list">${list.map((l) => `<button class="ghost ${S.lot === l.id ? 'on' : ''}" data-do="gotolot" data-id="${l.id}" aria-pressed="${S.lot === l.id}"><span class="grow">${lotName(l)}${v.me.plans.some((p) => p.kind === 'land' && p.lot === l.id) ? '<br><span class="small soft">đã lên kế hoạch mua</span>' : ''}</span><b class="num">${xu(l.price)}</b></button>`).join('')}</div></details>`
+  return `<details class="box near"><summary>Lô trống kề đất của bạn (${list.length})</summary><div class="list">${list.map((l) => `<button class="ghost ${S.lot === l.id ? 'on' : ''}" data-do="gotolot" data-id="${l.id}" aria-pressed="${S.lot === l.id}"><span class="grow">${lotName(l)}, ${sizeName(l).toLowerCase()}${v.me.plans.some((p) => p.kind === 'land' && p.lot === l.id) ? '<br><span class="small soft">đã lên kế hoạch mua</span>' : ''}</span><b class="num">${xu(l.price)}</b></button>`).join('')}</div></details>`
 }
 
 /** Lời nhắc bắt buộc trước khi đấu giá khu đặc biệt */
@@ -39,7 +39,7 @@ function calendar(v: ClientView): string {
   if (!days.length) return ''
   return `<div class="box col"><h3>Lịch đấu giá khu đặc biệt</h3>
     <div class="row wrap">${days.map((d, i) => `<span class="tag ${i ? '' : 'hot'}">Ngày ${d}${i ? '' : left <= 0 ? ', tối nay' : `, còn ${left} ngày`}</span>`).join('')}</div>
-    ${s.lots?.length === 0 ? '<div>Phiên này không còn lô nào để bán.</div>' : s.lots ? `<div>Các lô lên sàn lúc đóng cửa ngày ${s.day}:</div>${s.lots.map((id) => { const l = v.lots[id]!; return `<div class="row sp"><button class="grow" data-do="lot" data-id="${id}">${lotName(l)}, từ ${xu(l.price)}</button></div>${v.me.zoneLock[l.zone] ? `<div class="small minus">${v.me.zoneLock[l.zone]}</div>` : ''}` }).join('')}` : `<div class="small soft">Danh sách lô được báo trước ${CONFIG.auction.noticeDays} ngày.</div>`}
+    ${s.lots?.length === 0 ? '<div>Phiên này không còn lô nào để bán.</div>' : s.lots ? `<div>Các lô lên sàn lúc đóng cửa ngày ${s.day}:</div>${s.lots.map((id) => { const l = v.lots[id]!; return `<div class="row sp"><button class="grow" data-do="lot" data-id="${id}">${lotName(l)}, ${sizeName(l).toLowerCase()}, từ ${xu(l.price)}</button></div>${v.me.zoneLock[l.zone] ? `<div class="small minus">${v.me.zoneLock[l.zone]}</div>` : ''}` }).join('')}` : `<div class="small soft">Danh sách lô được báo trước ${CONFIG.auction.noticeDays} ngày.</div>`}
     <div class="small soft">Trung tâm, khu hành chính, khu nhà giàu chỉ mua được qua phiên này. Ai cũng tham gia được, không cần đất kề bên.</div></div>`
 }
 
@@ -150,6 +150,7 @@ function lotBox(v: ClientView, l: LotView) {
   }
   return `<div class="box col lotbox"><h3>${lotName(l)}</h3>${l.shop ? `<div class="row sp"><span class="b">${esc(l.shop.name)}</span>${medals(l.shop.stars)}</div>` : ''}<div class="kv">
     <span>Chủ đất</span><span>${l.owner === null ? 'Chưa có' : `${badge(v, l.owner, 22)} ${esc(v.players[l.owner]!.name)}`}</span>
+    <span>Diện tích</span><span>${sizeText(l)}</span>
     <span>Công trình</span><span>${l.shop ? kindName(l.shop.kind) : l.building ? CONFIG.buildings[l.building].name : 'Chưa có'}</span>
     ${l.shop ? `<span>Cấp</span><span>${l.shop.level}</span><span>Danh hiệu</span><span>${rank(l.shop)}</span><span>Danh tiếng</span><span>${dec(l.shop.reputation)}/5</span><span>Mức giá</span><span>${pct(l.shop.price)} giá gợi ý</span>` : ''}
     <span>Giá đất</span><span>${xu(l.price)}</span>
@@ -169,5 +170,5 @@ function buildList(v: ClientView, l: LotView) {
     const extra = k === 'takeaway' ? ` Khoảng ${num(Math.round((takeawayIncome(l) * v.me.reputation) / 3))} xu mỗi ngày.` : ''
     return row(k, b.name, `${b.desc}${extra} Phí ${b.upkeep} xu/ngày.`, k === 'school' && v.me.school)
   })
-  return zone ? `<div class="warn small"><b>Chưa xây được ở ${ZONE_NAMES[l.zone].toLowerCase()}.</b> ${zone} Trong lúc chờ, đất vẫn đóng thuế.</div>` : `<div class="b">Mở quán trên lô này</div>${shops}<div class="b">Công trình phụ trợ</div>${others.join('')}`
+  return zone ? `<div class="warn small"><b>Chưa xây được ở ${ZONE_NAMES[l.zone].toLowerCase()}.</b> ${zone} Trong lúc chờ, đất vẫn đóng thuế.</div>` : `<div class="b">Mở quán trên lô này</div><div class="small soft">Lô ${sizeText(l).toLowerCase()}. Quán món phụ thì cỡ lô nào cũng như nhau.</div>${shops}<div class="b">Công trình phụ trợ</div>${others.join('')}`
 }

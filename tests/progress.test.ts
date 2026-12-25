@@ -137,6 +137,7 @@ describe('cấp, công nhận và Sao Bếp Vàng', () => {
   })
   it('mở rộng phòng 8, 10, 12, 14, 16 bằng xu', () => {
     const { s, p, b } = rich()
+    s.lots[b.lot]!.size = 2 // lô lớn mới mở được hết cỡ
     forceClosed(s)
     for (const size of [10, 12, 14, 16]) {
       const cash = p.cash
@@ -144,6 +145,10 @@ describe('cấp, công nhận và Sao Bếp Vàng', () => {
       expect(roomSize(b)).toBe(size)
       expect(p.cash).toBeLessThan(cash)
     }
+    // hết mức phòng thì lần mở rộng kế tiếp là xây tầng
+    expect(applyAction(s, 0, { type: 'expandRoom', branch: b.id }).ok).toBe(true)
+    expect(roomSize(b)).toBe(16)
+    expect(b.upper.length).toBe(1)
     expect(applyAction(s, 0, { type: 'expandRoom', branch: b.id }).ok).toBe(false)
   })
   it('được công nhận: cấp 15, danh tiếng 4,0 và qua một lần chấm', () => {
@@ -176,11 +181,11 @@ describe('cấp, công nhận và Sao Bếp Vàng', () => {
     criticMood(s, b, true)
     expect(b.reputation).toBeGreaterThan(rep)
   })
-  it('lên 1 sao cần: công nhận, cấp 20, phòng tối đa, đủ xu; thiếu gì báo rõ', () => {
+  it('lên 1 sao cần: công nhận, cấp 20, đủ xu; phòng rộng hẹp thế nào cũng được; thiếu gì báo rõ', () => {
     const { s, p, b } = rich()
     const buy = () => applyAction(s, 0, { type: 'buyStar', branch: b.id })
-    const full = { recognized: true, level: 20, room: 4 }
-    for (const [miss, text] of [[{ recognized: false }, 'công nhận'], [{ level: 19 }, 'cấp 20'], [{ room: 3 }, 'phòng ăn']] as const) {
+    const full = { recognized: true, level: 20, room: 0 }
+    for (const [miss, text] of [[{ recognized: false }, 'công nhận'], [{ level: 19 }, 'cấp 20']] as const) {
       grow(s, b, { ...full, ...miss })
       expect(starMissing(b).length).toBe(1)
       expect(buy().msg).toMatch(text)
@@ -198,6 +203,7 @@ describe('cấp, công nhận và Sao Bếp Vàng', () => {
   })
   it('2 đến 10 sao chỉ cần xu, giá tăng dần, mỗi sao 5 kim cương, không quá 10', () => {
     const { s, p, b } = rich()
+    s.lots[b.lot]!.size = 2 // lô lớn mới mở được hết cỡ
     p.rank = CONFIG.investor.maxRank
     p.cash = 1e12
     grow(s, b, { recognized: true, level: 20, room: 4 })

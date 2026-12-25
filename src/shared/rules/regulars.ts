@@ -3,7 +3,7 @@ import { DISHES } from '../data/dishes.ts'
 import { keepsakeId, REGULARS } from '../data/regulars.ts'
 import type { Branch, GameState, Placed, Player } from '../types.ts'
 import { notify } from './events.ts'
-import { arrange, groupOf, placeFree, roomSize } from './layout.ts'
+import { putNew } from './layout.ts'
 import { rnd, rndWeighted } from './rng.ts'
 
 const R = CONFIG.regular
@@ -45,10 +45,7 @@ function giveKeepsake(state: GameState, p: Player, id: string) {
 /** Treo quà lên tường nếu còn chỗ, không thì cất kho */
 export function hang(state: GameState, b: Branch, item: Placed) {
   void state
-  const used = b.items.filter((i) => i.on && groupOf(i.t) === 'tuong').length
-  item.on = used < CONFIG.shop.wallDecorMax[b.room]!
+  item.on = false
   b.items.push(item)
-  if (!item.on) return
-  if (b.autoLayout !== null) b.items = arrange(b.items, roomSize(b), b.autoLayout)
-  else placeFree(b, item)
+  putNew(b, item.id)
 }

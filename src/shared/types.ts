@@ -141,6 +141,8 @@ export interface Table {
   customer: number | null
   dirty: boolean
   claimed: boolean
+  /** tầng lầu của bàn; không ghi = tầng trệt */
+  f?: number
 }
 
 export type LostReason = 'ban' | 'don' | 'goiMon' | 'bep' | 'bung' | 'thuNgan'
@@ -163,6 +165,9 @@ export interface DayStats {
   tripIn: Record<string, number>
   tripOut: Record<string, number>
   tripKept: number
+  /** cộng dồn từng giây: phần bàn đang có khách, và số giây không còn bàn trống nào */
+  busy: number
+  packed: number
 }
 
 export interface DayReport {
@@ -186,6 +191,8 @@ export interface Placed {
   r: Rotation
   /** false = đang cất kho */
   on: boolean
+  /** tầng lầu 1, 2, 3; không ghi = tầng trệt */
+  f?: number
 }
 
 export interface Branch {
@@ -198,6 +205,8 @@ export interface Branch {
   xp: number
   reputation: number
   yesterdayGroups: number
+  /** ngày mở cửa gần nhất đã xong: phần thời gian bàn có khách, phần thời gian kín bàn, số khách bỏ về vì hết bàn; null = chưa đo */
+  lastFull: [number, number, number] | null
   recognized: boolean
   /** Sao Bếp Vàng, 0..10 */
   stars: number
@@ -209,6 +218,8 @@ export interface Branch {
   items: Placed[]
   /** kiểu tự xếp: 0 xếp dày, 1 cân bằng, 2 thoáng đẹp; null = tự bày tay */
   autoLayout: number | null
+  /** kiểu xếp của từng tầng lầu đã xây; rỗng = quán một tầng */
+  upper: (number | null)[]
   floor: string
   wall: string
   welcome: string
@@ -229,6 +240,8 @@ export interface Lot {
   x: number
   y: number
   zone: Zone
+  /** diện tích: 0 nhỏ, 1 vừa, 2 lớn; quyết định phòng ăn rộng nhất và số Sao Bếp Vàng cao nhất */
+  size: number
   owner: number | null
   building: BuildingType | null
   invested: number
@@ -503,8 +516,8 @@ export type Action =
   /** item rỗng kèm slot = trả về kiểu mặc định */
   | { type: 'setStyle'; branch: number; item: string; slot?: 'uniform' | 'sign' | 'facade' }
   | { type: 'expandRoom'; branch: number }
-  | { type: 'saveLayout'; branch: number; items: Placed[] }
-  | { type: 'autoLayout'; branch: number; style: number }
+  | { type: 'saveLayout'; branch: number; items: Placed[]; floor?: number }
+  | { type: 'autoLayout'; branch: number; style: number; floor?: number }
   | { type: 'inviteCritic'; branch: number }
   | { type: 'buyStar'; branch: number }
   | { type: 'buyLot'; lot: number }

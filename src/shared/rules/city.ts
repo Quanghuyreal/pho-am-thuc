@@ -15,7 +15,7 @@ export const isCorner = (x: number) => x % 4 === 0 || x % 4 === 3
 export const onAvenue = (x: number, y: number) => x === N / 2 - 1 || x === N / 2 || y === N / 2 - 1 || y === N / 2
 
 /** Số ngẫu nhiên cố định trong -1..1 theo mã ván */
-function noise(seed: number, a: number, b: number, k: number) {
+export function noise(seed: number, a: number, b: number, k: number) {
   let h = (seed ^ (a * 374761393) ^ (b * 668265263) ^ (k * 2147483647)) | 0
   h = Math.imul(h ^ (h >>> 13), 1274126177)
   h = Math.imul(h ^ (h >>> 16), 2246822519)

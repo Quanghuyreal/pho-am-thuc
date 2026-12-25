@@ -1,3 +1,5 @@
+import { roomMax, SIZE_NAMES, storeyMax } from '../../shared/rules/land.ts'
+import { LAYOUTS, roomSize } from '../../shared/rules/layout.ts'
 import { CONFIG, ZONE_NAMES } from '../../shared/config.ts'
 import { CUISINE_NAMES, DISH, isSnack, SNACK_NAMES, type Dish } from '../../shared/data/dishes.ts'
 import { dec, num, signed, xu } from '../../shared/format.ts'
@@ -35,6 +37,17 @@ export const nameTag = (v: ClientView, id: number) => {
 /** Chưa mở phần này thì trả về dòng báo cấp cần có */
 export const lockText = (v: ClientView, f: Feature) => (v.me.locks[f] ? `Mở khi nhà hàng đầu tiên đạt cấp ${v.me.locks[f]}` : '')
 export const lockBox = (v: ClientView, f: Feature) => (v.me.locks[f] ? `<div class="locked"><span class="lock">${ICON.khoa}</span><span><b>${FEATURE_INFO[f].name}</b><br><span class="small">${lockText(v, f)}.</span></span></div>` : '')
+/** Dãy nút đổi tầng */
+export const floorButtons = (n: number, now: number) =>
+  `<div class="floors" role="group" aria-label="Đổi tầng">${Array.from({ length: n }, (_, f) => `<button class="${now === f ? 'on' : ''}" data-do="floor" data-f="${f}" aria-pressed="${now === f}">Tầng ${f + 1}</button>`).join('')}</div>`
+/** Kiểu xếp của từng tầng, viết liền trong câu */
+export const styleNames = (b: Pick<MyBranch, 'halls'>) => {
+  const all = b.halls.map((h) => (h.style === null ? 'tự bày' : LAYOUTS[h.style]!.toLowerCase()))
+  return new Set(all).size === 1 ? all[0]! : all.map((t, f) => `tầng ${f + 1} ${t}`).join(', ')
+}
+/** Diện tích lô: phòng ăn rộng nhất và số tầng cao nhất */
+export const sizeName = (l: Pick<LotView, 'size'>) => SIZE_NAMES[l.size]!
+export const sizeText = (l: Pick<LotView, 'size'>) => `${sizeName(l)}: phòng ăn tới ${roomSize({ room: roomMax(l) })} x ${roomSize({ room: roomMax(l) })} ô, xây tới ${storeyMax(l)} tầng`
 export const lotName = (l: Pick<LotView, 'zone' | 'x' | 'y'>) => `${ZONE_NAMES[l.zone]} (${l.x + 1}, ${l.y + 1})`
 export const head = (t: string) => `<header><h2>${t}</h2><button class="ghost" data-do="close" aria-label="Đóng bảng">✕</button></header>`
 /** Đang mở cửa thì chỉ ghi kế hoạch, không cần đủ tiền ngay */
@@ -70,7 +83,10 @@ export function plansBox(v: ClientView) {
   const text = v.me.plans.map((p) => {
     if (p.kind === 'land') return `Mua lô ${lotName(v.lots[p.lot]!)}, ${xu(v.lots[p.lot]!.price)}`
     if (p.kind === 'build') return `Xây ${(p.shop ? kindName(p.shop) : CONFIG.buildings[p.building].name).toLowerCase()} ở ${lotName(v.lots[p.lot]!)}, ${xu(v.buildCosts[p.building])}`
-    if (p.kind === 'expand') return `Mở rộng phòng ăn ${esc(v.branches.find((b) => b.id === p.branch)?.name ?? '')}`
+    if (p.kind === 'expand') {
+      const b = v.branches.find((x) => x.id === p.branch)
+      return `${b && b.room >= b.roomMax ? `Xây tầng ${b.storeys + 1} cho` : 'Mở rộng phòng ăn'} ${esc(b?.name ?? '')}`
+    }
     return `Đào tạo ${esc(v.me.staff.find((s) => s.id === p.staff)?.name ?? '')}`
   })
   return `<div class="tip"><div class="b">Kế hoạch khi đóng cửa</div>${text.map((t, i) => `<div class="row sp"><span>${i + 1}. ${t}</span><button class="ghost" ${act({ type: 'cancelPlan', index: i })} aria-label="Bỏ kế hoạch">✕</button></div>`).join('')}</div>`

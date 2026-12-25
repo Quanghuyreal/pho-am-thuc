@@ -3,7 +3,7 @@ import { CONFIG } from '../shared/config.ts'
 import { DISH, type Cuisine } from '../shared/data/dishes.ts'
 import type { LobbyView, Live, SavedGame, VoteKind } from '../shared/protocol.ts'
 import { ITEM } from '../shared/data/shop.ts'
-import { groupOf, placeLoose, roomSize, tableCap } from '../shared/rules/layout.ts'
+import { countAt, groupOf, levelAt, placeLoose, roomSize, setLevel, tableCap } from '../shared/rules/layout.ts'
 import { FEATURE_INFO, FEATURES } from '../shared/rules/unlock.ts'
 import { cityHour, shiftOf } from '../shared/rules/pace.ts'
 import { enhanceCost } from '../shared/rules/staff.ts'
@@ -22,7 +22,7 @@ import { setOnShot, shootNext } from './three/thumbs.ts'
 import { esc, morph } from './ui/html.ts'
 import { ICON } from './ui/icons.ts'
 import { bankState, loanAt } from './ui/bank.ts'
-import { current, lockText } from './ui/bits.ts'
+import { current, lockText, floorButtons } from './ui/bits.ts'
 import { goalPlace } from './ui/goalnav.ts'
 import { nearLots } from './ui/map.ts'
 import { arrangeBar, styled } from './ui/arrange.ts'
@@ -176,7 +176,16 @@ function render(force = false) {
   }
 }
 
-const camBar = () => ([['xoaytrai', 'Xoay trái'], ['xoayphai', 'Xoay phải'], ['tru', 'Thu nhỏ'], ['cong', 'Phóng to']] as const).map(([k, t]) => `<button data-do="cam" data-k="${k}" aria-label="${t}" title="${t}">${ICON[k]}</button>`).join('')
+const camBar = () => ([['xoaytrai', 'Xoay trái'], ['xoayphai', 'Xoay phải'], ['tru', 'Thu nhỏ'], ['cong', 'Phóng to']] as const).map(([k, t]) => `<button data-do="cam" data-k="${k}" aria-label="${t}" title="${t}">${ICON[k]}</button>`).join('') + floorBar()
+/** Nút đổi tầng, chỉ có khi đang xem một quán nhiều tầng */
+const floorBar = () => {
+  const n = 1 + (S.live?.branch?.upper.length ?? 0)
+  return n < 2 || S.panel === 'bando' || S.edit ? '' : floorButtons(n, Math.min(S.floor, n - 1))
+}
+function setFloor(f: number) {
+  S.floor = f
+  quan.setLevel(f)
+}
 
 function openPanel(p: PanelId | null, auto = false) {
   const was = S.panel
@@ -226,7 +235,8 @@ function shown(b: BranchView): BranchView {
     const items = b.items.map((i) => ({ ...i }))
     const extra: Placed = { id: -7, t: it.id, x: 0, y: 0, r: 0, on: false }
     items.push(extra)
-    if (placeLoose({ items, room: b.room }, extra)) return { ...b, items }
+    setLevel(extra, Math.min(S.floor, b.upper.length))
+    if (placeLoose({ items, room: b.room, upper: b.upper }, extra)) return { ...b, items }
   }
   return b
 }
@@ -277,7 +287,10 @@ function noteUnlocks(old: ClientView | null, v: ClientView) {
 
 function editChanged(custom = true) {
   const e = S.edit
-  if (e && custom) e.style = null
+  if (e && custom) {
+    e.style = null
+    e.dirty = true
+  }
   quan.setEdit(e ? { items: e.items, sel: e.sel } : null)
   render()
   insets()
@@ -286,7 +299,7 @@ function editChanged(custom = true) {
 function editMax(): Record<string, number> {
   const b = S.view!.branches.find((x) => x.id === S.edit!.branch)!
   // tự bày tay thì được tới số bàn của kiểu dày nhất, độ thoáng tính theo cách bày thật
-  return { ban: tableCap(b.room, null), bep: b.stoveMax, san: CONFIG.shop.floorDecorMax[b.room]!, tuong: CONFIG.shop.wallDecorMax[b.room]! }
+  return { ban: tableCap(b.room, null), bep: S.edit!.floor ? 0 : b.stoveMax, san: CONFIG.shop.floorDecorMax[b.room]!, tuong: CONFIG.shop.wallDecorMax[b.room]! }
 }
 function startEdit() {
   const b = S.live?.branch
@@ -296,7 +309,8 @@ function startEdit() {
     return toast('Đang mở quán, bấm lại sau giây lát.')
   }
   openPanel(null)
-  S.edit = { branch: mine.id, size: roomSize(mine), items: b.items.map((i) => ({ ...i })), sel: null, style: null }
+  setFloor(Math.min(S.floor, b.upper.length))
+  S.edit = { branch: mine.id, size: roomSize(mine), floor: S.floor, items: b.items.map((i) => ({ ...i })), sel: null, style: null, dirty: false }
   editChanged(false)
 }
 function stopEdit() {
@@ -342,6 +356,7 @@ async function doAct(a: Action) {
 }
 
 function lookAt(branch: number | null) {
+  if (branch !== S.focus) setFloor(0)
   S.focus = branch
   if (branch !== null) void send('focus', { branch })
 }
@@ -699,6 +714,11 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
     if (S.preview) setPreview(null)
     startEdit()
   },
+  floor: (d) => {
+    if (S.edit?.dirty) return toast('Lưu cách bày tầng này hoặc bấm Thôi trước khi sang tầng khác.', 'xau')
+    setFloor(Number(d.f))
+    if (S.edit) startEdit()
+  },
   editrotate: () => {
     const it = S.edit!.items.find((i) => i.id === S.edit!.sel)
     if (it) it.r = ((it.r + 1) % 4) as Rotation
@@ -711,7 +731,7 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
     editChanged()
   },
   editclear: () => {
-    for (const i of S.edit!.items) i.on = false
+    for (const i of S.edit!.items) if (levelAt(i) === S.edit!.floor) i.on = false
     S.edit!.sel = null
     editChanged()
   },
@@ -719,9 +739,10 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
     const e = S.edit!
     const it = e.items.find((i) => i.id === Number(d.id))!
     const g = groupOf(it.t)!
-    const room = S.view!.branches.find((b) => b.id === e.branch)!.room
-    if (e.items.filter((i) => i.on && groupOf(i.t) === g).length >= (editMax()[g] ?? 99)) return toast('Phòng này đã đủ số lượng loại đồ đó.', 'xau')
-    if (!placeLoose({ items: e.items, room }, it)) return toast('Không còn chỗ trống, hãy dời bớt đồ.', 'xau')
+    const { room, upper } = S.view!.branches.find((b) => b.id === e.branch)!
+    if (countAt(e.items, g, e.floor) >= (editMax()[g] ?? 99)) return toast('Phòng này đã đủ số lượng loại đồ đó.', 'xau')
+    setLevel(it, e.floor)
+    if (!placeLoose({ items: e.items, room, upper }, it)) return toast('Không còn chỗ trống, hãy dời bớt đồ.', 'xau')
     e.sel = it.id
     editChanged()
   },
@@ -729,15 +750,16 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
     const e = S.edit!
     // giống hệt cách máy chủ tự sắp xếp, nên hình xem trước là hình thật
     const b = S.view!.branches.find((x) => x.id === e.branch)!
-    e.items = styled(b, e.items, e.size, Number(d.i))
+    e.items = styled(b, e.items, e.size, Number(d.i), e.floor)
     e.sel = null
     e.style = Number(d.i)
+    e.dirty = true
     editChanged(false)
   },
   editcancel: () => stopEdit(),
   editsave: async () => {
     const e = S.edit!
-    const a: Action = e.style === null ? { type: 'saveLayout', branch: e.branch, items: e.items } : { type: 'autoLayout', branch: e.branch, style: e.style }
+    const a: Action = e.style === null ? { type: 'saveLayout', branch: e.branch, items: e.items, floor: e.floor } : { type: 'autoLayout', branch: e.branch, style: e.style, floor: e.floor }
     if (await doAct(a)) stopEdit()
   },
   visit: (d) => {
@@ -810,6 +832,7 @@ async function startSolo(o: { hours: number; small: number; openAll: boolean; bo
 }
 function pickBranch(id: number) {
   if (S.preview && id !== S.branch) setPreview(null)
+  if (id !== S.branch) setFloor(0)
   S.branch = id
   S.more = 12
   S.renaming = S.welcoming = false

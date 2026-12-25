@@ -2,14 +2,15 @@
 import * as THREE from 'three'
 import { CONFIG } from '../../shared/config.ts'
 import { DISH } from '../../shared/data/dishes.ts'
-import { footprint, groupOf, layoutProblem, roomSize } from '../../shared/rules/layout.ts'
+import { ITEM } from '../../shared/data/shop.ts'
+import { footprint, groupOf, landingOf, layoutProblem, levelAt, roomSize, stairsOf } from '../../shared/rules/layout.ts'
 import type { Customer, Placed, Zone } from '../../shared/types.ts'
 import type { BranchView, PublicStaff } from '../../shared/view.ts'
 import { PLAYER_STYLES, RARITY_STYLES, ZONE_COLORS } from '../theme.ts'
 import { dirtyKit, dishKit } from './food.ts'
 import { facadeStyle, gate, Rain, signStyle, signTexture, signTrim, umbrella, umbrellaColor, wetGround } from './decor.ts'
 import { at, CLEAR, FLAT, free, GLOW, Kit, MAT, Pool } from './kit.ts'
-import { sceneLayout, type P2, type RoomLayout, type Seat } from './layout.ts'
+import { sceneLayout, type P2, type RoomLayout, type SceneTable, type Seat } from './layout.ts'
 import { Marks, bubbleMat, dropMarks, tagKey, tagMat, textMat, type Bubble } from './marks.ts'
 import { Body, lookOf, type CharKind, type Face, type Pose } from './people.ts'
 import * as P from './props.ts'
@@ -26,7 +27,7 @@ interface Actor {
   path: P2[]
   seat?: Seat
 }
-interface Group { members: Actor[]; bubble: Bubble | ''; data: Customer; leaving: boolean; seated: boolean; on: boolean }
+interface Group { members: Actor[]; bubble: Bubble | ''; data: Customer; leaving: boolean; seated: boolean; on: boolean; /** đang lên lầu: tới cầu thang thì khuất */ up?: boolean }
 interface StaffActor extends Actor {
   data: PublicStaff
   from: P2
@@ -36,6 +37,8 @@ interface StaffActor extends Actor {
   index: number
   way: P2[] | null
   pickAt: number
+  /** việc ở tầng khác: đi tới cầu thang rồi khuất */
+  exit?: boolean
 }
 /** Nhịp đảo tay nhanh nhất, để nhân viên siêu hạng vẫn nhìn rõ động tác */
 const MAX_BEAT = 17
@@ -68,6 +71,14 @@ export class RoomScene implements View {
   private view: BranchView | null = null
   private L: RoomLayout | null = null
   private n = 8
+  /** tầng đang xem: 0 là tầng trệt */
+  private level = 0
+  private want = 0
+  /** mặt phố nằm thấp hơn sàn chừng này khi xem tầng lầu */
+  private drop = 0
+  /** khách ở tầng khác, để biết khi nào họ về */
+  private hidden = new Map<number, Customer>()
+  private fresh = true
   private color = 0
   private staticKey = ''
   private itemKey = ''
@@ -112,6 +123,12 @@ export class RoomScene implements View {
   quality(q: (typeof QUALITY)['vua']) {
     this.q = q
   }
+  /** Đổi tầng đang xem */
+  setLevel(f: number) {
+    if (f === this.want) return
+    this.want = f
+    if (this.view) this.apply(this.view)
+  }
   setEdit(e: EditState | null) {
     const was = this.edit
     this.edit = e
@@ -131,18 +148,21 @@ export class RoomScene implements View {
     const changed = this.view?.id !== v.id
     this.view = v
     this.color = ownerColor
-    const items = this.edit?.items ?? v.items
+    const f = Math.min(this.want, v.upper.length)
+    const moved = changed || f !== this.level
+    this.level = f
+    const items = (this.edit?.items ?? v.items).filter((i) => levelAt(i) === f)
     const size = roomSize(v)
     const wallItems = items.filter((i) => i.on && groupOf(i.t) === 'tuong')
     const windows = [0, 1].map((w) => wallItems.filter((i) => i.y === w).map((i) => i.x).sort((a, b) => a - b).join('.')).join('/')
-    const key = [v.id, size, v.zone, v.floor, v.wall, v.name, v.kind, v.stars, v.recognized, v.welcome, v.sign, v.facade, ownerColor, this.edit ? 'e' : windows].join('|')
+    const key = [v.id, f, v.upper.length, size, v.zone, v.floor, v.wall, v.name, v.kind, v.stars, v.recognized, v.welcome, v.sign, v.facade, ownerColor, this.edit ? 'e' : windows].join('|')
     if (key !== this.staticKey) {
       this.staticKey = key
       this.itemKey = ''
       this.n = size
       this.buildShell(v, this.edit ? null : wallItems)
+      if (moved) this.clearPeople()
       if (changed) {
-        this.clearPeople()
         this.things.prune('')
         this.folk.prune('mon:')
         dropMarks('n:', new Set(v.staff.map((s) => tagKey(s.rarity, s.star, s.level))))
@@ -150,18 +170,24 @@ export class RoomScene implements View {
         this.rig.tz = 1
       }
     }
-    const ik = `${this.edit ? 'e' : ''}${items.map((i) => (i.on ? `${i.id}${i.t}${i.x},${i.y}${i.r}` : '')).join('|')}#${v.tables.length}`
+    const ik = `${f}${this.edit ? 'e' : ''}${items.map((i) => (i.on ? `${i.id}${i.t}${i.x},${i.y}${i.r}` : '')).join('|')}#${v.tables.length}`
     if (ik !== this.itemKey) {
       const first = this.itemKey === ''
       this.itemKey = ik
-      this.L = sceneLayout({ ...v, items })
+      this.L = sceneLayout({ ...v, items }, f)
       this.placeItems(v, items)
       if (!first || changed) this.clearPeople()
     }
-    if (this.board) this.board.visible = !this.edit
+    if (this.board) this.board.visible = !this.edit && !f
     if (this.edit) return
     this.syncCustomers(v)
     this.syncStaff(v)
+    this.fresh = false
+  }
+  /** Bàn thứ i của quán, nếu nằm ở tầng đang xem */
+  private tableAt(i: number): SceneTable | undefined {
+    const id = this.view!.tables[i]?.item
+    return id === undefined ? undefined : this.L!.tables.find((t) => t.item.id === id)
   }
 
   private X = (x: number) => x - this.n / 2
@@ -175,12 +201,19 @@ export class RoomScene implements View {
     for (const o of [...this.shell.children]) free(o)
     const n = this.n
     const h = n / 2
-    const g = this.shell
+    const inner = this.shell
+    const up = this.level > 0
+    this.drop = up ? 2.5 : 0
+    // vỉa hè, đường và đồ ngoài phố: xem tầng lầu thì nằm thấp hơn sàn
+    const g = new THREE.Group()
+    g.position.y = -this.drop
+    inner.add(g)
+    this.drops.root.position.y = -this.drop
     const W = 2.3
     const road = 4
     const zone = ZONE_COLORS[v.zone]
     const [a, b] = P.KIND_COLORS[v.kind]
-    this.rig.span = { w: (n + W * 2) * 1.36, h: (n + W * 2) * 0.72 + 3.6 }
+    this.rig.span = { w: (n + W * 2) * 1.36, h: (n + W * 2) * 0.72 + 3.6 + this.drop * 0.6 }
     this.rig.reach = h + 2
     this.reach = n * 0.72 + 4
     this.lamps = [[-n * 0.2, 2.5, -n * 0.18, n * 1.05], [n * 0.2, 2.5, n * 0.16, n * 1.05]]
@@ -196,16 +229,30 @@ export class RoomScene implements View {
       if (Math.abs(t) < h) k.box(0.02, 0.004, W - 0.1, P.C.walk2, t, -0.231, h + W / 2, { r: 0 }).box(0.02, 0.004, W - 0.1, P.C.walk2, t, -0.231, -h - W / 2, { r: 0 })
       k.box(W - 0.1, 0.004, 0.02, P.C.walk2, h + W / 2, -0.231, t, { r: 0 }).box(W - 0.1, 0.004, 0.02, P.C.walk2, -h - W / 2, -0.231, t, { r: 0 })
     }
+    if (up) {
+      // tầng dưới: khối nhà lùi vào một chút dưới sàn, có dãy cửa sổ
+      const [body] = (ITEM[v.wall]?.look ?? '#F6E3BC').split(',') as [string]
+      k.box(n + 0.5, this.drop, n + 0.5, P.mix(body, '#ffffff', 0.12), 0, -0.24, 0, { r: 0 }).box(n + 0.62, 0.16, n + 0.62, P.mix(a, P.C.dark, 0.12), 0, this.drop - 0.42, 0, { r: 0 })
+      for (let i = 0; i < Math.floor(n / 2); i++) {
+        const x = -h + 1 + i * 2
+        for (const q of [-1, 1]) k.box(1.1, 1.1, 0.06, '#8fb7bd', x, 0.55, q * (h + 0.25), { r: 0 }).box(0.06, 1.1, 1.1, '#8fb7bd', q * (h + 0.25), 0.55, x, { r: 0 })
+      }
+    }
+    const street = k.mesh()
+    street.castShadow = false
+    g.add(street)
+    k.parts = []
     // nền quán và gạch
     k.box(n + 0.7, 0.23, n + 0.7, P.C.slab, 0, -0.25, 0, { r: 0.08 })
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) P.floorTile(k, v.floor, this.X(i + 0.5), this.X(j + 0.5), i, j)
     // gờ tường thấp để vẫn thấy ranh giới phòng khi tường ẩn đi, chừa ô cửa
     const cap = P.mix(a, P.C.dark, 0.12)
-    k.box(n + 0.2, 0.1, 0.12, cap, 0, 0, -h - 0.07, { r: 0 }).box(0.12, 0.1, n + 0.2, cap, -h - 0.07, 0, 0, { r: 0 }).box(0.12, 0.1, n + 0.2, cap, h + 0.07, 0, 0, { r: 0 }).box(n - 1.05, 0.1, 0.12, cap, -0.53, 0, h + 0.07, { r: 0 })
-    k.box(1.1, 0.12, 0.6, P.C.wood, h - 0.5, -0.24, h + 0.5).box(0.86, 0.025, 0.5, '#c25a3c', h - 0.5, 0.004, h - 0.3, { r: 0 }).box(0.7, 0.03, 0.34, '#e08a5a', h - 0.5, 0.004, h - 0.3, { r: 0 })
+    k.box(n + 0.2, 0.1, 0.12, cap, 0, 0, -h - 0.07, { r: 0 }).box(0.12, 0.1, n + 0.2, cap, -h - 0.07, 0, 0, { r: 0 }).box(0.12, 0.1, n + 0.2, cap, h + 0.07, 0, 0, { r: 0 }).box(up ? n + 0.2 : n - 1.05, 0.1, 0.12, cap, up ? 0 : -0.53, 0, h + 0.07, { r: 0 })
+    if (v.upper.length) P.stairs(k, h - 0.5, -h + 1, this.level < v.upper.length, cap)
+    if (!up) k.box(1.1, 0.12, 0.6, P.C.wood, h - 0.5, -0.24, h + 0.5).box(0.86, 0.025, 0.5, '#c25a3c', h - 0.5, 0.004, h - 0.3, { r: 0 }).box(0.7, 0.03, 0.34, '#e08a5a', h - 0.5, 0.004, h - 0.3, { r: 0 })
     const base = k.mesh()
     base.castShadow = false
-    g.add(base)
+    inner.add(base)
 
     this.walls = []
     const wall = (face: 0 | 1 | 2 | 3, normal: [number, number]) => {
@@ -214,7 +261,7 @@ export class RoomScene implements View {
       const glow = new Kit()
       const H = P.WALL_H
       const door = -(h - 0.5)
-      if (face === 2) {
+      if (face === 2 && !up) {
         P.wallFace(body, v.wall, -h - 0.2, door - 0.44, 0, H)
         P.wallFace(body, v.wall, door + 0.44, h + 0.2, 0, H)
         P.wallFace(body, v.wall, door - 0.44, door + 0.44, 2.05, H - 2.05)
@@ -229,7 +276,7 @@ export class RoomScene implements View {
       let last = -9
       if (face >= 2 || hung)
         for (let c = 1; c < n - 1; c++) {
-          if (taken.has(c) || c - last < 3 || (face === 2 && c > n - 3)) continue
+          if (taken.has(c) || c - last < 3 || (face === 2 && !up && c > n - 3)) continue
           last = c
           P.windowKit(body, cellX(c), a)
           glow.box(1.08, 0.84, 0.25, '#bfe0dc', cellX(c), 1.26, -0.1, { r: 0 })
@@ -273,7 +320,7 @@ export class RoomScene implements View {
       w.position.set(normal[0] * h, 0, normal[1] * h)
       w.rotation.y = [0, HALF, Math.PI, -HALF][face]!
       if (face < 2) w.add(this.onWall[face as 0 | 1].root)
-      g.add(w)
+      inner.add(w)
       this.walls.push({ g: w, n: normal, up: 1 })
     }
     wall(0, [0, -1])
@@ -314,13 +361,12 @@ export class RoomScene implements View {
       Array.from({ length: 5 }, (_, i) => ({ x: -h + (i + 0.4) * (n / 5), z: h + W + 0.7 + ((i * 7) % 5) * 0.55, r: 0.32 + (i % 3) * 0.14, y: -0.318 })).concat([{ x: -h * 0.4, z: h + 1.3, r: 0.3, y: y + 0.006 }, { x: h * 0.35, z: h + 1.75, r: 0.24, y: y + 0.006 }]),
     )
     g.add(this.wet)
-    this.buildStreet(v.zone, a)
+    this.buildStreet(v.zone, a, g)
   }
 
   /** Đồ ngoài phố theo từng khu; vật cao xếp theo cạnh để ẩn khi đứng chắn trước quán */
-  private buildStreet(zone: Zone, accent: string) {
+  private buildStreet(zone: Zone, accent: string, g: THREE.Group) {
     const h = this.n / 2
-    const g = this.shell
     this.sides = []
     const kits = ([[0, -1], [-1, 0], [0, 1], [1, 0]] as [number, number][]).map((n) => ({ n, body: new Kit(), glow: new Kit() }))
     const low = new Kit()
@@ -418,6 +464,8 @@ export class RoomScene implements View {
     this.groups.clear()
     this.leavers = []
     this.staff.clear()
+    this.hidden.clear()
+    this.fresh = true
   }
   private actor(kind: CharKind, look: number, x: number, y: number, uniform = ''): Actor {
     return { b: new Body(kind, look, uniform), x, y, path: [] }
@@ -426,10 +474,19 @@ export class RoomScene implements View {
     const L = this.L!
     const n = this.n
     const seen = new Set<number>()
+    const f = this.level
+    const away = new Map<number, Customer>()
     let q = 0
     for (const c of v.customers) {
       seen.add(c.id)
       let g = this.groups.get(c.id)
+      const at = c.state === 'queue' || c.table < 0 ? 0 : levelAt(v.tables[c.table] ?? {})
+      // khách xếp hàng đứng ngoài cửa; khách ngồi tầng khác thì không vẽ
+      if (at !== f || (f && c.state === 'queue')) {
+        away.set(c.id, c)
+        if (g && !g.up) this.climb(g)
+        continue
+      }
       if (!g) {
         const left = c.id % 2 === 0
         const members = Array.from({ length: c.size }, (_, m) => {
@@ -440,9 +497,10 @@ export class RoomScene implements View {
         g = { members, bubble: '', data: c, leaving: false, seated: false, on: false }
         this.groups.set(c.id, g)
         if (c.state !== 'queue') {
-          // mới mở cảnh: khách đã ngồi sẵn ở bàn
+          // mới mở cảnh: khách đã ngồi sẵn ở bàn; khách vừa lên lầu thì đi từ cầu thang
           g.seated = true
-          this.seat(g, c, true)
+          if (f) for (const a of members) Object.assign(a, { x: L.door.x, y: L.door.y })
+          this.seat(g, c, this.fresh || !f)
         }
       }
       if (c.state === 'queue') {
@@ -468,10 +526,33 @@ export class RoomScene implements View {
       this.groups.delete(id)
       this.leave(g, g.data.state === 'pay' || g.data.state === 'eat')
     }
+    for (const [id, c] of this.hidden) {
+      if (seen.has(id)) continue
+      const paid = c.state === 'pay' || c.state === 'eat'
+      if (f || c.state === 'queue' || !L.stairs) {
+        if (paid) this.onPay()
+        continue
+      }
+      // khách ở tầng trên ăn xong đi xuống rồi ra cửa
+      const from = L.stairs
+      const members = Array.from({ length: c.size }, (_, m) => this.actor(c.type === 'giaDinh' && m >= 2 ? 'treEm' : c.type, c.look + m * 3, from.x, from.y))
+      this.leave({ members, bubble: '', data: c, leaving: false, seated: true, on: false }, paid)
+    }
+    this.hidden = away
+  }
+  /** Khách vừa vào cửa được xếp bàn trên lầu: đi tới cầu thang rồi khuất */
+  private climb(g: Group) {
+    const L = this.L!
+    g.up = true
+    g.seated = true
+    g.bubble = ''
+    const [x, y] = landingOf(this.n)
+    const foot = { x: x + 0.5, y: y + 0.5 }
+    for (const a of g.members) a.path = [...(a.y >= this.n ? [{ x: L.door.x, y: this.n + 0.35 }] : []), L.door, ...L.route(L.door, foot), ...(L.stairs ? [L.stairs] : [])]
   }
   private seat(g: Group, c: Customer, instant: boolean) {
     const L = this.L!
-    const t = L.tables[c.table]
+    const t = this.tableAt(c.table)
     if (!t) return
     g.members.forEach((a, m) => {
       const s = t.seats[m % t.seats.length]!
@@ -480,24 +561,30 @@ export class RoomScene implements View {
         Object.assign(a, { x: s.x, y: s.y, path: [] })
         a.b.size = 1
         a.b.face = SIT[s.dir]
-      } else a.path = [{ x: L.door.x, y: this.n + 0.35 }, L.door, ...L.route(L.door, s)]
+      } else a.path = [...(this.level ? [] : [{ x: L.door.x, y: this.n + 0.35 }]), L.door, ...L.route(L.door, s)]
     })
   }
   private leave(g: Group, paid: boolean) {
     const L = this.L!
     const n = this.n
     g.leaving = true
+    const up = this.level > 0
     const still = g.data.trip && g.data.trip.hunger > 0 && g.data.trip.stops < CONFIG.trip.maxStops
     g.bubble = paid ? (g.data.patience / g.data.maxPatience > 0.4 ? 'yeu' : 'vui') : still ? 'doi' : 'gian'
     const out = g.data.id % 3 === 0 ? -1.95 : n + 1.95
     g.members.forEach((a, m) => {
       a.b.mood = paid ? 'vui' : 'gian'
       a.seat = undefined
+      if (up) {
+        a.path = [...L.route(a, L.door), ...(L.stairs ? [L.stairs] : [])]
+        return
+      }
       const y = n + 1.4 + (m % 2) * 0.45
-      a.path = [...(a.y < n ? [...L.route(a, L.door), { x: L.door.x, y: n + 0.35 }] : []), { x: L.door.x + (out < 0 ? -0.4 : 0.4), y }, { x: out, y }]
+      a.path = [...(a.y < n ? [...L.route(a.y < 2 && L.stairs ? { x: a.x, y: 2.5 } : a, L.door), { x: L.door.x, y: n + 0.35 }] : []), { x: L.door.x + (out < 0 ? -0.4 : 0.4), y }, { x: out, y }]
     })
     if (paid) this.onPay()
-    if (paid) this.pay(L.counter.x + (L.counter.r & 1 ? 0.5 : 1), L.counter.y + (L.counter.r & 1 ? 1 : 0.5), g.data.price * g.data.size)
+    if (paid && up) this.pay(g.members[0]!.x, g.members[0]!.y, g.data.price * g.data.size)
+    else if (paid) this.pay(L.counter.x + (L.counter.r & 1 ? 0.5 : 1), L.counter.y + (L.counter.r & 1 ? 1 : 0.5), g.data.price * g.data.size)
     this.leavers.push(g)
   }
 
@@ -570,6 +657,22 @@ export class RoomScene implements View {
       const index = count[s.role] ?? 0
       count[s.role] = index + 1
       const T = Math.max(1, L.tables.length)
+      const f = this.level
+      const floats = s.role === 'waiter' || s.role === 'cleaner'
+      // phục vụ và dọn bàn chia nhau các tầng, lên xuống theo việc
+      const where = s.task ? (s.task.kind === 'cook' || s.task.kind === 'pay' ? 0 : levelAt(v.tables[s.task.table] ?? {})) : floats ? index % (1 + v.upper.length) : 0
+      if (where !== f) {
+        const a = this.staff.get(s.id)
+        if (a && !a.exit) {
+          a.exit = true
+          a.data = { ...s, task: null }
+          a.taskKey = ''
+          a.way = null
+          const [x, y] = landingOf(n)
+          a.path = L.stairs ? [...L.route(a, { x: x + 0.5, y: y + 0.5 }), L.stairs] : []
+        }
+        continue
+      }
       const F = Math.max(1, L.stoves.length)
       const home =
         s.role === 'chef' ? near(L.stoves[index % F]?.spot ?? L.door, Math.floor(index / F))
@@ -578,8 +681,13 @@ export class RoomScene implements View {
         : near(L.tables[L.tables.length - 1 - (index % T)]?.spot ?? L.door, 1)
       let a = this.staff.get(s.id)
       if (!a) {
-        a = Object.assign(this.actor(s.role, s.look, home.x, home.y, v.uniform), { data: s, from: home, taskKey: '', prog: 0, home, index, way: null, pickAt: 1 })
+        const from = L.stairs && !this.fresh ? { x: landingOf(n)[0] + 0.5, y: landingOf(n)[1] + 0.5 } : home
+        a = Object.assign(this.actor(s.role, s.look, from.x, from.y, v.uniform), { data: s, from, taskKey: '', prog: 0, home, index, way: null, pickAt: 1 })
         this.staff.set(s.id, a)
+      }
+      if (a.exit) {
+        a.exit = false
+        a.path = []
       }
       a.b.look = lookOf(s.role, s.look, v.uniform)
       a.home = home
@@ -620,9 +728,9 @@ export class RoomScene implements View {
       this.t += Math.min(real, 0.1)
       if (this.edit) this.drawEdit()
       else {
-        for (const g of this.groups.values()) this.moveGroup(g, dt, real)
+        for (const [id, g] of this.groups) if (!this.moveGroup(g, dt, real) && g.up) this.groups.delete(id)
         for (let i = this.leavers.length - 1; i >= 0; i--) if (!this.moveGroup(this.leavers[i]!, dt * 1.1, real)) this.leavers.splice(i, 1)
-        for (const s of this.staff.values()) this.moveStaff(s, dt, real)
+        for (const [id, s] of this.staff) if (!this.moveStaff(s, dt, real)) this.staff.delete(id)
         this.drawFood(v)
       }
       this.street(dt, real)
@@ -658,8 +766,12 @@ export class RoomScene implements View {
   private draw(a: Actor, pose: Pose, real: number, beat = 7) {
     a.b.x = this.X(a.x)
     a.b.z = this.X(a.y)
-    a.b.y = a.y > this.n || a.x < 0 || a.x > this.n ? -0.23 : 0
+    a.b.y = a.y > this.n || a.x < 0 || a.x > this.n ? -0.23 - this.drop : this.onStairs(a)
     a.b.draw(this.folk, pose, real, this.t, beat, this.reduceMotion)
+  }
+  /** Bước lên bậc thang thì cao dần */
+  private onStairs(a: Actor) {
+    return this.L?.stairs && this.level < (this.view?.upper.length ?? 0) && a.x > this.n - 1 && a.y < 2 ? (2 - a.y) * 0.9 : 0
   }
   /** Khách đứng ngoài trời mưa thì giơ ô */
   private shelter(a: Actor, id: number) {
@@ -683,8 +795,10 @@ export class RoomScene implements View {
     if (g.bubble) this.marks.put(bubbleMat(g.bubble), this.X(a.x), a.b.y + (a.seat && !moving ? 1.5 : 1.42) + (this.reduceMotion ? 0 : Math.sin(this.t * 4 + g.data.id) * 0.03), this.X(a.y), 0.55, 0.55)
     return moving
   }
-  private moveStaff(s: StaffActor, dt: number, real: number) {
+  /** Trả về false khi người này đã lên hoặc xuống tầng khác */
+  private moveStaff(s: StaffActor, dt: number, real: number): boolean {
     const L = this.L!
+    if (s.exit && !s.path.length) return false
     const task = s.data.task
     let pose: Pose = 'dung'
     let bar = -1
@@ -698,7 +812,7 @@ export class RoomScene implements View {
       s.prog = Math.min(task.dur, s.prog + dt)
       const p = task.dur > 0 ? s.prog / task.dur : 1
       bar = p
-      const table = L.tables[task.table]
+      const table = this.tableAt(task.table)
       if (task.kind === 'cook') {
         cooking = true
         s.path = []
@@ -711,7 +825,7 @@ export class RoomScene implements View {
       } else {
         const goal = task.kind === 'pay' ? L.counterSpot : (table?.spot ?? s.home)
         if (!s.way) {
-          const get = task.kind === 'serve' ? (L.stoves[task.target % F]?.spot ?? L.counterSpot) : null
+          const get = task.kind !== 'serve' ? null : this.level ? L.door : (L.stoves[task.target % F]?.spot ?? L.counterSpot)
           s.way = get ? [s.from, ...L.route(s.from, get), ...L.route(get, goal)] : [s.from, ...L.route(s.from, goal)]
           s.pickAt = get ? length([s.from, ...L.route(s.from, get)]) / Math.max(0.01, length(s.way)) : 1
         }
@@ -730,7 +844,7 @@ export class RoomScene implements View {
         }
       }
     } else {
-      if (!s.path.length && Math.hypot(s.x - s.home.x, s.y - s.home.y) > 0.05) s.path = L.route(s, s.home)
+      if (!s.exit && !s.path.length && Math.hypot(s.x - s.home.x, s.y - s.home.y) > 0.05) s.path = L.route(s, s.home)
       if (this.walk(s, dt * 2.1, real)) pose = 'di'
     }
     if (s.data.role === 'chef' && stove && pose !== 'di') {
@@ -758,6 +872,7 @@ export class RoomScene implements View {
       this.flat.put('thanh:0', () => new Kit().box(0.62, 0.11, 0.01, P.C.dark, 0, -0.055, 0, { r: 0 }), M.compose(V.set(x, y, z), Q, S.setScalar(1)), FLAT)
       this.flat.put('thanh:1', () => new Kit().box(1, 0.06, 0.02, P.C.yellow, 0.5, -0.03, 0.01, { r: 0 }), M.compose(V.set(-0.28, 0, 0).applyQuaternion(Q).add(S.set(x, y, z)), Q, S.set(Math.max(0.02, 0.56 * bar), 1, 1)), FLAT)
     }
+    return true
   }
   private along(s: StaffActor, k: number, real: number) {
     const way = s.way!
@@ -780,7 +895,7 @@ export class RoomScene implements View {
   private drawFood(v: BranchView) {
     const L = this.L!
     v.tables.forEach((t, i) => {
-      const T = L.tables[i]
+      const T = this.tableAt(i)
       if (!T) return
       if (t.dirty) {
         const p = T.plates[Math.floor(T.plates.length / 2)]!
@@ -830,8 +945,8 @@ export class RoomScene implements View {
       }
       const s = Math.min(1, 0.15 + edge / 0.7)
       const f = t.v > 0 ? HALF : -HALF
-      this.folk.put(`xe:${t.c}`, () => P.motorbike(MOTO[t.c]!), at(this.X(t.x), -0.34, this.X(t.y), f, s * 1.12, M))
-      Object.assign(t.b, { x: this.X(t.x) - Math.sin(f) * 0.12, y: -0.34 + 0.2 * s, z: this.X(t.y), face: f, size: s })
+      this.folk.put(`xe:${t.c}`, () => P.motorbike(MOTO[t.c]!), at(this.X(t.x), -0.34 - this.drop, this.X(t.y), f, s * 1.12, M))
+      Object.assign(t.b, { x: this.X(t.x) - Math.sin(f) * 0.12, y: -0.34 - this.drop + 0.2 * s, z: this.X(t.y), face: f, size: s })
       t.b.draw(this.folk, 'ngoi', 1, this.t, 0, true)
     }
     for (const w of this.walkers) this.draw(w.a, 'dung', real)
@@ -857,7 +972,7 @@ export class RoomScene implements View {
   }
   grab(p: Point) {
     if (!this.edit) return false
-    const on = this.edit.items.filter((i) => i.on)
+    const on = this.edit.items.filter((i) => i.on && levelAt(i) === this.level)
     const w = this.wallCell(p)
     let it: Placed | undefined
     // vật cao che ô phía sau: dò từ trên xuống
@@ -898,12 +1013,14 @@ export class RoomScene implements View {
   }
   /** Lưới ô, ô trống tô xanh nhạt, ô có đồ tô đỏ nhạt, món đang chọn tô đậm theo đặt được hay không */
   private drawEdit() {
-    const e = this.edit!
     const n = this.n
+    const f = this.level
+    const stairs = !!this.view?.upper.length
+    const e = { sel: this.edit!.sel, items: this.edit!.items.filter((i) => levelAt(i) === f) }
     this.flat.put(`luoi:${n}`, () => gridKit(n), at(0, 0.02, 0, 0, 1, M), FLAT)
     const sel = e.items.find((i) => i.id === e.sel && i.on)
     if (!sel) return
-    const bad = !!layoutProblem(e.items, n)
+    const bad = !!layoutProblem(this.edit!.items, n, 99, f, stairs)
     const color = bad ? P.C.red : '#3f9a4a'
     if (groupOf(sel.t) === 'tuong') {
       const a = sel.x - n / 2 + 0.5
@@ -911,7 +1028,7 @@ export class RoomScene implements View {
       this.flat.put(`o:tuong:${bad}`, () => new Kit().box(0.98, 1.3, 0.01, color, 0, 0, 0, { r: 0 }), m, FLAT)
       return
     }
-    const used = new Set<number>()
+    const used = new Set<number>(stairs ? stairsOf(n).map(([x, y]) => y * n + x) : [])
     for (const i of e.items) {
       if (!i.on || i === sel || groupOf(i.t) === 'tuong') continue
       const [w, h] = footprint(i)

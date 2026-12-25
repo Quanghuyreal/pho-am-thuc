@@ -78,10 +78,12 @@ export function upkeep(state: GameState, p: Player): number {
   let v = 0
   const H = CONFIG.shop
   for (const l of lotsOf(state, p.id)) if (l.building) v += CONFIG.buildings[l.building].upkeep
-  for (const b of branchesOf(state, p.id)) v += (H.upkeepBase + H.upkeepPerRoom * b.room + H.upkeepPerStar * b.stars) * (1 - Math.min(0.4, branchFx(state, b).upkeep))
+  for (const b of branchesOf(state, p.id)) v += (H.upkeepBase + H.upkeepPerRoom * b.room + storeyUpkeep(b.upper.length) + H.upkeepPerStar * b.stars) * (1 - Math.min(0.4, branchFx(state, b).upkeep))
   return Math.round(v + chainFee(chainSize(state, p.id)))
 }
 export const chainFee = (n: number) => (CONFIG.shop.chainUpkeep * n * Math.max(0, n - 1)) / 2
+/** Phí mỗi ngày của `n` tầng lầu */
+export const storeyUpkeep = (n: number) => CONFIG.shop.storey.upkeep.slice(0, n).reduce((a, x) => a + x, 0)
 export const wageBill = (p: Player) => p.staff.reduce((s, x) => s + x.wage, 0)
 /** Phạt số dư âm */
 export const overdraft = (p: Player) => (p.cash < 0 ? Math.round(-p.cash * CONFIG.bank.overdraftInterest) : 0)
@@ -96,7 +98,7 @@ const LOST_TEXT: Record<LostReason, (n: number) => string> = {
 }
 export const LOST_ADVICE: Record<LostReason, string> = {
   bep: 'Thuê thêm đầu bếp, mua thêm bếp hoặc xây bếp phụ.',
-  ban: 'Mua thêm bàn ghế hoặc mở rộng phòng ăn.',
+  ban: 'Mua thêm bàn ghế, mở rộng phòng ăn hoặc xây thêm tầng.',
   don: 'Thuê thêm người dọn bàn.',
   goiMon: 'Thuê thêm phục vụ.',
   bung: 'Thuê thêm phục vụ hoặc đào tạo cho nhanh hơn.',

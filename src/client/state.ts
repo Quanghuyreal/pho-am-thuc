@@ -77,7 +77,9 @@ export const S = {
   skillFor: null as number | null,
   smash: null as null | { id: number; phase: 'san' | 'dap' | 'ok' | 'hong'; result: EnhanceResult | null; budget: number; from: { rarity: number; star: number } | null },
   /** bản nháp khi sắp xếp quán */
-  edit: null as null | { branch: number; size: number; items: Placed[]; sel: number | null; style: number | null },
+  edit: null as null | { branch: number; size: number; floor: number; items: Placed[]; sel: number | null; style: number | null; dirty: boolean },
+  /** tầng đang xem trong quán, 0 là tầng trệt */
+  floor: 0,
   welcoming: false,
   auction: null as number | null,
   auctionMin: false,

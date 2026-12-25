@@ -2,11 +2,12 @@ import { CONFIG } from './config.ts'
 import { branchLock, expandCost, stoveMax, tableMax, zoneLock } from './rules/actions.ts'
 import { minNextBid, sessionLots } from './rules/auction.ts'
 import { debtOf, interestNext, loanOn, loanTiers, monthEnd, unsecuredLeft } from './rules/bank.ts'
+import { beautyOf, itemCounts, type Beauty } from './rules/beauty.ts'
 import { priceTrend } from './rules/city.ts'
 import { forecast } from './rules/events.ts'
 import { assetSheet, committed, landTax, ranking, reputationOf, smallBoard, upkeep, wageBill } from './rules/finance.ts'
-import { branchAt, branchesOf, buildCost, extrasOf, hasSchool, isShop, landPrice, lotsOf, lotValue, staffCap, staffOf } from './rules/land.ts'
-import { openness, stoveSpeeds } from './rules/layout.ts'
+import { branchAt, branchesOf, buildCost, extrasOf, hasSchool, isShop, landPrice, lotsOf, lotValue, roomMax, staffCap, staffOf, storeyMax } from './rules/land.ts'
+import { openness, storeysOf, stoveSpeeds, styleAt, tablesAt, wholeSpace } from './rules/layout.ts'
 import { demandGrowth, isFinalStage } from './rules/pace.ts'
 import { menuSlots, recognizeMissing, shopXpNeeded, starMissing } from './rules/progress.ts'
 import { priceLevel } from './rules/restaurant.ts'
@@ -47,6 +48,8 @@ export interface BranchView {
   stars: number
   room: number
   items: Placed[]
+  /** kiểu xếp từng tầng lầu; rỗng = một tầng */
+  upper: (number | null)[]
   floor: string
   wall: string
   welcome: string
@@ -93,7 +96,7 @@ export interface LotView extends Omit<Lot, 'invested' | 'priceMul'> {
   /** giá nhà đầu tư nhỏ đang đòi cho lô này; null nếu không mua lại được */
   ask: number | null
   /** thông tin ghi trên biển hiệu; null nếu không phải quán */
-  shop: { kind: ShopKind; name: string; level: number; stars: number; room: number; recognized: boolean; reputation: number; price: number; menu: number; sign: string; facade: string } | null
+  shop: { kind: ShopKind; name: string; level: number; stars: number; room: number; storeys: number; recognized: boolean; reputation: number; price: number; menu: number; sign: string; facade: string } | null
 }
 export interface MyBranch {
   id: number
@@ -105,6 +108,7 @@ export interface MyBranch {
   xpNeed: number
   reputation: number
   yesterdayGroups: number
+  lastFull: Branch['lastFull']
   recognized: boolean
   recognizeMissing: string[]
   criticDay: number
@@ -112,6 +116,11 @@ export interface MyBranch {
   stars: number
   starMissing: string[]
   room: number
+  /** mức rộng nhất và số tầng cao nhất lô đất này cho phép */
+  roomMax: number
+  storeys: number
+  storeyMax: number
+  /** giá bước xây kế tiếp: nới phòng, hết mức thì xây thêm tầng */
   expandCost: number
   menu: string[]
   menuSlots: number
@@ -120,10 +129,17 @@ export interface MyBranch {
   tables: number
   tableMax: number
   seats: number
-  /** kiểu tự xếp đang dùng, null = tự bày tay; độ thoáng 0..1 và mức tác dụng -1..1 */
-  layout: number | null
+  /** từng tầng từ tầng trệt lên: kiểu tự xếp (null = tự bày tay), số bàn, độ thoáng 0..1 và mức tác dụng -1..1 */
+  halls: { style: number | null; tables: number; open: number; mood: number }[]
+  upper: (number | null)[]
+  /** độ thoáng của cả quán */
   open: number
   mood: number
+  floor: string
+  wall: string
+  /** đồ cho điểm đẹp đang bày, và độ đẹp tính ra */
+  decor: Record<string, number>
+  beauty: Beauty
   bigTable: boolean
   stoves: number[]
   stoveMax: number
@@ -196,17 +212,18 @@ export const publicStaff = (s: Staff): PublicStaff => ({ id: s.id, name: s.name,
 export function branchView(state: GameState, id: number): BranchView | null {
   const b = state.branches.find((x) => x.id === id)
   if (!b) return null
-  const { owner, lot, name, kind, level, recognized, stars, room, items, floor, wall, welcome, uniform, sign, facade, menu, tables, customers } = b
-  return { id, owner, lot, name, kind, level, recognized, stars, room, items, floor, wall, welcome, uniform, sign, facade, menu, tables, customers, reputation: Math.round(b.reputation * 10) / 10, zone: state.lots[lot]!.zone, staff: staffOf(state, id).map(publicStaff) }
+  const { owner, lot, name, kind, level, recognized, stars, room, items, upper, floor, wall, welcome, uniform, sign, facade, menu, tables, customers } = b
+  return { id, owner, lot, name, kind, level, recognized, stars, room, items, upper, floor, wall, welcome, uniform, sign, facade, menu, tables, customers, reputation: Math.round(b.reputation * 10) / 10, zone: state.lots[lot]!.zone, staff: staffOf(state, id).map(publicStaff) }
 }
 
 const cent = (v: number) => Math.round(v * 100) / 100
 function myBranch(state: GameState, b: Branch): MyBranch {
   const e = extrasOf(state, b)
+  const decor = itemCounts(b.items)
   return {
-    id: b.id, lot: b.lot, name: b.name, kind: b.kind, level: b.level, xp: Math.round(b.xp), xpNeed: Math.round(shopXpNeeded(b.level)), reputation: b.reputation, yesterdayGroups: b.yesterdayGroups,
-    recognized: b.recognized, recognizeMissing: recognizeMissing(b), criticDay: b.criticDay, criticWait: b.criticWait, stars: b.stars, starMissing: starMissing(b), room: b.room, expandCost: expandCost(state, b),
-    menu: b.menu, menuSlots: menuSlots(b), priceMul: b.priceMul, delegated: b.delegated, tables: b.tables.length, tableMax: tableMax(b), seats: b.tables.reduce((a, t) => a + t.seats, 0), layout: b.autoLayout, ...openness(b.items, b.room),
+    id: b.id, lot: b.lot, name: b.name, kind: b.kind, level: b.level, xp: Math.round(b.xp), xpNeed: Math.round(shopXpNeeded(b.level)), reputation: b.reputation, lastFull: b.lastFull ?? null, yesterdayGroups: b.yesterdayGroups,
+    recognized: b.recognized, recognizeMissing: recognizeMissing(b), criticDay: b.criticDay, criticWait: b.criticWait, stars: b.stars, starMissing: starMissing(b), room: b.room, roomMax: roomMax(state.lots[b.lot]!), storeys: storeysOf(b), storeyMax: storeyMax(state.lots[b.lot]!), expandCost: expandCost(state, b),
+    menu: b.menu, menuSlots: menuSlots(b), priceMul: b.priceMul, delegated: b.delegated, tables: b.tables.length, tableMax: tableMax(b), seats: b.tables.reduce((a, t) => a + t.seats, 0), halls: Array.from({ length: storeysOf(b) }, (_, f) => ({ style: styleAt(b, f), tables: tablesAt(b.items, f), ...openness(b.items, b.room, f) })), ...wholeSpace(b), floor: b.floor, wall: b.wall, decor, upper: b.upper, beauty: beautyOf(b, decor),
     bigTable: b.tables.some((t) => t.seats >= CONFIG.customers.familySeats), stoves: stoveSpeeds(b), stoveMax: stoveMax(state, b), staffCap: staffCap(b),
     extras: { kitchen: e.kitchen, garden: e.garden, parking: e.parking, takeaway: e.takeaway.length }, stats: b.stats,
   }
@@ -241,9 +258,9 @@ export function viewFor(state: GameState, you: number): ClientView {
     lots: state.lots.map((l) => {
       const b = isShop(l.building) ? branchAt(state, l.id) : undefined
       return {
-        id: l.id, x: l.x, y: l.y, zone: l.zone, owner: l.owner, building: l.building, start: l.start, protectedUntil: l.protectedUntil, price: landPrice(state, l), value: lotValue(state, l),
+        id: l.id, x: l.x, y: l.y, zone: l.zone, size: l.size, owner: l.owner, building: l.building, start: l.start, protectedUntil: l.protectedUntil, price: landPrice(state, l), value: lotValue(state, l),
         density: Math.round(l.density * grow * 10) / 10, income: l.income, trend: cent(priceTrend(l)), pledged: l.owner === you && !!loanOn(p, l.id), branchId: b?.id ?? null, ask: l.owner !== null && state.players[l.owner]!.small !== null ? askPrice(state, l) : null,
-        shop: b ? { kind: b.kind, name: b.name, level: b.level, stars: b.stars, room: b.room, recognized: b.recognized, reputation: Math.round(b.reputation * 10) / 10, price: cent(priceLevel(state.players[b.owner]!, b)), menu: b.menu.length, sign: b.sign, facade: b.facade } : null,
+        shop: b ? { kind: b.kind, name: b.name, level: b.level, stars: b.stars, room: b.room, storeys: storeysOf(b), recognized: b.recognized, reputation: Math.round(b.reputation * 10) / 10, price: cent(priceLevel(state.players[b.owner]!, b)), menu: b.menu.length, sign: b.sign, facade: b.facade } : null,
       }
     }),
     me: {

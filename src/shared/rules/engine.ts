@@ -23,7 +23,7 @@ import { dailyMood, fairWageOf, hireStaff, poachFee, randomName, randomSkills, r
 import { checkSupport } from './support.ts'
 import { tickTakeovers } from './takeover.ts'
 
-export const STATE_VERSION = 5
+export const STATE_VERSION = 6
 const T = CONFIG.time
 
 export interface PlayerSetup {
@@ -89,6 +89,8 @@ function settle(state: GameState, i: number, s: PlayerSetup & { kind?: ShopKind 
   dropCache(state)
   l.owner = i
   l.start = true
+  // lô khởi đầu của ai cũng rộng như nhau
+  l.size = CONFIG.land.sizes.start
   const kind = s.kind ?? s.cuisine!
   l.building = isSnack(kind) ? 'snack' : 'branch'
   const b = makeBranch(state, i, l.id, s.shop!, kind)

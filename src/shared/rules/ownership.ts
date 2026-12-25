@@ -3,7 +3,7 @@ import { isSnack, SNACK_DISHES } from '../data/dishes.ts'
 import { ITEM } from '../data/shop.ts'
 import type { Branch, GameState, Lot } from '../types.ts'
 import { gainXp } from './investor.ts'
-import { branchAt, branchesOf } from './land.ts'
+import { branchAt, branchesOf, staffCap } from './land.ts'
 import { bestMenu, dishFits } from './progress.ts'
 import { dropCache } from './restaurant.ts'
 import { noteLevel } from './unlock.ts'
@@ -16,7 +16,7 @@ export function sendHome(state: GameState, player: number, lost: Branch) {
   for (const s of p.staff) {
     if (s.branchId !== lost.id) continue
     s.task = null
-    const h = homes.sort((a, b) => count.get(a.id)! - CONFIG.staff.cap[a.room]! - (count.get(b.id)! - CONFIG.staff.cap[b.room]!))[0]
+    const h = homes.sort((a, b) => count.get(a.id)! - staffCap(a) - (count.get(b.id)! - staffCap(b)))[0]
     if (!h) continue
     s.branchId = h.id
     count.set(h.id, count.get(h.id)! + 1)

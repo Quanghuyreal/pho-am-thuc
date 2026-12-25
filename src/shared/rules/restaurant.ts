@@ -3,9 +3,10 @@ import { DISH, isSnack } from '../data/dishes.ts'
 import type { FxKey } from '../data/skills.ts'
 import type { Branch, Customer, CustomerType, DayStats, GameState, LostReason, Player, Staff, Task, Trip, Walker, Zone } from '../types.ts'
 import { fairPrice, menuFit, mixOf, takeawayIncome, taste, tierOf } from './city.ts'
+import { beautyOf, itemCounts } from './beauty.ts'
 import { eventEffects } from './events.ts'
 import { dropIndex, extrasOf, hasSchool, indexKey, staffOf, type Extras } from './land.ts'
-import { openness, seating, stoveSpeeds } from './layout.ts'
+import { levelAt, seating, stoveSpeeds, wholeSpace } from './layout.ts'
 import { demandGrowth, repMul } from './pace.ts'
 import { addShopXp } from './progress.ts'
 import { rnd, rndInt, rndWeighted } from './rng.ts'
@@ -23,7 +24,7 @@ const ZONES = Object.keys(CONFIG.zones) as Zone[]
 
 export const emptyStats = (): DayStats => ({
   served: 0, groups: 0, revenue: 0, takeaway: 0, ingredients: 0, wages: 0, upkeep: 0, tax: 0, interest: 0, other: 0,
-  lost: { ban: 0, don: 0, goiMon: 0, bep: 0, bung: 0, thuNgan: 0 }, dishes: {}, sat: 0, tripIn: {}, tripOut: {}, tripKept: 0,
+  lost: { ban: 0, don: 0, goiMon: 0, bep: 0, bung: 0, thuNgan: 0 }, dishes: {}, sat: 0, tripIn: {}, tripOut: {}, tripKept: 0, busy: 0, packed: 0,
 })
 
 interface Worker {
@@ -48,6 +49,8 @@ interface BranchCache {
   maxSeats: number
   /** độ thoáng, -1 rất chật tới 1 thoáng đẹp */
   space: number
+  /** độ đẹp 0..1 */
+  beauty: number
   school: boolean
   cleaner: boolean
   cashier: boolean
@@ -192,7 +195,7 @@ function buildBranch(state: GameState, b: Branch): BranchCache {
   return {
     b, owner, staff, managers, extras, garden: Math.min(extras.garden, CONFIG.buildingEffect.maxStack), fx, stoves,
     speedMul: 1 + managerBonus(managers) + fx.lead, kitchenMul: 1 + CONFIG.buildingEffect.kitchenSpeed * Math.min(extras.kitchen, CONFIG.buildingEffect.maxStack),
-    patience: 1 + (waiters ? wp / waiters : 0) + fx.patience + seat.comfort, price: priceLevel(owner, b), maxSeats: seat.tables.reduce((m, t) => Math.max(m, t.seats), 0), space: openness(b.items, b.room).mood,
+    patience: 1 + (waiters ? wp / waiters : 0) + fx.patience + seat.comfort, price: priceLevel(owner, b), maxSeats: seat.tables.reduce((m, t) => Math.max(m, t.seats), 0), space: wholeSpace(b).mood, beauty: beautyOf(b, itemCounts(b.items)).share,
     school: hasSchool(state, owner), cleaner, cashier, ready: chef && waiters > 0 && !owner.bankrupt && b.menu.length > 0 && stoves.length > 0 && b.tables.length > 0, rate: [0, 0, 0, 0], total: 0, stale: false,
     income: [50, 50, 50, 50], fit: fitTable(b, priceLevel(owner, b)), tier: tierOf(b), pull: 0, free: false, cheapest: b.menu.reduce((m, d) => Math.min(m, dishPrice(owner, d, b)), Infinity),
   }
@@ -424,10 +427,10 @@ export function satisfaction(q: { quality: number; wait: number; priceRatio: num
 function payUp(state: GameState, c: BranchCache, k: Customer) {
   const { b, owner: p, fx } = c
   const def = C.types[k.type]
-  const extra = fx.sat + (k.type === 'giaDinh' ? fx.satFamily : k.type === 'sanhAn' ? fx.satGourmet : k.type === 'khachVoi' ? fx.satRush : 0) + Math.min(CONFIG.shop.moodCap, spaceSat(c.space, k.type))
+  const extra = fx.sat + (k.type === 'giaDinh' ? fx.satFamily : k.type === 'sanhAn' ? fx.satGourmet : k.type === 'khachVoi' ? fx.satRush : 0) + Math.min(CONFIG.shop.moodCap, spaceSat(c.space, k.type) + CONFIG.shop.beauty.sat * c.beauty)
   const sat = satisfaction({ quality: k.quality, wait: Math.max(0, k.patience / k.maxPatience), priceRatio: k.price / DISH[k.dish]!.price / fairPrice(k.trip.income), garden: c.garden, type: k.type, fx: extra })
   // mỗi bậc Sao Bếp Vàng cộng thêm xu trên từng suất
-  let money = Math.round(k.price * k.size * (1 + fx.bill + spaceBill(c.space, k.type) + (sat > 0.65 ? def.tip + fx.tip : 0))) + b.stars * CONFIG.shop.star.perServing * k.size
+  let money = Math.round(k.price * k.size * (1 + fx.bill + spaceBill(c.space, k.type) + CONFIG.shop.beauty.bill * c.beauty + (sat > 0.65 ? def.tip + fx.tip : 0))) + b.stars * CONFIG.shop.star.perServing * k.size
   if (k.reg !== undefined) money += regularPaid(state, p, k.reg, sat, money)
   p.cash += money
   p.served += k.size
@@ -467,7 +470,10 @@ function assign(c: BranchCache, w: Worker, cooks: number, ingredient: number): b
   const TT = CONFIG.staff.taskTime
   const sp = w.speed * c.speedMul
   const f = (k: FxKey) => w.fx[k] ?? 0
-  const start = (kind: Task['kind'], target: number, table: number, dur: number) => {
+  // lên lầu ghi món, bưng món, dọn bàn thì lâu hơn; nấu và tính tiền ở tầng trệt
+  const start = (kind: Task['kind'], target: number, table: number, time: number) => {
+    const f = kind === 'cook' || kind === 'pay' ? 0 : levelAt(b.tables[table] ?? {})
+    const dur = time * (1 + CONFIG.shop.storey.slow * f)
     w.s.task = { kind, target, table, t: 0, dur }
     return true
   }
@@ -611,7 +617,8 @@ function tickBranch(state: GameState, c: BranchCache, dt: number, ev: ReturnType
     for (let i = 0; i < b.tables.length; i++) {
       const t = b.tables[i]!
       if (t.customer !== null || t.dirty || t.seats < k.size) continue
-      if (ti < 0 || t.seats < b.tables[ti]!.seats) ti = i
+      // cùng cỡ thì ngồi tầng thấp trước
+      if (ti < 0 || t.seats < b.tables[ti]!.seats || (t.seats === b.tables[ti]!.seats && levelAt(t) < levelAt(b.tables[ti]!))) ti = i
     }
     if (ti < 0) continue
     k.table = ti
@@ -620,6 +627,11 @@ function tickBranch(state: GameState, c: BranchCache, dt: number, ev: ReturnType
     k.patience = Math.min(k.maxPatience, k.patience + k.maxPatience * C.patienceRefill)
     b.tables[ti]!.customer = k.id
   }
+
+  let used = 0
+  for (const t of b.tables) if (t.customer !== null || t.dirty) used++
+  if (b.tables.length) b.stats.busy += (dt * used) / b.tables.length
+  if (used === b.tables.length) b.stats.packed += dt
 
   let cooks = 0
   for (const w of c.staff) if (w.s.task?.kind === 'cook') cooks++
@@ -683,6 +695,7 @@ export function closeBranches(state: GameState) {
       t.claimed = false
     }
     for (const s of staffOf(state, b.id)) s.task = null
+    b.lastFull = [Math.min(1, b.stats.busy / CONFIG.time.openSeconds), Math.min(1, b.stats.packed / CONFIG.time.openSeconds), b.stats.lost.ban + b.stats.lost.don]
     b.yesterdayGroups = b.stats.groups + Math.round(Object.values(b.stats.lost).reduce((a, n) => a + n, 0) / 1.7)
   }
 }

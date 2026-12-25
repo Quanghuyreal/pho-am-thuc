@@ -12,7 +12,7 @@ import type { Feature } from '../../shared/types.ts'
 import { S, type PanelId } from '../state.ts'
 import { esc } from './html.ts'
 import { ICON } from './icons.ts'
-import { free, act, badge, kindLow, kindName, lockText, lotName } from './bits.ts'
+import { free, act, badge, kindLow, kindName, lockText, lotName, sizeText } from './bits.ts'
 import { lockWarning, touches } from './map.ts'
 import { rankTable } from './report.ts'
 import { QUALITY_NAMES } from '../three/stage.ts'
@@ -46,7 +46,7 @@ export function navBar(v: ClientView): string {
   const room = v.branches.filter((b) => b.menu.length < b.menuSlots)
   const money = free(v)
   const dish = room.filter((b) => DISHES.some((d) => dishFits(b, d.id) && !v.me.owned.includes(d.id) && !dishLock(b, d) && dishCost(v, d.id) <= money)).length
-  const star = v.branches.filter((b) => !isSnack(b.kind) && (b.recognized ? !b.starMissing.length && b.stars < CONFIG.shop.star.max : !b.recognizeMissing.length && !b.criticDay && b.criticWait <= v.day && b.level >= CONFIG.shop.recognize.level)).length
+  const star = v.branches.filter((b) => !isSnack(b.kind) && (b.recognized ? !b.starMissing.length : !b.recognizeMissing.length && !b.criticDay && b.criticWait <= v.day && b.level >= CONFIG.shop.recognize.level)).length
   const dots: Partial<Record<PanelId, number>> = { nhansu: sad, thucdon: dish, cuahang: star, nganhang: (v.me.overdue ? 1 : 0) + v.me.loans.filter((l) => l.warned).length }
   const need: Partial<Record<PanelId, Feature>> = { bando: 'banDo', cuahang: 'cuaHang', nganhang: 'moRong' }
   const lock = (k: PanelId) => need[k] && v.me.locks[need[k]!]
@@ -134,7 +134,7 @@ function board(v: ClientView, a: AuctionView, all: AuctionView[], hit: boolean) 
   const jump = Math.ceil((a.price * 1.25) / 10) * 10
   const list = all.length < 2 ? '' : `<div class="lots">${all.map((x) => `<button class="${x.id === a.id ? 'on' : ''}" data-do="pickauction" data-id="${x.id}"><span>${lotName(v.lots[x.lot]!)}</span><b>${num(x.price)}</b><span class="small">${x.leader === v.you ? 'bạn dẫn' : x.leader === null ? 'chưa ai' : esc(v.players[x.leader]!.name)}, ${Math.ceil(x.endsIn)} giây</span></button>`).join('')}</div>`
   return `<div class="woodboard auction ${list ? 'many' : ''}" role="dialog" aria-label="Đấu giá">${list}<div class="deal"><div class="row top" style="align-items:flex-start"><div class="gavel ${hit && !S.settings.still ? 'hit' : ''}">${ICON.bua}</div><div class="grow"><h2>Lô ${lotName(l)}</h2></div><button class="ghost" style="color:inherit" data-do="auctionmin" aria-label="Thu nhỏ sàn đấu giá">✕</button></div>
-    <div class="about"><div class="soft">${from(v, a)}Giá khởi điểm ${xu(a.startPrice)}.</div>${lockWarning(v, l)}</div>
+    <div class="about"><div class="soft">${from(v, a)}Giá khởi điểm ${xu(a.startPrice)}.</div><div><b>Diện tích</b> ${sizeText(l).toLowerCase()}.</div>${lockWarning(v, l)}</div>
     <div class="bidbox"><div class="row sp"><div class="price">${xu(a.price)}</div><div class="right">${a.leader === null ? 'Chưa ai trả giá' : `${badge(v, a.leader)} ${lead ? '<b>Bạn đang dẫn đầu</b>' : esc(v.players[a.leader]!.name)}`}</div></div>
     <div class="clock"><i style="width:${(a.endsIn / CONFIG.auction.seconds) * 100}%"></i></div>
     <div class="soft">Còn ${Math.ceil(a.endsIn)} giây. Bạn có ${xu(cash)}${held ? `, đã trừ ${xu(held)} giữ chỗ cho lô khác` : ''}.</div>
@@ -201,15 +201,16 @@ function guideModal() {
     ${li('Bạn là ông bà chủ, không phải phục vụ.', 'Nhân viên tự nấu, bưng, dọn, thu tiền. Bạn quyết định thuê ai, trả lương bao nhiêu, bán món gì, giá nào, xây gì và mua đất ở đâu.')}
     ${li('Mỗi ngày có hai phần.', 'Mở cửa 2 phút: khách vào ăn, bạn theo dõi, tuyển người, đổi giá, lên kế hoạch. Đóng cửa 1 phút: xem báo cáo, mua đất, đấu giá, xây dựng, đào tạo.')}
     ${li('Món ăn.', 'Mỗi nhà hàng theo một hướng ẩm thực với 100 món, học dần bằng xu. Món đã học dùng chung cho mọi quán cùng hướng. Món trung lưu mở từ cấp 8, món sang trọng mở khi quán được công nhận.')}
-    ${li('Cấp quán và Sao Bếp Vàng.', 'Phục vụ khách thì quán lên cấp, tối đa cấp 20. Đủ cấp 15 và danh tiếng 4,0 thì mời nhà phê bình đến công nhận. Sau đó lên cấp 20, mở rộng hết phòng và có đủ xu thì lên Sao Bếp Vàng, tối đa 10 sao.')}
+    ${li('Cấp quán và Sao Bếp Vàng.', 'Phục vụ khách thì quán lên cấp, tối đa cấp 20. Đủ cấp 15 và danh tiếng 4,0 thì mời nhà phê bình đến công nhận. Sau đó lên cấp 20 và có đủ xu thì lên Sao Bếp Vàng, tối đa 10 sao.')}
     ${li('Nhân viên và đập thẻ.', 'Bậc từ C, B, A, S, SS, SSS đến SSS+. Mỗi bậc có 5 sao, lên sao bằng xu. Đủ 5 sao thì đập thẻ để lên bậc: thất bại chỉ mất xu và lần sau tỉ lệ cao hơn. Nâng cấp xong thì lương hợp lý cũng tăng.')}
-    ${li('Cửa hàng và sắp xếp.', 'Mua bộ bàn ghế và bếp để đón được nhiều khách hơn, rồi nâng cấp tại chỗ cho đẹp hơn. Xếp dày thì có thêm bàn, thoáng đẹp thì khách chi nhiều hơn: bấm Sắp xếp để xem kiểu nào hợp khu của bạn, hoặc tự kéo đồ đến chỗ mình thích.')}
+    ${li('Cửa hàng và sắp xếp.', 'Mua bộ bàn ghế và bếp để đón được nhiều khách hơn, rồi nâng cấp tại chỗ cho đẹp hơn. Xếp dày thì có thêm bàn, thoáng đẹp thì khách chi nhiều hơn: bấm Sắp xếp để xem kiểu nào hợp khu của bạn, hoặc tự kéo đồ đến chỗ mình thích. Đồ trang trí làm khách trả thêm tới 8%: mỗi món ghi sẵn lời thêm bao nhiêu xu mỗi ngày.')}
+    ${li('Xây thêm tầng.', 'Phòng rộng hết mức của lô thì xây lên tầng, làm lúc đóng cửa. Bếp, quầy và tủ lạnh ở tầng 1, các tầng trên bày bàn và đồ trang trí, mỗi tầng một kiểu xếp. Trước khi xây, xem bàn kín bao nhiêu phần trăm thời gian: quán vắng thì xây thêm chỉ tốn phí.')}
     ${li('Mở dần theo cấp.', 'Cửa hàng, bản đồ, nâng sao, mở thêm quán, khu đặc biệt và thâu tóm mở lần lượt khi nhà hàng đầu tiên lên cấp. Máy cũng theo đúng mốc đó. Muốn có đủ ngay thì chọn Mở hết từ đầu lúc tạo ván.')}
     ${li('Mục tiêu.', 'Thẻ ở góc trên bên trái luôn chỉ một việc đáng làm nhất lúc này. Bấm vào để mở đúng chỗ, làm xong có thưởng xu.')}
-    ${li('Cấp nhà đầu tư và kim cương.', 'Phục vụ khách, mở quán, học món, nâng nhân viên đều cho điểm. Lên cấp thì nhận kim cương. Kim cương chỉ mua đồ làm đẹp, không đổi được ra xu và không làm quán mạnh hơn.')}
+    ${li('Cấp nhà đầu tư và kim cương.', 'Phục vụ khách, mở quán, học món, nâng nhân viên đều cho điểm. Lên cấp thì nhận kim cương. Kim cương chỉ mua đồ làm đẹp, không đổi được ra xu. Món trang trí bằng kim cương cũng chỉ ngang món mua bằng xu.')}
     ${li('Khách quen.', 'Có 24 vị khách có tên và món ruột riêng. Phục vụ tốt nhiều lần thì họ ghé thường hơn, rủ bạn, kể chuyện và tặng quà kỷ niệm. Xem sổ khách quen ở nút cấp trên thanh trên cùng.')}
     ${li('Đọc điểm nghẽn.', 'Báo cáo cho biết khách bỏ về vì bếp, bàn, dọn bàn hay phục vụ. Sửa đúng chỗ đó trước.')}
-    ${li('Đất đai.', `Ngoại ô và khu phố: mua lô kề với đất mình, nhiều người cùng muốn thì đấu giá. Trung tâm, khu hành chính, khu nhà giàu: chỉ bán qua phiên đấu giá ${CONFIG.auction.everyDays} ngày một lần, ai cũng dự được, nhưng phải đủ điều kiện mới xây được. Muốn lô của đối thủ thì đề nghị thâu tóm với giá gấp đôi; mỗi chủ đất chỉ nhận một đề nghị mỗi ${CONFIG.takeover.targetDays} ngày.`)}
+    ${li('Đất đai.', `Ngoại ô và khu phố: mua lô kề với đất mình, nhiều người cùng muốn thì đấu giá. Trung tâm, khu hành chính, khu nhà giàu: chỉ bán qua phiên đấu giá ${CONFIG.auction.everyDays} ngày một lần, ai cũng dự được, nhưng phải đủ điều kiện mới xây được. Lô lớn cho phòng rộng sớm nhưng chỉ xây 2 tầng, lô vừa 3 tầng, lô nhỏ phòng hẹp mà lên được 4 tầng. Muốn lô của đối thủ thì đề nghị thâu tóm với giá gấp đôi; mỗi chủ đất chỉ nhận một đề nghị mỗi ${CONFIG.takeover.targetDays} ngày.`)}
     ${li('Nhà đầu tư nhỏ.', `Họ có tối đa ${CONFIG.small.maxShops} quán và không tranh ngôi đầu. Quán của họ kề đất bạn thì hỏi mua lại được, mỗi ${CONFIG.small.cooldownDays} ngày một quán, giữ nguyên cấp, đồ đạc và nhân viên. Quán đang khó khăn thì đòi giá mềm hơn.`)}
     ${li('Mỗi khu một kiểu khách.', 'Khu sinh viên đông mà ít tiền, khu nhà giàu vắng mà tiêu nhiều. Mở Bản đồ, bấm các lớp Mật độ, Thu nhập, Giá đất để so từng lô. Tin quy hoạch báo trước chỗ sắp đông lên hoặc vắng đi, nhưng dự án có thể bị hủy.')}
     ${li('Khách đi nhiều quán.', `Khách ăn xong còn đói và còn tiền thì đi tiếp, nhiều nhất ${CONFIG.trip.maxStops} quán. Mở quán món phụ gần quán chính để giữ khách trong chuỗi của mình.`)}
