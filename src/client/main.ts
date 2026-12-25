@@ -3,7 +3,7 @@ import { CONFIG } from '../shared/config.ts'
 import { DISH, type Cuisine } from '../shared/data/dishes.ts'
 import type { LobbyView, Live, SavedGame, VoteKind } from '../shared/protocol.ts'
 import { ITEM } from '../shared/data/shop.ts'
-import { arrange, groupOf, placeLoose, roomSize } from '../shared/rules/layout.ts'
+import { groupOf, placeLoose, roomSize, tableCap } from '../shared/rules/layout.ts'
 import { FEATURE_INFO, FEATURES } from '../shared/rules/unlock.ts'
 import { cityHour, shiftOf } from '../shared/rules/pace.ts'
 import { enhanceCost } from '../shared/rules/staff.ts'
@@ -25,7 +25,7 @@ import { bankState, loanAt } from './ui/bank.ts'
 import { current, lockText } from './ui/bits.ts'
 import { goalPlace } from './ui/goalnav.ts'
 import { nearLots } from './ui/map.ts'
-import { arrangeBar } from './ui/arrange.ts'
+import { arrangeBar, styled } from './ui/arrange.ts'
 import { homeScreen, lobbyScreen, smallMax } from './ui/home.ts'
 import { auctionBoard, eventBar, modals, navBar, settingsModal, topBar } from './ui/overlays.ts'
 import { PANELS } from './ui/panels.ts'
@@ -168,7 +168,7 @@ function render(force = false) {
     if (S.panel) morph($('panel'), PANELS[S.panel](v), force)
     $('weather').className = v.event?.type === 'muaBao' ? 'rain' : v.event?.type === 'leHoi' ? 'flags' : ''
     const popup = S.skillFor !== null ? skillModal(v) : S.smash ? smashModal(v) : ''
-    morph($('over'), (S.edit ? arrangeBar() : '') + auctionBoard(v) + (S.edit || popup || (S.panel && innerWidth < 760) ? '' : coach(v)) + popup + modals(v), force)
+    morph($('over'), (S.edit ? arrangeBar(v) : '') + auctionBoard(v) + (S.edit || popup || (S.panel && innerWidth < 760) ? '' : coach(v)) + popup + modals(v), force)
     morph($('front'), '')
   } else {
     morph($('over'), S.modal ? settingsModal(false) : '')
@@ -285,7 +285,8 @@ function editChanged(custom = true) {
 /** Số món mỗi loại được bày trong phòng này */
 function editMax(): Record<string, number> {
   const b = S.view!.branches.find((x) => x.id === S.edit!.branch)!
-  return { ban: b.tableMax, bep: b.stoveMax, san: CONFIG.shop.floorDecorMax[b.room]!, tuong: CONFIG.shop.wallDecorMax[b.room]! }
+  // tự bày tay thì được tới số bàn của kiểu dày nhất, độ thoáng tính theo cách bày thật
+  return { ban: tableCap(b.room, null), bep: b.stoveMax, san: CONFIG.shop.floorDecorMax[b.room]!, tuong: CONFIG.shop.wallDecorMax[b.room]! }
 }
 function startEdit() {
   const b = S.live?.branch
@@ -667,6 +668,7 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
   more: () => (S.more += 12),
   branchfilter: (d) => ((S.branchFilter = d.k as typeof S.branchFilter), (S.more = 12)),
   menutab: (d) => ((S.menuTab = d.k as typeof S.menuTab), (S.more = 12), toTop()),
+  settier: (d) => (S.setTier = Number(d.k)),
   gostore: (d) => {
     S.store = d.k as typeof S.store
     S.confirm = ''
@@ -725,18 +727,12 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
   },
   edittemplate: (d) => {
     const e = S.edit!
-    const max = editMax()
-    const used: Record<string, number> = {}
     // giống hệt cách máy chủ tự sắp xếp, nên hình xem trước là hình thật
-    for (const i of e.items) {
-      const g = groupOf(i.t)!
-      used[g] = (used[g] ?? 0) + 1
-      i.on = used[g]! <= (max[g] ?? 99)
-    }
-    e.items = arrange(e.items, e.size, Number(d.i))
+    const b = S.view!.branches.find((x) => x.id === e.branch)!
+    e.items = styled(b, e.items, e.size, Number(d.i))
     e.sel = null
-    editChanged()
     e.style = Number(d.i)
+    editChanged(false)
   },
   editcancel: () => stopEdit(),
   editsave: async () => {

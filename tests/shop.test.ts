@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { CONFIG } from '../src/shared/config.ts'
-import { ITEM, SHOP, SHOP_GROUPS, STYLE_GROUPS } from '../src/shared/data/shop.ts'
-import { applyAction, stoveMax, tableMax } from '../src/shared/rules/actions.ts'
-import { arrange, footprint, groupOf, LAYOUTS, layoutProblem, placeLoose, roomSize } from '../src/shared/rules/layout.ts'
-import { satisfaction } from '../src/shared/rules/restaurant.ts'
+import { ITEM, nextTier, setId, SHOP, SHOP_GROUPS, STYLE_GROUPS } from '../src/shared/data/shop.ts'
+import { applyAction, itemCost, stoveMax, tableMax, upgradeCost } from '../src/shared/rules/actions.ts'
+import { arrange, footprint, groupOf, LAYOUTS, layoutProblem, openness, placeLoose, roomSize, seating, tableCap } from '../src/shared/rules/layout.ts'
+import { satisfaction, spaceBill, spaceSat } from '../src/shared/rules/restaurant.ts'
 import type { Placed } from '../src/shared/types.ts'
+import { viewFor } from '../src/shared/view.ts'
 import { forceClosed, game, grow, seconds, toClosed } from './helpers.ts'
 
 const rich = () => {
@@ -12,29 +13,63 @@ const rich = () => {
   s.players[0]!.cash = 1e8
   s.players[0]!.gems = 500
   const b = s.branches[0]!
-  const buy = (item: string, n?: number) => applyAction(s, 0, { type: 'buyItem', branch: b.id, item, n })
+  const buy = (item: string) => applyAction(s, 0, { type: 'buyItem', branch: b.id, item })
   return { s, p: s.players[0]!, b, buy }
 }
 const copy = (l: Placed[]) => l.map((i) => ({ ...i }))
 
 describe('cửa hàng', () => {
-  it('đủ 12 nhóm; đồ mua bằng kim cương chỉ là đồ làm đẹp', () => {
-    expect(Object.keys(SHOP_GROUPS).length).toBe(12)
+  it('đủ 11 nhóm; đồ mua bằng kim cương chỉ là đồ làm đẹp', () => {
+    expect(Object.keys(SHOP_GROUPS).length).toBe(11)
     for (const g of Object.keys(SHOP_GROUPS)) expect(SHOP.filter((x) => x.group === g).length, g).toBeGreaterThanOrEqual(3)
     for (const x of SHOP) {
       expect((x.xu === undefined) !== (x.gem === undefined), x.id).toBe(true)
       if (x.gem) expect(['san', 'tuong', ...STYLE_GROUPS]).toContain(x.group)
     }
   })
-  it('bàn và ghế quyết định chỗ ngồi: bàn không có ghế thì không ngồi được', () => {
+  it('bàn bán theo bộ, mua về là đủ ghế; giá bộ gỗ bằng bàn cộng ghế gỗ trước đây', () => {
     const { b, buy } = rich()
     const seats = () => b.tables.reduce((a, t) => a + t.seats, 0)
     expect(seats()).toBe(4)
     expect(buy('banVuong').ok).toBe(true)
-    expect(seats()).toBe(4)
-    expect(buy('gheGo', 4).ok).toBe(true)
     expect(seats()).toBe(8)
     expect(b.tables.some((t) => t.seats === 4)).toBe(true)
+    expect([2, 4, 6].map((n) => ITEM[setId(n, 1)]!.xu)).toEqual([45 + 2 * 14, 100 + 4 * 14, 190 + 6 * 14])
+    expect(SHOP.some((x) => x.name.startsWith('Ghế'))).toBe(false)
+  })
+  it('nâng cấp chỉ trả phần chênh lệch, giữ nguyên chỗ; đủ bốn cấp cho bàn và bếp', () => {
+    const { s, p, b } = rich()
+    for (const [first, n] of [['banGo', 4], ['banVuong', 4], ['banDai', 4], ['bepDon', 4]] as const) {
+      const line = [first as string]
+      while (nextTier(line.at(-1)!)) line.push(nextTier(line.at(-1)!)!.id)
+      expect(line.length, first).toBe(n)
+      for (let k = 1; k < n; k++) {
+        const [x, y] = [ITEM[line[k - 1]!]!, ITEM[line[k]!]!]
+        expect(y.xu! > x.xu! && (y.level ?? 1) >= (x.level ?? 1) && y.seats === x.seats && ((y.comfort ?? 0) > (x.comfort ?? 0) || y.speed! > x.speed!), y.id).toBe(true)
+      }
+    }
+    const up = (ids: number[]) => applyAction(s, 0, { type: 'upgradeItems', branch: b.id, ids })
+    const sets = b.items.filter((i) => groupOf(i.t) === 'ban')
+    const ids = sets.map((i) => i.id)
+    expect(up(ids).msg).toMatch('cấp 4')
+    grow(s, b, { level: 20 })
+    const was = copy(b.items)
+    const cost = upgradeCost(s, 'banGo')
+    expect(cost).toBe(itemCost(s, setId(2, 2)) - itemCost(s, 'banGo'))
+    // thiếu tiền cho tất cả thì không nâng món nào
+    p.cash = cost * 2 - 1
+    expect(up(ids).ok).toBe(false)
+    expect(b.items).toEqual(was)
+    p.cash = cost * 2
+    expect(up(ids).ok).toBe(true)
+    expect(p.cash).toBe(0)
+    expect(b.items).toEqual(was.map((i) => (ids.includes(i.id) ? { ...i, t: setId(2, 2) } : i)))
+    expect(seating(b).comfort).toBeCloseTo(CONFIG.shop.sets.comfort[1]!)
+    p.cash = 1e6
+    // gửi trùng, gửi món lạ, món không nâng được
+    for (const bad of [[], [ids[0]!, ids[0]!], [987654], [b.items.find((i) => i.t === 'quay')!.id]]) expect(up(bad).ok, JSON.stringify(bad)).toBe(false)
+    expect(up(ids).ok && up(ids).ok).toBe(true)
+    expect(up(ids).ok).toBe(false)
   })
   it('số bàn và số bếp bị giới hạn theo phòng', () => {
     const { s, b, buy } = rich()
@@ -50,8 +85,7 @@ describe('cửa hàng', () => {
     const { s, p, b, buy } = rich()
     expect(buy('bepVang').msg).toMatch('cấp 16')
     expect(buy('khongCo').ok).toBe(false)
-    expect(buy('gheGo', -3).ok).toBe(false)
-    expect(buy('gheGo', 1.5).ok).toBe(false)
+    expect(buy('gheGo').ok).toBe(false)
     p.cash = 5
     expect(buy('banGo').ok).toBe(false)
     grow(s, b, { level: 20 })
@@ -117,7 +151,10 @@ describe('sắp xếp quán', () => {
       LAYOUTS.forEach((name, style) => {
         const out = arrange(items, r.size, style)
         expect(layoutProblem(out, r.size), `phòng ${r.size} mẫu ${name}`).toBe(null)
-        for (const g of ['ban', 'bep', 'coDinh']) expect(out.filter((i) => groupOf(i.t) === g).every((i) => i.on), `phòng ${r.size} mẫu ${name} thiếu chỗ cho ${g}`).toBe(true)
+        // kiểu thưa cất bớt bàn, đồ không mất
+        expect(out.filter((i) => i.on && groupOf(i.t) === 'ban').length, `phòng ${r.size} mẫu ${name}`).toBe(Math.min(r.tables, tableCap(room, style)))
+        expect(out.length).toBe(items.length)
+        for (const g of ['bep', 'coDinh']) expect(out.filter((i) => groupOf(i.t) === g).every((i) => i.on), `phòng ${r.size} mẫu ${name} thiếu chỗ cho ${g}`).toBe(true)
       })
     })
   })
@@ -175,15 +212,45 @@ describe('sắp xếp quán', () => {
     expect(b.items.some((i) => i.t === 'bepVang')).toBe(false)
     for (const bad of [null, 'x', [], [null, null, null, null, null]]) expect(save(bad)).toBe(false)
   })
-  it('vị trí chỉ để nhìn: đổi chỗ không làm kết quả kinh doanh khác đi', () => {
-    const run = (style: number) => {
-      const s = game(1, 3, 21)
+  it('độ thoáng tính từ cách bày thật: dày bí hơn, thưa thoáng hơn, phòng còn trống không được thưởng', () => {
+    CONFIG.shop.rooms.forEach((r, room) => {
+      const fill = (style: number, n = tableCap(room, style)) => arrange([
+        ...['tuLanh', 'quay', 'bepDon'].map((t, id) => ({ id, t, x: 0, y: 0, r: 0 as const, on: true })),
+        ...Array.from({ length: n }, (_, k) => ({ id: k + 9, t: setId([2, 4, 4][k % 3]!, 1), x: 0, y: 0, r: 0 as const, on: true })),
+      ], r.size, style)
+      const mood = [0, 1, 2].map((k) => openness(fill(k), room).mood)
+      expect(mood[0]!, `phòng ${r.size}`).toBeLessThan(mood[1]!)
+      expect(mood[1]!, `phòng ${r.size}`).toBeLessThan(mood[2]!)
+      expect(Math.abs(mood[1]!), `phòng ${r.size}`).toBeLessThan(0.25)
+      expect(openness(fill(2, 1), room).mood).toBeLessThan(mood[2]!)
+      // gọi là kiểu gì cũng vậy: cùng cách bày thì cùng độ thoáng
+      const s = game(1)
       const b = s.branches[0]!
-      applyAction(s, 0, { type: 'autoLayout', branch: b.id, style })
-      toClosed(s)
-      return [b.stats.revenue, b.stats.groups]
+      b.room = room
+      b.items = fill(0)
+      for (const style of [null, 0, 1, 2]) {
+        b.autoLayout = style
+        expect(viewFor(s, 0).branches[0]!.mood).toBe(mood[0])
+      }
+    })
+  })
+  it('được có mất: chật thì khách chi ít hơn, thoáng thì chi nhiều hơn, tổng tác dụng có mức trần', () => {
+    for (const type of ['binhDan', 'giaDinh', 'sanhAn', 'khachVoi'] as const) {
+      expect(spaceBill(-1, type)).toBeLessThanOrEqual(0)
+      expect(spaceBill(1, type)).toBeGreaterThanOrEqual(0)
+      expect(spaceSat(0, type)).toBeCloseTo(0)
+      expect(Math.abs(spaceSat(1, type))).toBeLessThanOrEqual(CONFIG.shop.moodCap)
     }
-    expect(run(2)).toEqual(run(0))
+    expect(spaceBill(1, 'sanhAn')).toBeGreaterThan(spaceBill(1, 'binhDan'))
+    expect(spaceBill(-1, 'sanhAn')).toBeLessThan(spaceBill(-1, 'binhDan'))
+  })
+  it('số bàn tối đa đi theo kiểu xếp', () => {
+    const { s, b } = rich()
+    grow(s, b, { room: 4 })
+    const set = (style: number) => applyAction(s, 0, { type: 'autoLayout', branch: b.id, style }).ok && tableMax(b)
+    const [dense, mid, airy] = [set(0), set(1), set(2)] as number[]
+    expect(dense! > mid! && mid! > airy!).toBe(true)
+    expect(mid).toBe(CONFIG.shop.rooms[4]!.tables)
   })
   it('sắp xếp giữa giờ mở cửa không làm khách biến mất', () => {
     const { s, b } = rich()

@@ -23,7 +23,7 @@ describe('lệnh lạ và tình huống hiếm không làm hỏng ván', () => {
     const before = JSON.stringify(s)
     for (const k of ['constructor', 'toString', 'valueOf', '__proto__', 'hasOwnProperty'])
       for (const a of [
-        { type: 'buyItem', branch: b.id, item: k, n: 1 }, { type: 'sellItem', branch: b.id, chair: k }, { type: 'build', lot, building: k }, { type: 'buyDish', dish: k },
+        { type: 'buyItem', branch: b.id, item: k }, { type: 'sellItem', branch: b.id, id: k }, { type: 'upgradeItems', branch: b.id, ids: [k] }, { type: 'upgradeItems', branch: b.id, ids: k }, { type: 'build', lot, building: k }, { type: 'buyDish', dish: k },
         { type: 'setMenu', branch: b.id, dish: k, on: true }, { type: 'setPrice', dish: k, price: 10 }, { type: 'learnSkill', staff: s.players[0]!.staff[0]!.id, skill: k },
         { type: 'buyStyle', item: k }, { type: 'setStyle', branch: b.id, item: k }, { type: 'setWagePolicy', policy: k }, { type: 'wear', slot: 'frame', item: k },
       ]) expect(act(s, a), JSON.stringify(a)).toMatchObject({ ok: false })
@@ -75,7 +75,7 @@ describe('lệnh lạ và tình huống hiếm không làm hỏng ván', () => {
     expect(chef.task?.kind).toBe('cook')
     const spent = b.stats.ingredients
     s.players[0]!.cash = 5000
-    expect(act(s, { type: 'buyItem', branch: b.id, item: 'gheGo', n: 1 }).ok).toBe(true)
+    expect(act(s, { type: 'buyItem', branch: b.id, item: 'banGo' }).ok).toBe(true)
     tick(s)
     expect(chef.task?.kind).toBe('cook')
     expect(b.stats.ingredients).toBe(spent)

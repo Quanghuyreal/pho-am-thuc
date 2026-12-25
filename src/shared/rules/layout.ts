@@ -83,99 +83,239 @@ export function layoutProblem(items: Placed[], size: number, wallMax = 99): stri
   return null
 }
 
-export const LAYOUTS = ['Gọn gàng', 'Thoáng rộng', 'Bàn dọc']
+/** Ba kiểu tự xếp, có được có mất */
+export const LAYOUTS = ['Xếp dày', 'Cân bằng', 'Thoáng đẹp']
+export const BALANCED = 1
+/** Số bàn tối đa của phòng theo kiểu xếp; tự bày tay (null) thì được tới mức dày nhất, độ thoáng tính theo cách bày thật */
+export const tableCap = (room: number, style: number | null) => Math.round(CONFIG.shop.rooms[room]!.tables * CONFIG.shop.space.ratio[style ?? 0]!)
 
-/** Tự sắp xếp: bếp dựa tường trong, bàn thành từng dãy, cột sát cửa làm lối đi */
-export function arrange(items: Placed[], size: number, style = 0): Placed[] {
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
+/** Phần ô trống trung bình trong vòng sát quanh mỗi bàn. Tường, cây và đồ trang trí không làm bàn bí. */
+export function tableGap(items: Placed[], size: number): number {
+  const used = new Uint8Array(size * size)
+  const tables: Placed[] = []
+  for (const i of items) {
+    const g = groupOf(i.t)
+    if (!i.on || g === 'tuong' || g === 'san') continue
+    if (g === 'ban') tables.push(i)
+    const [w, h] = footprint(i)
+    for (let y = Math.max(0, i.y); y < Math.min(size, i.y + h); y++) for (let x = Math.max(0, i.x); x < Math.min(size, i.x + w); x++) used[y * size + x] = 1
+  }
+  let sum = 0
+  for (const t of tables) {
+    const [w, h] = footprint(t)
+    let all = 0
+    let free = 0
+    for (let y = t.y - 1; y <= t.y + h; y++)
+      for (let x = t.x - 1; x <= t.x + w; x++) {
+        if (x < 0 || y < 0 || x >= size || y >= size || (x >= t.x && x < t.x + w && y >= t.y && y < t.y + h)) continue
+        all++
+        if (!used[y * size + x]) free++
+      }
+    sum += all ? free / all : 1
+  }
+  return tables.length ? sum / tables.length : 1
+}
+/**
+ * Độ thoáng 0..1 của cách bày thật (0,5 là vừa phải) và mức tác dụng -1..1.
+ * Phòng mới có vài bàn thì trống chứ chưa phải thoáng đẹp, nên phần thưởng chỉ đủ khi đã bày đủ số bàn của kiểu Thoáng đẹp.
+ */
+export function openness(items: Placed[], room: number): { open: number; mood: number } {
+  const P = CONFIG.shop.space
+  const size = CONFIG.shop.rooms[room]!.size
+  const n = items.reduce((a, i) => a + (i.on && isTable(i.t) ? 1 : 0), 0)
+  const [tight, base, airy] = [tableCap(room, 0), tableCap(room, 1), tableCap(room, 2)]
+  const byCount = n > base ? (0.5 * (tight - n)) / (tight - base) : 0.5 + (0.5 * (base - n)) / (base - airy)
+  const [g0, g1, g2] = P.gap as [number, number, number]
+  const gap = tableGap(items, size)
+  const byGap = gap < g1 ? (0.5 * (gap - g0)) / (g1 - g0) : 0.5 + (0.5 * (gap - g1)) / (g2 - g1)
+  const open = clamp01(Math.min(byCount, byGap))
+  const e = open * 2 - 1
+  return { open, mood: e > 0 ? e * clamp01((n / airy - 0.5) * 2) : e }
+}
+
+/** Các ô bày được cây và đồ sàn, chỗ đẹp trước: hai bên cửa, hai bên quầy, góc phòng, dọc tường, rồi mới tới lối giữa các dãy */
+function decorSpots(size: number): [number, number][] {
+  const e = size - 1
+  const out: [number, number][] = [[e, e - 1], [e - 2, e], [e, e - 5], [e, e - 2], [0, e], [e, 1], [0, 1], [e, 0]]
+  for (let k = e - 7; k > 1; k -= 2) out.push([e, k])
+  for (let k = e - 2; k > 1; k -= 2) out.push([0, k])
+  for (let k = 2; k < e - 2; k += 2) out.push([k, e])
+  for (let y = e; y > 1; y--) for (let x = 0; x < e - 1; x++) out.push([x, y])
+  for (let y = e; y >= 0; y--) out.push([e, y])
+  return out
+}
+
+interface Row {
+  tables: Placed[]
+  width: number
+}
+const lenOf = (t: Placed) => ITEM[t.t]!.seats! / 2
+/** Chia bàn vào từng dãy: bàn lớn vào dãy trong cùng, bàn cùng cỡ đứng cạnh nhau */
+function fillRows(tables: Placed[], bands: number, width: number, gap: number, per: number): Row[] | null {
+  const rows: Row[] = Array.from({ length: bands }, () => ({ tables: [], width: 0 }))
+  const left = [...tables]
+  for (const row of rows) {
+    // bàn to nhất còn vừa thì vào trước, nên chỗ thừa cuối dãy được bàn nhỏ lấp
+    for (let k = 0; k < left.length && row.tables.length < per; ) {
+      const w = lenOf(left[k]!) + (row.tables.length ? gap : 0)
+      if (row.width + w > width) {
+        k++
+        continue
+      }
+      row.width += w
+      row.tables.push(left.splice(k, 1)[0]!)
+    }
+  }
+  return left.length ? null : rows
+}
+
+/**
+ * Tự sắp xếp. Bếp và tủ lạnh thành một cụm sát tường trong, sau một lối đi ngang; quầy sát tường phải gần cửa, trước mặt là lối chính từ cửa tới bếp;
+ * bàn xếp thẳng hàng ở phần còn lại, càng ít bàn thì khoảng cách càng rộng.
+ */
+export function arrange(items: Placed[], size: number, style: number = BALANCED): Placed[] {
   const out = items.map((i) => ({ ...i }))
+  const room = CONFIG.shop.rooms.findIndex((r) => r.size === size)
+  const cap = tableCap(Math.max(0, room), style)
   let sx = 1
-  let wall = 0
   const tables: Placed[] = []
   const decor: Placed[] = []
+  const wall: Placed[] = []
   const put = (i: Placed, x: number, y: number, r: Rotation = 0) => Object.assign(i, { x, y, r })
+  const stoves = out.filter((i) => i.on && isStove(i.t)).sort((a, b) => ITEM[b.t]!.speed! - ITEM[a.t]!.speed! || a.id - b.id)
   for (const i of out) {
     if (!i.on) continue
     const g = groupOf(i.t)
     if (i.t === 'tuLanh') put(i, 0, 0)
-    else if (i.t === 'quay') put(i, size - 1, size - 4, 1)
-    else if (g === 'bep') put(i, sx++, 0)
+    else if (i.t === 'quay') put(i, size - 1, size - 5, 1)
     else if (g === 'ban') tables.push(i)
     else if (g === 'san') decor.push(i)
-    else if (g === 'tuong') {
-      // treo so le hai bức tường
-      const k = Math.floor(wall / 2)
-      put(i, Math.min(size - 1, 1 + k * 2 < size ? 1 + k * 2 : (k * 2) % size), wall % 2)
-      wall++
-    }
+    else if (g === 'tuong') wall.push(i)
   }
-  const usable = size - 1
-  const bands = style === 2 ? Math.floor(usable / 3) : Math.floor((size - 2) / 3)
-  const length = style === 2 ? size - 2 : usable
-  const rows: Placed[][] = Array.from({ length: bands }, () => [])
-  const used = rows.map(() => 0)
-  const perBand = Math.ceil(tables.length / bands)
-  for (const t of [...tables].sort((a, b) => ITEM[b.t]!.seats! - ITEM[a.t]!.seats!)) {
-    const w = ITEM[t.t]!.seats! / 2
-    let best = -1
-    for (let b = 0; b < bands; b++) {
-      if (used[b]! + w > length || (style === 1 && rows[b]!.length >= perBand)) continue
-      if (best < 0 || (style === 1 && used[b]! < used[best]!)) best = b
-      if (style !== 1) break
-    }
-    if (best < 0) {
-      t.on = false
-      continue
-    }
-    rows[best]!.push(t)
-    used[best]! += w
-  }
-  rows.forEach((row, b) => {
-    // dãn đều các bàn trong dãy cho thoáng
-    const gap = row.length ? Math.floor((length - used[b]!) / row.length) : 0
-    let at = 0
-    for (const t of row) {
-      if (style === 2) put(t, b * 3, 2 + at, 1)
-      else put(t, at, 2 + b * 3)
-      at += ITEM[t.t]!.seats! / 2 + gap
-    }
-  })
-  // cây cảnh vào những ô trống mà vẫn còn lối đi
+  for (const i of stoves) put(i, sx++, 0)
+  // quá số bàn của kiểu này thì cất bớt, giữ bàn tốt và bàn lớn
+  tables.sort((a, b) => ITEM[b.t]!.tier! - ITEM[a.t]!.tier! || lenOf(b) - lenOf(a) || a.id - b.id)
+  for (const t of tables.splice(cap)) t.on = false
+  tables.sort((a, b) => lenOf(b) - lenOf(a) || ITEM[b.t]!.tier! - ITEM[a.t]!.tier! || a.id - b.id)
+  placeTables(out, tables, size, sx <= size - 2)
+  hangEvenly(wall, size)
   if (decor.length) {
-    const spots: [number, number][] = []
-    for (let y = size - 1; y >= 2; y--) for (let x = 0; x < size; x++) if ((x + y) % 2 === 0) spots.push([x, y])
+    // món giống nhau đứng thành đôi ở những chỗ đối xứng
+    decor.sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : a.id - b.id))
+    const spots = decorSpots(size)
     for (const d of decor) d.on = false
+    let from = 0
     for (const d of decor) {
-      for (const [x, y] of spots) {
+      for (let k = from; k < spots.length; k++) {
+        const [x, y] = spots[k]!
         d.on = true
         put(d, x, y)
-        if (!layoutProblem(out, size)) break
+        if (!layoutProblem(out, size)) {
+          from = k + 1
+          break
+        }
         d.on = false
       }
     }
   }
   return out
 }
+/** Thử mọi cách chia dãy, lấy cách thoáng nhất mà vẫn đủ chỗ cho tất cả bàn */
+function placeTables(all: Placed[], tables: Placed[], size: number, corner: boolean) {
+  if (!tables.length) return
+  const height = size - 2
+  const maxBands = Math.floor(height / 3)
+  const most = Math.min(maxBands, tables.length)
+  let best: { score: number; at: [number, number][] } | null = null
+  const quay = all.find((i) => i.on && i.t === 'quay')
+  // chừa cột sát tường phải cho quầy và cây, cột kế bên làm lối chính; chật quá thì dời quầy vào góc cạnh bếp để lấn thêm một cột
+  for (const width of corner && quay ? [size - 2, size - 1] : [size - 2]) {
+    if (width === size - 1) Object.assign(quay!, { x: size - 2, y: 0, r: 0 })
+    for (let bands = 1; bands <= most; bands++)
+      for (let gap = 2; gap >= 0; gap--) {
+        const per = Math.ceil(tables.length / bands)
+        const rows = fillRows(tables, bands, width, gap, per) ?? fillRows(tables, bands, width, gap, per + 1) ?? fillRows(tables, bands, width, gap, per + 2)
+        if (!rows) continue
+        const spare = height - bands * 3
+        // hàng ô thừa chia đều làm lối đi giữa các dãy, lẻ thì các dãy phía cửa được trước
+        const aisle = (b: number) => Math.min(2, Math.floor((spare + b) / Math.max(1, bands - 1)))
+        let y = 2
+        rows.forEach((row, b) => {
+          let x = 0
+          for (const t of row.tables) {
+            put3(t, x, y)
+            x += lenOf(t) + gap
+          }
+          y += 3 + aisle(b)
+        })
+        const even = Math.max(...rows.map((r) => r.tables.length)) - Math.min(...rows.map((r) => r.tables.length))
+        const score = tableGap(all, size) - even * 0.02
+        if ((!best || score > best.score + 1e-9) && !layoutProblem(all.filter((i) => groupOf(i.t) !== 'san'), size)) best = { score, at: tables.map((t) => [t.x, t.y]) }
+      }
+    if (best) break
+  }
+  if (best) {
+    const { at } = best
+    return tables.forEach((t, k) => put3(t, at[k]![0], at[k]![1]))
+  }
+  // không cách nào đủ chỗ: xếp sát hết mức, bàn dư cất kho
+  const used = Array.from({ length: maxBands }, () => 0)
+  for (const t of tables) {
+    const b = used.findIndex((u) => u + lenOf(t) <= (corner && quay ? size - 1 : size - 2))
+    if (b < 0) t.on = false
+    else {
+      put3(t, used[b]!, 2 + b * 3)
+      used[b]! += lenOf(t)
+    }
+  }
+}
+const put3 = (t: Placed, x: number, y: number) => void Object.assign(t, { x, y, r: 0 })
+/** Đồ treo tường chia đều hai bức, cách đều nhau */
+function hangEvenly(list: Placed[], size: number) {
+  for (const y of [0, 1]) {
+    const on = list.filter((_, k) => k % 2 === y)
+    on.forEach((i, k) => Object.assign(i, { x: Math.floor(((k + 0.5) * size) / on.length), y, r: 0 }))
+  }
+}
 
-/** Tìm chỗ cho một món mới mà không xê dịch đồ khác; trả về false nếu hết chỗ */
+/**
+ * Tìm chỗ cho một món mới mà không xê dịch đồ khác; trả về false nếu hết chỗ.
+ * Trong các chỗ đặt được, chọn chỗ hợp nhất: bàn thẳng hàng với bàn cùng cỡ và không sát nhau, bếp cạnh bếp, cây ở góc và dọc tường, đồ treo cách đều.
+ */
 export function placeFree(b: Pick<Branch, 'items' | 'room'>, item: Placed): boolean {
   const size = roomSize(b)
   item.on = true
-  if (groupOf(item.t) === 'tuong') {
-    for (let x = 0; x < size; x++)
-      for (const y of [0, 1])
-        if (!b.items.some((i) => i !== item && i.on && groupOf(i.t) === 'tuong' && i.x === x && i.y === y)) {
-          Object.assign(item, { x, y, r: 0 })
-          return true
-        }
-  } else
-    for (const r of [0, 1] as const)
+  const best = { score: -Infinity, x: 0, y: 0, r: 0 as Rotation }
+  const see = (score: number, x: number, y: number, r: Rotation) => {
+    if (score > best.score + 1e-9) Object.assign(best, { score, x, y, r })
+  }
+  const g = groupOf(item.t)
+  const others = b.items.filter((i) => i !== item && i.on)
+  if (g === 'tuong') {
+    const hung = others.filter((i) => groupOf(i.t) === 'tuong')
+    for (const y of [0, 1]) {
+      const xs = hung.filter((i) => i.y === y).map((i) => i.x)
+      for (let x = 0; x < size; x++) if (!xs.includes(x)) see(Math.min(...[size / 2, ...xs.map((q) => Math.abs(q - x)), (x + 0.5) * 2, (size - x - 0.5) * 2]) - xs.length * 0.1, x, y, 0)
+    }
+  } else {
+    const same = others.filter((i) => groupOf(i.t) === g)
+    const spots = g === 'san' ? decorSpots(size) : []
+    for (const r of g === 'san' ? ([0] as const) : ([0, 1] as const))
       for (let y = 0; y < size; y++)
         for (let x = 0; x < size; x++) {
           Object.assign(item, { x, y, r })
-          if (!layoutProblem(b.items, size)) return true
+          if (layoutProblem(b.items, size)) continue
+          let score = -(r ? 0.3 : 0)
+          if (g === 'san') score = -spots.findIndex(([a, c]) => a === x && c === y)
+          else if (g === 'ban') score += tableGap(b.items, size) * 6 + (same.some((i) => i.y === y && i.r === r) ? 1 : 0) + (same.some((i) => i.x === x && i.r === r) ? 0.6 : 0) - (x >= size - 2 ? 1.5 : 0) - (y < 2 ? 1.5 : 0)
+          else score += (y === 0 || x === 0 ? 2 : 0) - Math.min(...[8, ...same.map((i) => Math.abs(i.x - x) + Math.abs(i.y - y))]) * 0.4
+          see(score, x, y, r)
         }
-  item.on = false
-  return false
+  }
+  item.on = best.score > -Infinity
+  Object.assign(item, { x: best.x, y: best.y, r: best.r })
+  return item.on
 }
 
 /** Lấy đồ từ kho ra khi đang sắp xếp dở: ưu tiên chỗ hợp lệ, chưa có thì chỉ cần không đè lên đồ khác */
@@ -204,26 +344,17 @@ export function placeLoose(b: Pick<Branch, 'items' | 'room'>, item: Placed): boo
   return false
 }
 
-/** Ghế tự xếp vào bàn theo thứ tự, ghế êm nhất trước. Trả về số ghế từng bàn và độ êm trung bình. */
-export function seating(b: Pick<Branch, 'items' | 'chairs'>): { tables: { item: number; seats: number }[]; comfort: number } {
-  const stock = Object.entries(b.chairs).filter(([, n]) => n > 0).sort((x, y) => (ITEM[y[0]]?.comfort ?? 0) - (ITEM[x[0]]?.comfort ?? 0))
-  let left = stock.reduce((s, [, n]) => s + n, 0)
-  let sat = 0
+/** Các bàn đang bày và độ êm trung bình theo số chỗ */
+export function seating(b: Pick<Branch, 'items'>): { tables: { item: number; seats: number }[]; comfort: number } {
   const tables: { item: number; seats: number }[] = []
+  let sat = 0
+  let comfort = 0
   for (const i of b.items) {
     if (!i.on || !isTable(i.t)) continue
-    const seats = Math.min(ITEM[i.t]!.seats!, left)
-    if (seats <= 0) continue
-    left -= seats
-    sat += seats
-    tables.push({ item: i.id, seats })
-  }
-  let comfort = 0
-  let need = sat
-  for (const [k, n] of stock) {
-    const u = Math.min(need, n)
-    comfort += u * (ITEM[k]?.comfort ?? 0)
-    need -= u
+    const { seats, comfort: c } = ITEM[i.t]!
+    tables.push({ item: i.id, seats: seats! })
+    sat += seats!
+    comfort += seats! * c!
   }
   return { tables, comfort: sat ? comfort / sat : 0 }
 }

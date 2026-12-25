@@ -45,7 +45,7 @@ describe('dữ liệu 400 món', () => {
 })
 
 describe('khởi đầu', () => {
-  it('500 xu, phòng 8x8, 2 bàn gỗ, 4 ghế, 1 bếp, 1 tủ lạnh, 1 quầy, 1 đầu bếp, 1 phục vụ, 4 món cơ bản', () => {
+  it('500 xu, phòng 8x8, 2 bộ bàn gỗ, 1 bếp, 1 tủ lạnh, 1 quầy, 1 đầu bếp, 1 phục vụ, 4 món cơ bản', () => {
     const s = game(2)
     for (const p of s.players) {
       const b = s.branches.find((x) => x.id === p.firstBranch)!
@@ -53,7 +53,6 @@ describe('khởi đầu', () => {
       expect(p.gems).toBe(0)
       expect(roomSize(b)).toBe(8)
       expect(b.items.map((i) => i.t).sort()).toEqual(['banGo', 'banGo', 'bepDon', 'quay', 'tuLanh'])
-      expect(b.chairs).toEqual({ gheGo: 4 })
       expect(b.tables.map((t) => t.seats)).toEqual([2, 2])
       expect(p.staff.map((x) => x.role).sort()).toEqual(['chef', 'waiter'])
       expect([...b.menu].sort()).toEqual([...BASIC_IDS].sort())

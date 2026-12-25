@@ -1,12 +1,12 @@
 import { CONFIG } from './config.ts'
-import { branchLock, chairCount, expandCost, seatMax, stoveMax, tableMax, zoneLock } from './rules/actions.ts'
+import { branchLock, expandCost, stoveMax, tableMax, zoneLock } from './rules/actions.ts'
 import { minNextBid, sessionLots } from './rules/auction.ts'
 import { debtOf, interestNext, loanOn, loanTiers, monthEnd, unsecuredLeft } from './rules/bank.ts'
 import { priceTrend } from './rules/city.ts'
 import { forecast } from './rules/events.ts'
 import { assetSheet, committed, landTax, ranking, reputationOf, smallBoard, upkeep, wageBill } from './rules/finance.ts'
 import { branchAt, branchesOf, buildCost, extrasOf, hasSchool, isShop, landPrice, lotsOf, lotValue, staffCap, staffOf } from './rules/land.ts'
-import { stoveSpeeds } from './rules/layout.ts'
+import { openness, stoveSpeeds } from './rules/layout.ts'
 import { demandGrowth, isFinalStage } from './rules/pace.ts'
 import { menuSlots, recognizeMissing, shopXpNeeded, starMissing } from './rules/progress.ts'
 import { priceLevel } from './rules/restaurant.ts'
@@ -47,7 +47,6 @@ export interface BranchView {
   stars: number
   room: number
   items: Placed[]
-  chairs: Record<string, number>
   floor: string
   wall: string
   welcome: string
@@ -121,8 +120,10 @@ export interface MyBranch {
   tables: number
   tableMax: number
   seats: number
-  seatMax: number
-  chairs: number
+  /** kiểu tự xếp đang dùng, null = tự bày tay; độ thoáng 0..1 và mức tác dụng -1..1 */
+  layout: number | null
+  open: number
+  mood: number
   bigTable: boolean
   stoves: number[]
   stoveMax: number
@@ -195,8 +196,8 @@ export const publicStaff = (s: Staff): PublicStaff => ({ id: s.id, name: s.name,
 export function branchView(state: GameState, id: number): BranchView | null {
   const b = state.branches.find((x) => x.id === id)
   if (!b) return null
-  const { owner, lot, name, kind, level, recognized, stars, room, items, chairs, floor, wall, welcome, uniform, sign, facade, menu, tables, customers } = b
-  return { id, owner, lot, name, kind, level, recognized, stars, room, items, chairs, floor, wall, welcome, uniform, sign, facade, menu, tables, customers, reputation: Math.round(b.reputation * 10) / 10, zone: state.lots[lot]!.zone, staff: staffOf(state, id).map(publicStaff) }
+  const { owner, lot, name, kind, level, recognized, stars, room, items, floor, wall, welcome, uniform, sign, facade, menu, tables, customers } = b
+  return { id, owner, lot, name, kind, level, recognized, stars, room, items, floor, wall, welcome, uniform, sign, facade, menu, tables, customers, reputation: Math.round(b.reputation * 10) / 10, zone: state.lots[lot]!.zone, staff: staffOf(state, id).map(publicStaff) }
 }
 
 const cent = (v: number) => Math.round(v * 100) / 100
@@ -205,7 +206,7 @@ function myBranch(state: GameState, b: Branch): MyBranch {
   return {
     id: b.id, lot: b.lot, name: b.name, kind: b.kind, level: b.level, xp: Math.round(b.xp), xpNeed: Math.round(shopXpNeeded(b.level)), reputation: b.reputation, yesterdayGroups: b.yesterdayGroups,
     recognized: b.recognized, recognizeMissing: recognizeMissing(b), criticDay: b.criticDay, criticWait: b.criticWait, stars: b.stars, starMissing: starMissing(b), room: b.room, expandCost: expandCost(state, b),
-    menu: b.menu, menuSlots: menuSlots(b), priceMul: b.priceMul, delegated: b.delegated, tables: b.tables.length, tableMax: tableMax(b), seats: b.tables.reduce((a, t) => a + t.seats, 0), seatMax: seatMax(b), chairs: chairCount(b),
+    menu: b.menu, menuSlots: menuSlots(b), priceMul: b.priceMul, delegated: b.delegated, tables: b.tables.length, tableMax: tableMax(b), seats: b.tables.reduce((a, t) => a + t.seats, 0), layout: b.autoLayout, ...openness(b.items, b.room),
     bigTable: b.tables.some((t) => t.seats >= CONFIG.customers.familySeats), stoves: stoveSpeeds(b), stoveMax: stoveMax(state, b), staffCap: staffCap(b),
     extras: { kitchen: e.kitchen, garden: e.garden, parking: e.parking, takeaway: e.takeaway.length }, stats: b.stats,
   }

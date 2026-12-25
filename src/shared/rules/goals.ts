@@ -38,7 +38,7 @@ export const GOALS: Record<string, Def> = {
   donBan: role('cleaner', 'Bàn bẩn dọn không kịp, khách không có chỗ ngồi.'),
   thuNgan: role('cashier', 'Khách chờ tính tiền lâu nên phật ý.'),
   bep: { go: 'cuahang', why: 'Đủ đầu bếp mà thiếu bếp nấu.', now: (s, p, g) => (at(s, p, g.arg) ? stoveSpeeds(at(s, p, g.arg)!).length : 0), text: (s, p, g) => `Mua thêm bếp cho ${at(s, p, g.arg)?.name ?? 'quán'}` },
-  ban: { go: 'cuahang', why: 'Khách tới mà hết bàn.', now: (s, p, g) => at(s, p, g.arg)?.tables.length ?? 0, text: (s, p, g) => `Mua thêm bàn ghế cho ${at(s, p, g.arg)?.name ?? 'quán'}` },
+  ban: { go: 'cuahang', why: 'Khách tới mà hết bàn.', now: (s, p, g) => at(s, p, g.arg)?.tables.length ?? 0, text: (s, p, g) => `Mua thêm bộ bàn ghế cho ${at(s, p, g.arg)?.name ?? 'quán'}` },
   phong: { go: 'nhahang', why: 'Phòng đã kín bàn, cần rộng hơn.', now: (s, p, g) => at(s, p, g.arg)?.room ?? 0, text: (s, p, g) => `Mở rộng phòng ăn của ${at(s, p, g.arg)?.name ?? 'quán'}` },
   mon: { go: 'thucdon', why: 'Thực đơn còn chỗ trống.', now: (_s, p) => p.owned.length, text: () => 'Học thêm một món mới' },
   cap: { go: 'nhahang', now: (s, p) => home(s, p)?.level ?? 0, text: (s, p, g) => `Đưa ${home(s, p)?.name ?? 'nhà hàng'} lên cấp ${g.target}` },

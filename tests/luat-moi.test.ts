@@ -12,6 +12,8 @@ import { ranking, settleDay, smallBoard, totalAssets, wageBill } from '../src/sh
 import { goalView } from '../src/shared/rules/goals.ts'
 import { gainXp, gemsFor, rankNeed } from '../src/shared/rules/investor.ts'
 import { branchesOf, isAdjacent, isSpecial, lotId, lotValue, neighbors, staffOf } from '../src/shared/rules/land.ts'
+import { layoutProblem, roomSize } from '../src/shared/rules/layout.ts'
+import { costMul } from '../src/shared/rules/pace.ts'
 import { giveLot, lotsToWin } from '../src/shared/rules/ownership.ts'
 import { FAVORITE, regularPaid } from '../src/shared/rules/regulars.ts'
 import { dropCache } from '../src/shared/rules/restaurant.ts'
@@ -275,13 +277,13 @@ describe('mở tính năng dần', () => {
     forceClosed(s)
     s.players[0]!.cash = 90000
     const b = s.branches[0]!
-    expect(applyAction(s, 0, { type: 'buyItem', branch: b.id, item: 'gheGo' }).msg).toMatch('cấp 2')
+    expect(applyAction(s, 0, { type: 'buyItem', branch: b.id, item: 'banVuong' }).msg).toMatch('cấp 2')
     expect(applyAction(s, 0, { type: 'buyLot', lot: neighbors(b.lot)[0]! }).msg).toMatch('cấp 3')
     expect(applyAction(s, 0, { type: 'borrow', amount: 500, lots: [] }).msg).toMatch('cấp 5')
     b.level = 8
     noteLevel(s, s.players[0]!, b)
     expect(FEATURES.every((f) => unlocked(s, s.players[0]!, f))).toBe(true)
-    expect(applyAction(s, 0, { type: 'buyItem', branch: b.id, item: 'gheGo' }).ok).toBe(true)
+    expect(applyAction(s, 0, { type: 'buyItem', branch: b.id, item: 'banVuong' }).ok).toBe(true)
     // đối thủ chưa mở thì chưa bị thâu tóm
     const l = s.lots.find((x) => x.owner === null)!
     own(s, 1, l.id)
@@ -424,6 +426,40 @@ describe('lưu và tải ván với luật mới', () => {
     toDay(t, 3)
     expect(t.players[0]!.reports.length).toBe(2)
     expect(viewFor(t, 0).me.goalNow).not.toBe(null)
+  })
+  it('ván bản 4: bàn ghế rời thành bộ cùng số chỗ, phần dư trả lại xu, không mất đồ', () => {
+    const s: any = JSON.parse(serialize(game(2)))
+    s.version = 4
+    const b = s.branches[0]
+    const p = s.players[0]
+    const mul = costMul(s)
+    // bàn dài kèm sáu ghế nệm, bàn vuông ghế gỗ, bàn đá thiếu ghế đang cất kho, thừa hai ghế gỗ
+    const kitchen = b.items.filter((i: any) => i.t !== 'banGo')
+    b.items = [...kitchen, ...['banDai', 'banVuong', 'banDa'].map((t, k) => ({ id: 900 + k, t, x: 0, y: 0, r: 0, on: k < 2 })), { id: 950, t: 'chauCau', x: 0, y: 0, r: 0, on: false }]
+    b.room = 3
+    b.autoLayout = 2
+    b.chairs = { gheNem: 6, gheGo: 6 }
+    s.branches[1].chairs = { gheGo: 4 }
+    const cash = p.cash
+    const t = deserialize(JSON.stringify(s))
+    const n = t.branches[0]!
+    expect(t.version).toBe(5)
+    expect('chairs' in n).toBe(false)
+    expect(n.items.map((i) => i.id).sort()).toEqual(b.items.map((i: any) => i.id).sort())
+    const at = (id: number) => ITEM[n.items.find((i) => i.id === id)!.t]!
+    expect([900, 901, 902].map((id) => at(id).seats)).toEqual([6, 4, 6])
+    const old = [190 + 6 * 110, 100 + 4 * 14, 420 + 2 * 14]
+    ;[900, 901, 902].forEach((id, k) => expect(at(id).xu!, String(id)).toBeLessThanOrEqual(old[k]!))
+    expect(at(900).tier).toBeGreaterThan(1)
+    // giá trị trước và sau bằng nhau
+    const after = [900, 901, 902].reduce((a, id) => a + at(id).xu!, 0)
+    expect(Math.abs(t.players[0]!.cash - cash - (old.reduce((a, x) => a + x, 0) - after) * mul)).toBeLessThanOrEqual(5)
+    expect(layoutProblem(n.items, roomSize(n))).toBe(null)
+    // quán chỉ có bàn ghế gỗ thì y nguyên
+    expect(t.branches[1]!.items.map((i) => i.t)).toEqual(s.branches[1].items.map((i: any) => i.t))
+    expect(t.players[1]!.cash).toBe(s.players[1].cash)
+    toDay(t, 3)
+    expect(t.players[0]!.reports.length).toBe(2)
   })
 })
 void makeBranch

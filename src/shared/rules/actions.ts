@@ -1,7 +1,7 @@
 import { CONFIG, ROLE_NAMES, ZONE_NAMES } from '../config.ts'
 import { CUISINES, CUISINE_NAMES, DISH, isSnack, SNACK_NAMES, SNACKS } from '../data/dishes.ts'
 import { SKILL } from '../data/skills.ts'
-import { BRANCH_STYLE, ITEM, STYLE_GROUPS } from '../data/shop.ts'
+import { BRANCH_STYLE, isGear, ITEM, nextTier, STYLE_GROUPS } from '../data/shop.ts'
 import { num, xu } from '../format.ts'
 import type { Action, ActionResult, Branch, BuildingType, Feature, GameState, Lot, Placed, Plan, Player, ShopKind, Staff } from '../types.ts'
 import { placeBid, setMaxBid } from './auction.ts'
@@ -11,7 +11,7 @@ import { gainXp } from './investor.ts'
 import { borrow, borrowAid, mergeLoans, payInterest, pledgeLock, repay, setCollateral } from './bank.ts'
 import { available, reputationOf } from './finance.ts'
 import { branchAt, branchesOf, buildCost, extrasOf, hasSchool, isAdjacent, isShop, isSpecial, landPrice, lotsOf, staffCap, staffOf } from './land.ts'
-import { arrange, groupOf, isStove, isTable, layoutProblem, LAYOUTS, placeFree, refitTables, roomSize } from './layout.ts'
+import { arrange, BALANCED, groupOf, layoutProblem, LAYOUTS, placeFree, refitTables, roomSize, tableCap } from './layout.ts'
 import { giveLot, loseBranch } from './ownership.ts'
 import { costMul, dishCost, roundCost, type Timed } from './pace.ts'
 import { startLevel, bestMenu, dishFits, dishLock, inviteCost, menuSlots, recognizeMissing, starCost, starMissing, starterMenu, giveGems } from './progress.ts'
@@ -40,7 +40,7 @@ export function makeBranch(state: GameState, owner: number, lot: number, name: s
   const b: Branch = {
     id, owner, lot, name, kind, level: startLevel(mine.map((x) => x.level)), xp: 0, reputation: mine.length ? start + Math.max(0, reputationOf(state, p) - start) * CONFIG.reputation.inherit : start,
     yesterdayGroups: CONFIG.reputation.minGroupsPerDay, recognized: false, stars: 0, criticDay: 0, criticWait: 0, room: 0,
-    items: arrange([item('tuLanh'), item('quay'), item('bepDon'), item('banGo'), item('banGo')], H.rooms[0]!.size), autoLayout: 0, chairs: { gheGo: 4 },
+    items: arrange([item('tuLanh'), item('quay'), item('bepDon'), item('banGo'), item('banGo')], H.rooms[0]!.size), autoLayout: BALANCED,
     floor: 'sanXiMang', wall: 'tuongVoi', welcome: 'Kính chào quý khách!', menu, priceMul: 1, delegated: false, uniform: '', sign: '', facade: '', customers: [], tables: [], stats: emptyStats(),
   }
   b.menu = bestMenu(p, b)
@@ -167,7 +167,8 @@ function expand(state: GameState, p: Player, b: Branch): ActionResult {
   state.lots[b.lot]!.invested += cost
   b.room++
   // cửa dời ra góc mới; cách bày tự làm vẫn giữ nếu còn dùng được
-  if (b.autoLayout !== null || layoutProblem(b.items, roomSize(b))) b.items = arrange(b.items, roomSize(b), b.autoLayout ?? 0)
+  if (b.autoLayout !== null) b.items = layOut(b.items, roomSize(b), b.autoLayout, layMax(state, b))
+  else if (layoutProblem(b.items, roomSize(b))) b.items = arrange(b.items, roomSize(b), 0)
   refit(state, b)
   return ok(`Phòng ăn rộng ${roomSize(b)} x ${roomSize(b)} ô.`)
 }
@@ -176,74 +177,93 @@ function refit(state: GameState, b: Branch) {
   refitTables(b)
   dropCache(state)
 }
-export const tableMax = (b: Pick<Branch, 'room'>) => H.rooms[b.room]!.tables
+export const tableMax = (b: Pick<Branch, 'room' | 'autoLayout'>) => tableCap(b.room, b.autoLayout)
 export const stoveMax = (state: GameState, b: Branch) => H.rooms[b.room]!.stoves + CONFIG.buildingEffect.kitchenStoves * Math.min(extrasOf(state, b).kitchen, CONFIG.buildingEffect.maxStack)
 const countGroup = (b: Branch, g: string) => b.items.filter((i) => i.on && groupOf(i.t) === g).length
-export const seatMax = (b: Pick<Branch, 'items'>) => b.items.reduce((a, i) => a + (isTable(i.t) && i.on ? ITEM[i.t]!.seats! : 0), 0)
-export const chairCount = (b: Pick<Branch, 'chairs'>) => Object.values(b.chairs).reduce((a, n) => a + n, 0)
 export const itemCost = (state: Timed, id: string) => {
   const it = ITEM[id]!
   // đồ dùng đắt dần theo độ dài ván, đồ trang trí thì không
-  return it.group === 'ban' || it.group === 'ghe' || it.group === 'bep' ? roundCost((it.xu ?? 0) * costMul(state)) : (it.xu ?? 0)
+  return isGear(id) ? roundCost((it.xu ?? 0) * costMul(state)) : (it.xu ?? 0)
+}
+/** Nâng một món lên cấp kế tiếp chỉ trả phần chênh lệch */
+export const upgradeCost = (state: Timed, id: string) => {
+  const next = nextTier(id)
+  return next ? itemCost(state, next.id) - itemCost(state, id) : 0
+}
+const full = (b: Branch) => {
+  const n = tableMax(b)
+  return b.autoLayout !== null && b.autoLayout > 0 ? `Kiểu "${LAYOUTS[b.autoLayout]}" ở phòng này chỉ đặt ${n} bàn. Hãy đổi kiểu sắp xếp, mở rộng phòng ăn hoặc đổi bàn lớn hơn.` : `Phòng này chỉ đặt được ${n} bàn. Hãy mở rộng phòng ăn hoặc đổi bàn lớn hơn.`
 }
 
-function buyItem(state: GameState, p: Player, b: Branch, id: string, n: number): ActionResult {
+function buyItem(state: GameState, p: Player, b: Branch, id: string): ActionResult {
   const it = ITEM[id]
   if (!it || it.gift || STYLE_GROUPS.includes(it.group)) return no('Cửa hàng không có món này.')
-  if (!isInt(n) || n < 1 || n > 80) return no('Số lượng không hợp lệ.')
   if (b.level < (it.level ?? 1)) return no(`Cần nhà hàng cấp ${it.level}.`)
-  if (it.group !== 'ghe') n = 1
-  const cost = itemCost(state, id) * n
+  const cost = itemCost(state, id)
   if (it.gem ? p.gems < it.gem : available(state, p) < cost) return it.gem ? no(`Không đủ kim cương, cần ${it.gem}.`) : poor(cost)
-  if (it.group === 'ghe') {
-    if (chairCount(b) + n > seatMax(b) + 6) return no('Đã đủ ghế cho số bàn hiện có.')
-    b.chairs[id] = (b.chairs[id] ?? 0) + n
-  } else {
-    if (it.group === 'ban' && countGroup(b, 'ban') >= tableMax(b)) return no(`Phòng này chỉ đặt được ${tableMax(b)} bàn. Hãy mở rộng phòng ăn hoặc đổi bàn lớn hơn.`)
-    if (it.group === 'bep' && countGroup(b, 'bep') >= stoveMax(state, b)) return no(`Phòng này chỉ đặt được ${stoveMax(state, b)} bếp.`)
-    if (it.group === 'san' && countGroup(b, 'san') >= H.floorDecorMax[b.room]!) return no('Phòng đã đủ đồ trang trí sàn.')
-    if (it.group === 'tuong' && countGroup(b, 'tuong') >= H.wallDecorMax[b.room]!) return no('Tường đã đủ đồ trang trí.')
-    const item: Placed = { id: state.nextId++, t: id, x: 0, y: 0, r: 0, on: true }
-    b.items.push(item)
-    if (b.autoLayout !== null) b.items = arrange(b.items, roomSize(b), b.autoLayout)
-    else placeFree(b, item)
-  }
+  if (it.group === 'ban' && countGroup(b, 'ban') >= tableMax(b)) return no(full(b))
+  if (it.group === 'bep' && countGroup(b, 'bep') >= stoveMax(state, b)) return no(`Phòng này chỉ đặt được ${stoveMax(state, b)} bếp.`)
+  if (it.group === 'san' && countGroup(b, 'san') >= H.floorDecorMax[b.room]!) return no('Phòng đã đủ đồ trang trí sàn.')
+  if (it.group === 'tuong' && countGroup(b, 'tuong') >= H.wallDecorMax[b.room]!) return no('Tường đã đủ đồ trang trí.')
+  const item: Placed = { id: state.nextId++, t: id, x: 0, y: 0, r: 0, on: true }
+  b.items.push(item)
+  if (b.autoLayout !== null) b.items = arrange(b.items, roomSize(b), b.autoLayout)
+  else placeFree(b, item)
   if (it.gem) p.gems -= it.gem
   else p.cash -= cost
-  if (it.group === 'ban' || it.group === 'ghe' || it.group === 'bep') {
+  if (isGear(id)) {
     state.lots[b.lot]!.invested += cost
     refit(state, b)
   }
-  const stored = it.group !== 'ghe' && !b.items.find((i) => i.id === state.nextId - 1)?.on
-  return ok(stored ? `Đã mua ${it.name.toLowerCase()}. Chưa có chỗ trống nên đang cất kho, hãy sắp xếp lại quán.` : `Đã mua ${n > 1 ? `${num(n)} ` : ''}${it.name.toLowerCase()}.`)
+  return ok(b.items.find((i) => i.id === item.id)?.on ? `Đã mua ${it.name.toLowerCase()}.` : `Đã mua ${it.name.toLowerCase()}. Chưa có chỗ trống nên đang cất kho, hãy sắp xếp lại quán.`)
 }
 
-function sellItem(state: GameState, p: Player, b: Branch, id: number | undefined, chair: string | undefined): ActionResult {
-  const back = (t: string) => {
-    const it = ITEM[t]!
-    // đồ mua bằng kim cương bán lại không được gì, để kim cương không đổi thành xu
-    if (it.gem) return 0
-    const v = Math.round(itemCost(state, t) * H.itemRefund)
-    p.cash += v
-    if (it.group === 'ban' || it.group === 'ghe' || it.group === 'bep') state.lots[b.lot]!.invested = Math.max(0, state.lots[b.lot]!.invested - itemCost(state, t))
-    return v
+/** Nâng tại chỗ một hay nhiều bộ bàn ghế, bếp lên cấp kế tiếp: trả phần chênh lệch, giữ nguyên vị trí. Không đủ tiền cho tất cả thì không nâng món nào. */
+function upgradeItems(state: GameState, p: Player, b: Branch, ids: unknown): ActionResult {
+  if (!Array.isArray(ids) || !ids.length || ids.length > b.items.length || new Set(ids).size !== ids.length) return no('Danh sách đồ cần nâng không hợp lệ.')
+  const items = ids.map((id) => b.items.find((i) => i.id === id))
+  let cost = 0
+  for (const i of items) {
+    const next = i && nextTier(i.t)
+    if (!next) return no(i ? 'Món này đã ở cấp cao nhất.' : 'Không tìm thấy món đồ này.')
+    if (b.level < (next.level ?? 1)) return no(`${next.name} cần nhà hàng cấp ${next.level}.`)
+    cost += upgradeCost(state, i.t)
   }
-  if (chair) {
-    if (!ITEM[chair] || !b.chairs[chair]) return no('Không có ghế này.')
-    if (chairCount(b) <= 1) return no('Phải giữ ít nhất một ghế.')
-    if (!--b.chairs[chair]!) delete b.chairs[chair]
-    refit(state, b)
-    return ok(`Đã bán ghế, nhận ${xu(back(chair))}.`)
-  }
+  if (available(state, p) < cost) return poor(cost)
+  for (const i of items) i!.t = nextTier(i!.t)!.id
+  p.cash -= cost
+  state.lots[b.lot]!.invested += cost
+  refit(state, b)
+  const name = ITEM[items[0]!.t]!.name.toLowerCase()
+  return ok(items.length > 1 ? `Đã nâng cấp ${num(items.length)} món.` : `Đã nâng lên ${name}.`)
+}
+
+function sellItem(state: GameState, p: Player, b: Branch, id: number | undefined): ActionResult {
   const i = b.items.find((x) => x.id === id)
-  if (!i || !ITEM[i.t]) return no('Không bán được món này.')
-  if (ITEM[i.t]!.gift) return no('Quà của khách quen thì không bán.')
+  const it = i && ITEM[i.t]
+  if (!i || !it) return no('Không bán được món này.')
+  if (it.gift) return no('Quà của khách quen thì không bán.')
   const rest = b.items.filter((x) => x !== i)
-  if ((isTable(i.t) || isStove(i.t)) && i.on && !rest.some((x) => x.on && groupOf(x.t) === groupOf(i.t))) return no('Phải giữ ít nhất một bàn và một bếp.')
+  if (isGear(i.t) && i.on && !rest.some((x) => x.on && groupOf(x.t) === it.group)) return no('Phải giữ ít nhất một bàn và một bếp.')
+  // đồ mua bằng kim cương bán lại không được gì, để kim cương không đổi thành xu
+  const back = it.gem ? 0 : Math.round(itemCost(state, i.t) * H.itemRefund)
+  p.cash += back
+  if (isGear(i.t)) state.lots[b.lot]!.invested = Math.max(0, state.lots[b.lot]!.invested - itemCost(state, i.t))
   b.items = rest
   refit(state, b)
-  return ok(`Đã bán ${ITEM[i.t]!.name.toLowerCase()}, nhận ${xu(back(i.t))}.`)
+  return ok(`Đã bán ${it.name.toLowerCase()}, nhận ${xu(back)}.`)
 }
+
+/** Bày lại quán theo một kiểu. Đồ trong kho được bày ra lại trong mức phòng cho phép, đồ dư thì cất kho. */
+export function layOut(items: Placed[], size: number, style: number, max: { bep: number; san: number; tuong: number }): Placed[] {
+  const used: Record<string, number> = {}
+  return arrange(items.map((i) => {
+    const g = groupOf(i.t)!
+    used[g] = (used[g] ?? 0) + 1
+    return { ...i, on: used[g]! <= ((max as Record<string, number>)[g] ?? 99) }
+  }), size, style)
+}
+export const layMax = (state: GameState, b: Branch) => ({ bep: stoveMax(state, b), san: H.floorDecorMax[b.room]!, tuong: H.wallDecorMax[b.room]! })
 
 function saveLayout(state: GameState, b: Branch, items: unknown): ActionResult {
   if (!Array.isArray(items) || items.length !== b.items.length) return no('Danh sách đồ đạc không khớp, hãy thử lại.')
@@ -254,7 +274,7 @@ function saveLayout(state: GameState, b: Branch, items: unknown): ActionResult {
     next.push({ id: old.id, t: old.t, x: n.x, y: n.y, r: isInt(n.r) ? ((n.r & 3) as Placed['r']) : 0, on: !!n.on })
   }
   const on = (g: string) => next.filter((i) => i.on && groupOf(i.t) === g).length
-  if (on('ban') > tableMax(b)) return no(`Phòng này chỉ đặt được ${tableMax(b)} bàn.`)
+  if (on('ban') > tableCap(b.room, null)) return no(`Phòng này chỉ đặt được ${tableCap(b.room, null)} bàn.`)
   if (on('bep') > stoveMax(state, b)) return no(`Phòng này chỉ đặt được ${stoveMax(state, b)} bếp.`)
   if (on('san') > H.floorDecorMax[b.room]!) return no('Quá nhiều đồ trang trí sàn.')
   const why = layoutProblem(next, roomSize(b), H.wallDecorMax[b.room])
@@ -321,7 +341,7 @@ export function applyAction(state: GameState, player: number, a: Action): Action
 }
 /** Lệnh nào thuộc phần nào của game; phần chưa mở thì chưa làm được */
 const NEEDS: Partial<Record<Action['type'], Feature>> = {
-  buyItem: 'cuaHang', sellItem: 'cuaHang', buyStyle: 'cuaHang', setStyle: 'cuaHang', expandRoom: 'cuaHang', saveLayout: 'cuaHang', autoLayout: 'cuaHang',
+  buyItem: 'cuaHang', sellItem: 'cuaHang', upgradeItems: 'cuaHang', buyStyle: 'cuaHang', setStyle: 'cuaHang', expandRoom: 'cuaHang', saveLayout: 'cuaHang', autoLayout: 'cuaHang',
   buyLot: 'banDo', sellLot: 'banDo', build: 'banDo', demolish: 'banDo', starUp: 'nangSao', enhance: 'nangSao', borrow: 'moRong', borrowAid: 'moRong', mergeLoans: 'moRong',
 }
 function run(state: GameState, player: number, a: Action): ActionResult {
@@ -567,11 +587,15 @@ function run(state: GameState, player: number, a: Action): ActionResult {
     }
     case 'buyItem': {
       const b = myBranch(a.branch)
-      return b ? buyItem(state, p, b, a.item, a.n ?? 1) : no('Không tìm thấy quán.')
+      return b ? buyItem(state, p, b, a.item) : no('Không tìm thấy quán.')
     }
     case 'sellItem': {
       const b = myBranch(a.branch)
-      return b ? sellItem(state, p, b, a.id, a.chair) : no('Không tìm thấy quán.')
+      return b ? sellItem(state, p, b, a.id) : no('Không tìm thấy quán.')
+    }
+    case 'upgradeItems': {
+      const b = myBranch(a.branch)
+      return b ? upgradeItems(state, p, b, a.ids) : no('Không tìm thấy quán.')
     }
     case 'buyStyle': {
       const it = typeof a.item === 'string' ? ITEM[a.item] : undefined
@@ -622,17 +646,10 @@ function run(state: GameState, player: number, a: Action): ActionResult {
       const b = myBranch(a.branch)
       if (!b || !isInt(a.style) || !LAYOUTS[a.style]) return no('Không có mẫu này.')
       b.autoLayout = a.style
-      // đồ trong kho được bày ra lại trong mức phòng cho phép
-      const max: Record<string, number> = { ban: tableMax(b), bep: stoveMax(state, b), san: H.floorDecorMax[b.room]!, tuong: H.wallDecorMax[b.room]! }
-      const used: Record<string, number> = {}
-      for (const i of b.items) {
-        const g = groupOf(i.t)!
-        used[g] = (used[g] ?? 0) + 1
-        i.on = used[g]! <= (max[g] ?? 99)
-      }
-      b.items = arrange(b.items, roomSize(b), a.style)
+      b.items = layOut(b.items, roomSize(b), a.style, layMax(state, b))
       refit(state, b)
-      return ok(`Đã sắp xếp theo mẫu "${LAYOUTS[a.style]}".`)
+      const kept = b.items.filter((i) => !i.on && groupOf(i.t) === 'ban').length
+      return ok(`Đã sắp xếp theo kiểu "${LAYOUTS[a.style]}".${kept ? ` ${kept} bộ bàn ghế dư đang cất kho.` : ''}`)
     }
     case 'inviteCritic': {
       const b = myBranch(a.branch)

@@ -1,4 +1,5 @@
 import { ITEM } from '../../shared/data/shop.ts'
+import { chairOf } from './props.ts'
 import { doorOf, footprint, groupOf, roomSize, seating } from '../../shared/rules/layout.ts'
 import type { Placed, Rotation } from '../../shared/types.ts'
 
@@ -42,7 +43,7 @@ export function seatsOf(i: Placed, n: number): Omit<Seat, 'chair'>[] {
   return all.slice(0, n)
 }
 
-export function sceneLayout(b: { items: Placed[]; room: number; chairs: Record<string, number> }): RoomLayout {
+export function sceneLayout(b: { items: Placed[]; room: number }): RoomLayout {
   const size = roomSize(b)
   const cost = new Float32Array(size * size).fill(1)
   const on = b.items.filter((i) => i.on)
@@ -115,13 +116,11 @@ export function sceneLayout(b: { items: Placed[]; room: number; chairs: Record<s
     return [...mid.slice(0, -1), to]
   }
 
-  const kinds = Object.entries(b.chairs).filter(([, n]) => n > 0).sort((x, y) => (ITEM[y[0]]?.comfort ?? 0) - (ITEM[x[0]]?.comfort ?? 0)).flatMap(([k, n]) => Array<string>(n).fill(k))
-  let used = 0
   const tables = seating(b).tables.map((t): SceneTable => {
     const item = on.find((i) => i.id === t.item)!
     const len = ITEM[item.t]!.seats! / 2
     const plates = Array.from({ length: len }, (_, k) => (item.r & 1 ? { x: item.x + 1.5, y: item.y + k + 0.5 } : { x: item.x + k + 0.5, y: item.y + 1.5 }))
-    return { item, plates, seats: seatsOf(item, t.seats).map((s) => ({ ...s, chair: kinds[used++] ?? 'gheGo' })), spot: spotOf(item) }
+    return { item, plates, seats: seatsOf(item, t.seats).map((s) => ({ ...s, chair: chairOf(item.t) })), spot: spotOf(item) }
   })
   const quay = on.find((i) => i.t === 'quay')
   return {

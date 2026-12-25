@@ -8,7 +8,7 @@ import { dishKit } from './food.ts'
 import { restaurant } from './houses.ts'
 import { GLOW, Kit, MAT, Pool, WINDOW } from './kit.ts'
 import { Body, type CharKind, type Face } from './people.ts'
-import { itemModel } from './props.ts'
+import { itemModel, setKit } from './props.ts'
 import type { Stage } from './stage.ts'
 
 const done = new Map<string, string>()
@@ -59,7 +59,8 @@ function build(key: string): THREE.Object3D {
       m.rotation.set(i, i * 1.3, f.kind === 'lua' ? 0 : i * 0.7)
       g.add(m)
     }
-  } else if (kind === 'do') {
+  } else if (kind === 'do' && ITEM[id]?.group === 'ban') add(setKit(id))
+  else if (kind === 'do') {
     const m = itemModel(id)
     add(m.body())
     if (m.glow) add(m.glow(), GLOW)

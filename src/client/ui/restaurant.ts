@@ -2,6 +2,7 @@ import { CONFIG, ROLE_NAMES } from '../../shared/config.ts'
 import { isSnack } from '../../shared/data/dishes.ts'
 import { dec, num, pct, xu } from '../../shared/format.ts'
 import { SMALL } from '../../shared/data/small.ts'
+import { LAYOUTS } from '../../shared/rules/layout.ts'
 import { inviteCost, starCost } from '../../shared/rules/progress.ts'
 import type { Role, WagePolicy } from '../../shared/types.ts'
 import type { ClientView, MyBranch } from '../../shared/view.ts'
@@ -92,8 +93,8 @@ export function restaurantPanel(v: ClientView): string {
     </div>
     ${missing.length ? `<div class="warn small">Còn thiếu ${missing.map((r) => ROLE_NAMES[r].toLowerCase()).join(', ')}. ${missing.includes('chef') || missing.includes('waiter') ? 'Không có đầu bếp hoặc phục vụ thì quán không đón được khách.' : 'Phục vụ đang làm thay nhưng chậm hơn.'}</div>` : ''}
     <div class="box col"><div class="row sp"><h3>Phòng ăn</h3><span class="tag">${R[b.room]!.size} x ${R[b.room]!.size} ô</span></div>
-      <div class="kv"><span>Bàn đang dùng</span><span>${b.tables} / ${b.tableMax}</span><span>Ghế</span><span class="${b.seats < b.seatMax ? 'minus' : ''}">${b.seats} / ${b.seatMax}</span><span>Bếp</span><span>${b.stoves.length} / ${b.stoveMax}</span></div>
-      ${b.bigTable ? '' : `<div class="small minus">Chưa có bàn nào đủ ${CONFIG.customers.familySeats} ghế nên khách gia đình không vào.</div>`}
+      <div class="kv"><span>Bàn đang dùng</span><span>${b.tables} / ${b.tableMax}</span><span>Chỗ ngồi</span><span>${b.seats}</span><span>Kiểu bày</span><span>${b.layout === null ? 'Tự bày' : LAYOUTS[b.layout]}</span><span>Độ thoáng</span><span>${Math.round(b.open * 100)}%</span><span>Bếp</span><span>${b.stoves.length} / ${b.stoveMax}</span></div>
+      ${b.bigTable ? '' : `<div class="small minus">Chưa có bàn nào đủ ${CONFIG.customers.familySeats} chỗ nên khách gia đình không vào.</div>`}
       ${v.me.locks.cuaHang ? lockBox(v, 'cuaHang') : `<div class="row"><button class="gold grow" data-do="gostore" data-k="ban">Mua đồ</button><button class="grow" data-do="arrange">Sắp xếp</button></div>`}
       ${v.me.locks.cuaHang || isSnack(b.kind) || b.room >= R.length - 1 ? '' : planned ? '<div class="small plus">Đã lên kế hoạch mở rộng khi đóng cửa.</div>' : `<button class="good" ${can(v, b.expandCost) ? '' : 'disabled'} ${act({ type: 'expandRoom', branch: b.id })}>Mở rộng lên ${R[b.room + 1]!.size} x ${R[b.room + 1]!.size}, ${xu(b.expandCost)}</button><div class="small soft">Thêm chỗ cho ${R[b.room + 1]!.tables} bàn, ${R[b.room + 1]!.stoves} bếp và ${CONFIG.staff.cap[b.room + 1]} nhân viên.</div>`}</div>
     ${titleBox(v, b)}

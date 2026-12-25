@@ -23,7 +23,7 @@ import { dailyMood, fairWageOf, hireStaff, poachFee, randomName, randomSkills, r
 import { checkSupport } from './support.ts'
 import { tickTakeovers } from './takeover.ts'
 
-export const STATE_VERSION = 4
+export const STATE_VERSION = 5
 const T = CONFIG.time
 
 export interface PlayerSetup {

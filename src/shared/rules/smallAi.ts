@@ -1,10 +1,9 @@
 import { CONFIG } from '../config.ts'
 import { DISH, DISHES } from '../data/dishes.ts'
-import { ITEM } from '../data/shop.ts'
 import { SMALL } from '../data/small.ts'
 import { skillsOf } from '../data/skills.ts'
 import type { Action, Branch, GameState, Player, Role } from '../types.ts'
-import { applyAction, chairCount, expandCost, itemCost, seatMax, stoveMax, tableMax } from './actions.ts'
+import { applyAction, expandCost, itemCost, stoveMax, tableMax } from './actions.ts'
 import { unsecuredLeft } from './bank.ts'
 import { staffNeed } from './engine.ts'
 import { available, wageBill } from './finance.ts'
@@ -78,11 +77,8 @@ function fixShop(state: GameState, p: Player, b: Branch, spare: () => number, ac
   const chefs = staffOf(state, b.id).filter((s) => s.role === 'chef').length
   const stoves = stoveSpeeds(b).length
   if (L.bep > 2 && chefs >= stoves && stoves < stoveMax(state, b) && spare() > itemCost(state, 'bepDon')) act({ type: 'buyItem', branch: b.id, item: 'bepDon' })
-  if (chairCount(b) < seatMax(b) && spare() > 80) act({ type: 'buyItem', branch: b.id, item: 'gheGo', n: seatMax(b) - chairCount(b) })
-  const table = itemCost(state, 'banVuong') + ITEM.banVuong!.seats! * itemCost(state, 'gheGo')
-  if (L.ban + L.don > 3 && b.tables.length < tableMax(b) && spare() > table) {
-    if (act({ type: 'buyItem', branch: b.id, item: 'banVuong' })) act({ type: 'buyItem', branch: b.id, item: 'gheGo', n: ITEM.banVuong!.seats! })
-  } else if (L.ban > 8 && b.tables.length >= tableMax(b) && b.room < 2 && spare() > expandCost(state, b) * 1.3) act({ type: 'expandRoom', branch: b.id })
+  if (L.ban + L.don > 3 && b.tables.length < tableMax(b) && spare() > itemCost(state, 'banVuong')) act({ type: 'buyItem', branch: b.id, item: 'banVuong' })
+  else if (L.ban > 8 && b.tables.length >= tableMax(b) && b.room < 2 && spare() > expandCost(state, b) * 1.3) act({ type: 'expandRoom', branch: b.id })
   void p
 }
 

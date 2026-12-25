@@ -5,7 +5,7 @@ import type { Branch, Customer, CustomerType, DayStats, GameState, LostReason, P
 import { fairPrice, menuFit, mixOf, takeawayIncome, taste, tierOf } from './city.ts'
 import { eventEffects } from './events.ts'
 import { dropIndex, extrasOf, hasSchool, indexKey, staffOf, type Extras } from './land.ts'
-import { seating, stoveSpeeds } from './layout.ts'
+import { openness, seating, stoveSpeeds } from './layout.ts'
 import { demandGrowth, repMul } from './pace.ts'
 import { addShopXp } from './progress.ts'
 import { rnd, rndInt, rndWeighted } from './rng.ts'
@@ -46,6 +46,8 @@ interface BranchCache {
   patience: number
   price: number
   maxSeats: number
+  /** độ thoáng, -1 rất chật tới 1 thoáng đẹp */
+  space: number
   school: boolean
   cleaner: boolean
   cashier: boolean
@@ -190,7 +192,7 @@ function buildBranch(state: GameState, b: Branch): BranchCache {
   return {
     b, owner, staff, managers, extras, garden: Math.min(extras.garden, CONFIG.buildingEffect.maxStack), fx, stoves,
     speedMul: 1 + managerBonus(managers) + fx.lead, kitchenMul: 1 + CONFIG.buildingEffect.kitchenSpeed * Math.min(extras.kitchen, CONFIG.buildingEffect.maxStack),
-    patience: 1 + (waiters ? wp / waiters : 0) + fx.patience + seat.comfort, price: priceLevel(owner, b), maxSeats: seat.tables.reduce((m, t) => Math.max(m, t.seats), 0),
+    patience: 1 + (waiters ? wp / waiters : 0) + fx.patience + seat.comfort, price: priceLevel(owner, b), maxSeats: seat.tables.reduce((m, t) => Math.max(m, t.seats), 0), space: openness(b.items, b.room).mood,
     school: hasSchool(state, owner), cleaner, cashier, ready: chef && waiters > 0 && !owner.bankrupt && b.menu.length > 0 && stoves.length > 0 && b.tables.length > 0, rate: [0, 0, 0, 0], total: 0, stale: false,
     income: [50, 50, 50, 50], fit: fitTable(b, priceLevel(owner, b)), tier: tierOf(b), pull: 0, free: false, cheapest: b.menu.reduce((m, d) => Math.min(m, dishPrice(owner, d, b)), Infinity),
   }
@@ -407,6 +409,11 @@ function lose(state: GameState, c: BranchCache, k: Customer) {
   leave(state, c, k, null)
 }
 
+const SP = CONFIG.shop.space
+/** Độ thoáng làm loại khách này hài lòng thêm bớt bao nhiêu, và chi thêm bớt bao nhiêu phần */
+export const spaceSat = (mood: number, type: CustomerType) => mood * (mood > 0 ? SP.satAiry : SP.satTight) * SP.care[type]
+export const spaceBill = (mood: number, type: CustomerType) => mood * (mood > 0 ? SP.billAiry : SP.billTight)[type]
+
 export function satisfaction(q: { quality: number; wait: number; priceRatio: number; garden: number; type: CustomerType; fx?: number }) {
   const S = CONFIG.satisfaction
   const def = C.types[q.type]
@@ -417,10 +424,10 @@ export function satisfaction(q: { quality: number; wait: number; priceRatio: num
 function payUp(state: GameState, c: BranchCache, k: Customer) {
   const { b, owner: p, fx } = c
   const def = C.types[k.type]
-  const extra = fx.sat + (k.type === 'giaDinh' ? fx.satFamily : k.type === 'sanhAn' ? fx.satGourmet : k.type === 'khachVoi' ? fx.satRush : 0)
+  const extra = fx.sat + (k.type === 'giaDinh' ? fx.satFamily : k.type === 'sanhAn' ? fx.satGourmet : k.type === 'khachVoi' ? fx.satRush : 0) + Math.min(CONFIG.shop.moodCap, spaceSat(c.space, k.type))
   const sat = satisfaction({ quality: k.quality, wait: Math.max(0, k.patience / k.maxPatience), priceRatio: k.price / DISH[k.dish]!.price / fairPrice(k.trip.income), garden: c.garden, type: k.type, fx: extra })
   // mỗi bậc Sao Bếp Vàng cộng thêm xu trên từng suất
-  let money = Math.round(k.price * k.size * (1 + fx.bill + (sat > 0.65 ? def.tip + fx.tip : 0))) + b.stars * CONFIG.shop.star.perServing * k.size
+  let money = Math.round(k.price * k.size * (1 + fx.bill + spaceBill(c.space, k.type) + (sat > 0.65 ? def.tip + fx.tip : 0))) + b.stars * CONFIG.shop.star.perServing * k.size
   if (k.reg !== undefined) money += regularPaid(state, p, k.reg, sat, money)
   p.cash += money
   p.served += k.size

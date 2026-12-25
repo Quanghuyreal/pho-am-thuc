@@ -1,7 +1,8 @@
+import { CONFIG } from '../config.ts'
 import { keepsakeId, REGULARS } from './regulars.ts'
 
-export type ShopGroup = 'ban' | 'ghe' | 'bep' | 'san' | 'tuong' | 'latSan' | 'kieuTuong' | 'dongPhuc' | 'bienHieu' | 'matTien' | 'hieuUng' | 'khungTen'
-export const SHOP_GROUPS: Record<ShopGroup, string> = { ban: 'Bàn ăn', ghe: 'Ghế ngồi', bep: 'Bếp nấu', san: 'Trang trí sàn', tuong: 'Trang trí tường', latSan: 'Kiểu lát sàn', kieuTuong: 'Kiểu tường', dongPhuc: 'Trang phục nhân viên', bienHieu: 'Biển hiệu', matTien: 'Mặt tiền', hieuUng: 'Hiệu ứng đập thẻ', khungTen: 'Khung tên' }
+export type ShopGroup = 'ban' | 'bep' | 'san' | 'tuong' | 'latSan' | 'kieuTuong' | 'dongPhuc' | 'bienHieu' | 'matTien' | 'hieuUng' | 'khungTen'
+export const SHOP_GROUPS: Record<ShopGroup, string> = { ban: 'Bàn ghế', bep: 'Bếp nấu', san: 'Trang trí sàn', tuong: 'Trang trí tường', latSan: 'Kiểu lát sàn', kieuTuong: 'Kiểu tường', dongPhuc: 'Trang phục nhân viên', bienHieu: 'Biển hiệu', matTien: 'Mặt tiền', hieuUng: 'Hiệu ứng đập thẻ', khungTen: 'Khung tên' }
 /** Đồ mua một lần, dùng được cho mọi quán */
 export const STYLE_GROUPS: ShopGroup[] = ['latSan', 'kieuTuong', 'dongPhuc', 'bienHieu', 'matTien', 'hieuUng', 'khungTen']
 /** Đồ đổi riêng cho từng quán, tên trường tương ứng trong Branch */
@@ -16,9 +17,11 @@ export interface ShopItem {
   gem?: number
   /** cấp nhà hàng cần có */
   level?: number
-  /** bàn: số ghế tối đa; ghế: thêm kiên nhẫn; bếp: tốc độ */
+  /** bộ bàn ghế: số chỗ và độ êm; bếp: tốc độ */
   seats?: number
   comfort?: number
+  /** bàn và bếp: cấp 1 tới 4, nâng được tại chỗ */
+  tier?: number
   /** quà của khách quen: không mua, không bán */
   gift?: boolean
   speed?: number
@@ -26,21 +29,18 @@ export interface ShopItem {
 }
 const i = (group: ShopGroup, id: string, name: string, look: string, o: Partial<ShopItem>): ShopItem => ({ id, group, name, look, ...o })
 
+const K = CONFIG.shop.sets
+/** Bốn cấp bộ bàn ghế: tên và màu chính */
+const SET_LOOKS: [string, string][] = [['gỗ', '#B9834F'], ['mây', '#D8B06A'], ['nệm', '#4C8C4A'], ['nhung', '#7E3B8C']]
+/** Mã bộ bàn ghế theo số chỗ và cấp; cấp 1 giữ mã của bản cũ */
+export const setId = (seats: number, tier: number) => (tier === 1 ? { 2: 'banGo', 4: 'banVuong', 6: 'banDai' }[seats]! : `bo${seats}c${tier}`)
+
 export const SHOP: ShopItem[] = [
-  i('ban', 'banGo', 'Bàn gỗ nhỏ', '#B9834F', { xu: 45, seats: 2 }),
-  i('ban', 'banVuong', 'Bàn vuông 4 chỗ', '#C98F55', { xu: 100, seats: 4 }),
-  i('ban', 'banTron', 'Bàn tròn khăn trắng', '#F3EBDD', { xu: 220, seats: 4, level: 6 }),
-  i('ban', 'banDai', 'Bàn dài 6 chỗ', '#A66A3A', { xu: 190, seats: 6, level: 3 }),
-  i('ban', 'banDa', 'Bàn đá 6 chỗ', '#8C949B', { xu: 420, seats: 6, level: 12 }),
-  i('ghe', 'gheGo', 'Ghế gỗ', '#B9834F', { xu: 14, comfort: 0 }),
-  i('ghe', 'gheNhua', 'Ghế nhựa đỏ', '#D9432F', { xu: 14, comfort: 0 }),
-  i('ghe', 'gheMay', 'Ghế mây', '#D8B06A', { xu: 45, comfort: 0.04, level: 4 }),
-  i('ghe', 'gheNem', 'Ghế nệm', '#4C8C4A', { xu: 110, comfort: 0.08, level: 9 }),
-  i('ghe', 'gheBoc', 'Ghế bọc nhung', '#7E3B8C', { xu: 260, comfort: 0.13, level: 15 }),
-  i('bep', 'bepDon', 'Bếp nấu', '#9AA0A6', { xu: 160, speed: 1 }),
-  i('bep', 'bepGas', 'Bếp ga đôi', '#5C7FA3', { xu: 420, speed: 1.15, level: 5 }),
-  i('bep', 'bepCongNghiep', 'Bếp công nghiệp', '#6B737A', { xu: 1200, speed: 1.32, level: 10 }),
-  i('bep', 'bepVang', 'Bếp hoàng gia', '#C9992E', { xu: 3400, speed: 1.55, level: 16 }),
+  ...SET_LOOKS.flatMap(([name, look], k) => [2, 4, 6].map((n) => i('ban', setId(n, k + 1), `Bộ bàn ${name} ${n} chỗ`, look, { xu: K.price[n]! + K.perSeat[k]! * n, seats: n, comfort: K.comfort[k]!, tier: k + 1, level: Math.max(K.level[k]!, n === 6 ? K.bigLevel : 1) }))),
+  i('bep', 'bepDon', 'Bếp nấu', '#9AA0A6', { xu: 160, speed: 1, tier: 1 }),
+  i('bep', 'bepGas', 'Bếp ga đôi', '#5C7FA3', { xu: 420, speed: 1.15, level: 5, tier: 2 }),
+  i('bep', 'bepCongNghiep', 'Bếp công nghiệp', '#6B737A', { xu: 1200, speed: 1.32, level: 10, tier: 3 }),
+  i('bep', 'bepVang', 'Bếp hoàng gia', '#C9992E', { xu: 3400, speed: 1.55, level: 16, tier: 4 }),
   i('san', 'chauCau', 'Chậu cau', 'cay', { xu: 60 }),
   i('san', 'chauQuat', 'Chậu quất', 'quat', { xu: 80 }),
   i('san', 'binhGom', 'Bình gốm', 'gom', { xu: 120 }),
@@ -102,6 +102,13 @@ export const SHOP: ShopItem[] = [
 /** Quà kỷ niệm của khách quen, treo như đồ trang trí tường */
 export const KEEPSAKES: ShopItem[] = REGULARS.map((r) => i('tuong', keepsakeId(r.id), r.gift, `ky,${r.giftLook},${r.color}`, { gift: true }))
 export const ITEM: Record<string, ShopItem> = Object.assign(Object.create(null), Object.fromEntries([...SHOP, ...KEEPSAKES].map((x) => [x.id, x])))
+/** Món cấp kế tiếp khi nâng tại chỗ: cùng loại, cùng số chỗ */
+export const nextTier = (id: string): ShopItem | undefined => {
+  const it = ITEM[id]
+  return it?.tier ? SHOP.find((x) => x.group === it.group && x.seats === it.seats && x.tier === it.tier! + 1) : undefined
+}
+/** Đồ dùng hằng ngày, đắt dần theo độ dài ván và tính vào vốn của quán */
+export const isGear = (id: string) => ITEM[id]?.group === 'ban' || ITEM[id]?.group === 'bep'
 
 /** Thành tựu cho điểm nhà đầu tư, không tặng kim cương trực tiếp */
 export interface Achievement { id: string; name: string; desc: string; xp: number }

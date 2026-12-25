@@ -207,8 +207,8 @@ export interface Branch {
   /** mức phòng ăn 0..4 */
   room: number
   items: Placed[]
+  /** kiểu tự xếp: 0 xếp dày, 1 cân bằng, 2 thoáng đẹp; null = tự bày tay */
   autoLayout: number | null
-  chairs: Record<string, number>
   floor: string
   wall: string
   welcome: string
@@ -495,8 +495,10 @@ export type Action =
   | { type: 'delegate'; branch: number; on: boolean }
   | { type: 'renameBranch'; branch: number; name: string }
   | { type: 'setWelcome'; branch: number; text: string }
-  | { type: 'buyItem'; branch: number; item: string; n?: number }
-  | { type: 'sellItem'; branch: number; id?: number; chair?: string }
+  | { type: 'buyItem'; branch: number; item: string }
+  | { type: 'sellItem'; branch: number; id?: number }
+  /** nâng các món này lên cấp kế tiếp, giữ nguyên chỗ */
+  | { type: 'upgradeItems'; branch: number; ids: number[] }
   | { type: 'buyStyle'; item: string }
   /** item rỗng kèm slot = trả về kiểu mặc định */
   | { type: 'setStyle'; branch: number; item: string; slot?: 'uniform' | 'sign' | 'facade' }

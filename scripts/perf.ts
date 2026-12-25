@@ -22,7 +22,6 @@ for (let i = 0; s.branches.length < want; i++) {
   Object.assign(b, { level: 12, reputation: 4, room: 2 })
   // đủ bàn ghế cho 24 khách và 3 bếp
   for (let k = 0; k < 6; k++) b.items.push({ id: s.nextId++, t: k < 4 ? 'banVuong' : 'bepDon', x: 0, y: 0, r: 0, on: true })
-  b.chairs = { gheGo: 20 }
   b.items = arrange(b.items, 12)
   refitTables(b)
   const home = p.staff.slice(0, 2)

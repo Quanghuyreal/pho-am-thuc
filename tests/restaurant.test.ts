@@ -69,10 +69,7 @@ describe('quán tự vận hành', () => {
     const count = (big: boolean) => {
       const s = game(1)
       s.players[0]!.cash = 5000
-      if (big) {
-        applyAction(s, 0, { type: 'buyItem', branch: s.branches[0]!.id, item: 'banVuong' })
-        applyAction(s, 0, { type: 'buyItem', branch: s.branches[0]!.id, item: 'gheGo', n: 4 })
-      }
+      if (big) applyAction(s, 0, { type: 'buyItem', branch: s.branches[0]!.id, item: 'banVuong' })
       const seen = new Set<number>()
       for (let i = 0; i < 600; i++) {
         seconds(s, 1)
@@ -129,7 +126,6 @@ describe('quán tự vận hành', () => {
     p.cash = 9000
     grow(s, b, { room: 3 })
     for (let i = 0; i < 8; i++) applyAction(s, 0, { type: 'buyItem', branch: b.id, item: 'banVuong' })
-    applyAction(s, 0, { type: 'buyItem', branch: b.id, item: 'gheGo', n: 32 })
     for (let i = 0; i < 3; i++) p.staff.push({ ...p.staff[1]!, id: s.nextId++ })
     grow(s, b, { reputation: 5, level: 15 })
     toClosed(s)

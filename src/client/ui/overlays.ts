@@ -203,7 +203,7 @@ function guideModal() {
     ${li('Món ăn.', 'Mỗi nhà hàng theo một hướng ẩm thực với 100 món, học dần bằng xu. Món đã học dùng chung cho mọi quán cùng hướng. Món trung lưu mở từ cấp 8, món sang trọng mở khi quán được công nhận.')}
     ${li('Cấp quán và Sao Bếp Vàng.', 'Phục vụ khách thì quán lên cấp, tối đa cấp 20. Đủ cấp 15 và danh tiếng 4,0 thì mời nhà phê bình đến công nhận. Sau đó lên cấp 20, mở rộng hết phòng và có đủ xu thì lên Sao Bếp Vàng, tối đa 10 sao.')}
     ${li('Nhân viên và đập thẻ.', 'Bậc từ C, B, A, S, SS, SSS đến SSS+. Mỗi bậc có 5 sao, lên sao bằng xu. Đủ 5 sao thì đập thẻ để lên bậc: thất bại chỉ mất xu và lần sau tỉ lệ cao hơn. Nâng cấp xong thì lương hợp lý cũng tăng.')}
-    ${li('Cửa hàng và sắp xếp.', 'Mua bàn, ghế, bếp để đón được nhiều khách hơn; mua đồ trang trí cho đẹp. Bấm Sắp xếp để tự kéo đồ đến chỗ mình thích.')}
+    ${li('Cửa hàng và sắp xếp.', 'Mua bộ bàn ghế và bếp để đón được nhiều khách hơn, rồi nâng cấp tại chỗ cho đẹp hơn. Xếp dày thì có thêm bàn, thoáng đẹp thì khách chi nhiều hơn: bấm Sắp xếp để xem kiểu nào hợp khu của bạn, hoặc tự kéo đồ đến chỗ mình thích.')}
     ${li('Mở dần theo cấp.', 'Cửa hàng, bản đồ, nâng sao, mở thêm quán, khu đặc biệt và thâu tóm mở lần lượt khi nhà hàng đầu tiên lên cấp. Máy cũng theo đúng mốc đó. Muốn có đủ ngay thì chọn Mở hết từ đầu lúc tạo ván.')}
     ${li('Mục tiêu.', 'Thẻ ở góc trên bên trái luôn chỉ một việc đáng làm nhất lúc này. Bấm vào để mở đúng chỗ, làm xong có thưởng xu.')}
     ${li('Cấp nhà đầu tư và kim cương.', 'Phục vụ khách, mở quán, học món, nâng nhân viên đều cho điểm. Lên cấp thì nhận kim cương. Kim cương chỉ mua đồ làm đẹp, không đổi được ra xu và không làm quán mạnh hơn.')}

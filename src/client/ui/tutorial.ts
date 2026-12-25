@@ -32,7 +32,7 @@ export function coach(v: ClientView): string {
 }
 
 const TIPS: Record<Feature, { nav: PanelId; tip: string }> = {
-  cuaHang: { nav: 'cuahang', tip: 'Mỗi bàn cần đủ ghế, mỗi đầu bếp cần một bếp. Mua xong đồ tự vào chỗ, muốn kéo lại thì bấm Sắp xếp.' },
+  cuaHang: { nav: 'cuahang', tip: 'Bàn bán theo bộ, có sẵn ghế. Mỗi đầu bếp cần một bếp. Mua xong đồ tự vào chỗ, muốn kéo lại thì bấm Sắp xếp.' },
   banDo: { nav: 'bando', tip: 'Lô viền xanh lá là lô bạn mua được. Mua khi đóng cửa, hoặc lên kế hoạch từ lúc đang mở cửa.' },
   nangSao: { nav: 'nhansu', tip: 'Lên sao luôn thành công. Đủ 5 sao thì đập thẻ để lên bậc, trượt chỉ mất xu.' },
   moRong: { nav: 'bando', tip: 'Muốn mở quán thứ hai thì mua một lô kề bên rồi chọn loại quán. Thiếu vốn thì ghé Ngân hàng.' },

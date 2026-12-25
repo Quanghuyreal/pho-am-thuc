@@ -150,7 +150,7 @@ export class RoomScene implements View {
         this.rig.tz = 1
       }
     }
-    const ik = `${this.edit ? 'e' : ''}${items.map((i) => (i.on ? `${i.id}${i.t}${i.x},${i.y}${i.r}` : '')).join('|')}#${JSON.stringify(v.chairs)}#${v.tables.length}`
+    const ik = `${this.edit ? 'e' : ''}${items.map((i) => (i.on ? `${i.id}${i.t}${i.x},${i.y}${i.r}` : '')).join('|')}#${v.tables.length}`
     if (ik !== this.itemKey) {
       const first = this.itemKey === ''
       this.itemKey = ik
@@ -407,7 +407,7 @@ export class RoomScene implements View {
     for (const t of this.L!.tables)
       for (const s of t.seats) {
         const lift = this.edit?.sel === t.item.id ? 0.12 : 0
-        this.things.put(`do:${s.chair}`, P.itemModel(s.chair).body, at(this.X(s.x), lift, this.X(s.y), SIT[s.dir], 1, M))
+        this.things.put(`do:${s.chair}`, () => P.chair(s.chair), at(this.X(s.x), lift, this.X(s.y), SIT[s.dir], 1, M))
       }
     for (const p of all) p.end()
   }

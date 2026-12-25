@@ -1,11 +1,12 @@
 import { CONFIG } from '../config.ts'
 import { CUISINES, DISH, DISHES, isSnack, SNACKS, type Scale } from '../data/dishes.ts'
 import type { BuildingType, CustomerType, ShopKind } from '../types.ts'
-import type { ClientView, LotView } from '../view.ts'
+import type { ClientView, LotView, MyBranch } from '../view.ts'
 import { fairPrice, goodScale, menuFit, mixOf, taste } from './city.ts'
 import { costMul } from './pace.ts'
 import { bestMenu, starterMenu } from './progress.ts'
-import { fame } from './restaurant.ts'
+import { tableCap } from './layout.ts'
+import { fame, spaceBill, spaceSat } from './restaurant.ts'
 
 /**
  * Ước tính khách và lãi của một lô, chỉ dựa vào những gì ai cũng nhìn thấy trên bản đồ (ClientView).
@@ -117,6 +118,49 @@ function makeMap(v: ClientView) {
     }
     return (g * (snack ? D.snackShare : 1)) / (1 + D.sameKindNear * near) + more
   }
+}
+
+// ---------- xếp quán kiểu nào ----------
+
+/** Lãi gộp một khách của quán: theo sổ hôm nay nếu đã đủ khách, không thì theo thực đơn */
+export const marginOf = (v: ClientView, b: MyBranch) => (b.stats.served > 8 ? (b.stats.revenue - b.stats.ingredients) / b.stats.served : menuMargin(b.menu, v.lots[b.lot]!) * b.priceMul)
+/** Số nhóm khách mỗi ngày muốn tới quán này, nếu lúc nào cũng còn bàn */
+export function wantOf(v: ClientView, b: MyBranch, dm = demandMap(v)) {
+  const l = v.lots[b.lot]!
+  return dm(l, b.kind, { reputation: b.reputation, level: b.level, stars: b.stars, menu: b.menu.length, price: b.priceMul, fit: fitCurve(b.menu, l) }, l)
+}
+/**
+ * Lãi gộp mỗi ngày khi quán bày `tables` bàn với độ thoáng `mood` (-1..1) và đã chạy ổn: ít bàn thì đón được ít khách,
+ * thoáng thì khách hài lòng nên danh tiếng và tiền mỗi khách tăng. Tính từ độ thoáng đang có, nên so các kiểu với nhau được.
+ */
+export function layoutGain(v: ClientView, b: MyBranch, tables: number, mood: number, want = wantOf(v, b)) {
+  let turns = 0
+  for (const d of b.menu) turns += CONFIG.customers.turns[DISH[d]!.scale]
+  turns /= Math.max(1, b.menu.length)
+  // sổ của quán đáng tin hơn bản đồ: bàn xoay nhanh hơn dự tính thì theo sổ, đang kín bàn thì khách muốn tới còn nhiều hơn số đã phục vụ
+  const got = Math.max(b.stats.groups, b.yesterdayGroups)
+  const now = Math.max(1, b.tables)
+  if (got > 6) {
+    turns = Math.max(turns, got / now)
+    want = Math.max(want, got / (1 - Math.min(0.97, got / (now * turns)) ** 4) ** 0.25)
+  }
+  const mix = mixOf(v.lots[b.lot]!)
+  let sat = 0
+  let bill = 0
+  TYPES.forEach((t, i) => {
+    sat += mix[i]! * (spaceSat(mood, t) - spaceSat(b.mood, t))
+    bill += mix[i]! * (spaceBill(mood, t) - spaceBill(b.mood, t))
+  })
+  const come = want * (Math.max(0.5, Math.min(5, b.reputation + sat * 5)) / b.reputation) ** D.reputationExp
+  const room = tables * turns
+  // gần kín bàn thì khách bắt đầu ngại vào
+  const served = (come * room) / (come ** 4 + room ** 4) ** 0.25
+  return served * GUESTS * marginOf(v, b) * (1 + bill)
+}
+/** Kiểu tự xếp lời nhất khi đã mua đủ bàn cho kiểu đó */
+export function bestLayout(v: ClientView, b: MyBranch, want = wantOf(v, b)) {
+  const gains = [-1, 0, 1].map((mood, style) => layoutGain(v, b, tableCap(b.room, style), mood, want))
+  return { gains, style: gains.indexOf(Math.max(...gains)) }
 }
 
 // ---------- mở quán ở đâu, bán gì ----------

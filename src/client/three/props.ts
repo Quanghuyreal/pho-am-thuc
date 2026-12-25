@@ -35,42 +35,81 @@ const legs = (k: Kit, w: number, d: number, h: number, color: string, t = 0.08) 
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) k.box(t, h, t, color, x * (w / 2 - t), 0, z * (d / 2 - t), { r: 0.02 })
 }
 export const TABLE_TOP = 0.64
+/** Bốn cấp bàn: gỗ mộc, mây đan, khăn trắng, đá viền vàng. Mặt bàn cao bằng nhau nên món ăn đặt vừa mọi cấp. */
 function table(id: string): Kit {
   const k = new Kit()
   const it = ITEM[id]!
-  const w = it.seats! / 2 - 0.14
+  const len = it.seats! / 2
+  const w = len - 0.14
+  /** mỗi chỗ ngồi một nhịp, để trang trí lặp đều theo chiều dài bàn */
+  const each = (f: (x: number) => void) => Array.from({ length: len }, (_, i) => f(i + 0.5 - len / 2))
+  if (it.tier === 2) {
+    k.box(w, 0.06, 0.86, '#d2a45c', 0, 0.56, 0, { r: 0.03 }).box(w - 0.08, 0.03, 0.78, '#f0dcae', 0, 0.612, 0, { r: 0.012 })
+    k.box(w * 0.62, 0.5, 0.4, '#d8b06a', 0, 0.05, 0, { r: 0.09 })
+    for (const y of [0.12, 0.24, 0.36, 0.48]) k.box(w * 0.62 + 0.02, 0.025, 0.42, '#b98a48', 0, y, 0, { r: 0.012 })
+    k.box(w * 0.74, 0.05, 0.5, '#b98a48', 0, 0, 0, { r: 0.02 })
+    each((x) => k.cyl(0.17, 0.17, 0.006, '#cfa765', x, 0.641, 0, { seg: 16 }).tor(0.12, 0.008, '#b98a48', x, 0.647, 0, { rx: HALF, seg: 14 }))
+    k.cyl(0.05, 0.035, 0.08, C.teal, w / 2 - 0.12, 0.64, -0.26, { seg: 8 })
+    for (let i = 0; i < 4; i++) k.sph(0.045, i % 2 ? C.leaf : C.leafL, w / 2 - 0.12 + Math.cos(i * 1.6) * 0.04, 0.76, -0.26 + Math.sin(i * 1.6) * 0.04, { seg: 6, seg2: 5 })
+    return k
+  }
+  if (it.tier === 3) {
+    k.box(w, 0.05, 0.88, C.white, 0, 0.59, 0, { r: 0.03 }).box(w - 0.015, 0.3, 0.86, '#f1e9da', 0, 0.3, 0, { r: 0.03 })
+    k.box(w, 0.02, 0.875, C.yellow, 0, 0.33, 0, { r: 0.008 })
+    legs(k, w - 0.12, 0.72, 0.32, C.woodD, 0.07)
+    k.box(w - 0.02, 0.006, 0.24, it.look, 0, 0.639, 0, { r: 0 })
+    for (const z of [-0.13, 0.13]) k.box(w - 0.02, 0.007, 0.012, C.yellow, 0, 0.639, z, { r: 0 })
+    each((x) => k.box(0.1, 0.02, 0.07, '#fbe3b8', x + 0.27, 0.642, 0.28, { r: 0.008 }).box(0.1, 0.02, 0.07, '#fbe3b8', x - 0.27, 0.642, -0.28, { r: 0.008 }))
+    k.cyl(0.045, 0.03, 0.12, '#cfe6e4', w / 2 - 0.13, 0.64, -0.28, { seg: 8 })
+    for (let i = 0; i < 5; i++) k.sph(0.045, i % 2 ? C.pink : C.red, w / 2 - 0.13 + Math.cos(i * 1.3) * 0.05, 0.81, -0.28 + Math.sin(i * 1.3) * 0.05, { seg: 6, seg2: 5 })
+    return k
+  }
+  if (it.tier === 4) {
+    const gold = '#e0a92e'
+    k.box(w + 0.02, 0.04, 0.9, gold, 0, 0.545, 0, { r: 0.018 }).box(w, 0.06, 0.88, '#f2eef0', 0, 0.58, 0, { r: 0.025 })
+    each((x) => {
+      for (const [dx, z, r] of [[-0.18, 0.26, 0.6], [0.2, -0.27, 0.4], [0.05, 0.3, -0.5]] as const) k.box(0.3, 0.004, 0.014, '#c9bfc9', x + dx, 0.639, z, { r: 0, ry: r })
+    })
+    k.box(w - 0.02, 0.006, 0.26, it.look, 0, 0.639, 0, { r: 0 })
+    for (const z of [-0.14, 0.14]) k.box(w - 0.02, 0.007, 0.018, gold, 0, 0.639, z, { r: 0 })
+    for (const x of len > 1 ? [-(w / 2 - 0.35), w / 2 - 0.35] : [0]) k.cyl(0.05, 0.07, 0.44, gold, x, 0.1, 0, { seg: 10 }).sph(0.09, gold, x, 0.34, 0, { seg: 10, seg2: 7 }).cyl(0.18, 0.26, 0.08, '#6b2f78', x, 0.03, 0, { seg: 14 }).cyl(0.27, 0.27, 0.03, gold, x, 0, 0, { seg: 14 })
+    // chân nến ba nhánh
+    const cx = w / 2 - 0.14
+    k.cyl(0.05, 0.07, 0.03, gold, cx, 0.64, -0.28, { seg: 10 }).cyl(0.012, 0.012, 0.16, gold, cx, 0.67, -0.28, { seg: 6 })
+    for (const d of [-0.07, 0, 0.07]) k.cyl(0.02, 0.02, d ? 0.07 : 0.1, C.white, cx + d, 0.81, -0.28, { seg: 7 }).sph(0.018, '#ffb52e', cx + d, d ? 0.905 : 0.935, -0.28, { s: [0.8, 1.6, 0.8], seg: 6, seg2: 5 })
+    k.box(0.16, 0.014, 0.014, gold, cx, 0.8, -0.28, { r: 0 })
+    return k
+  }
   const c = it.look
-  if (id === 'banTron') {
-    // khăn trắng phủ, chân trụ
-    k.cyl(0.62, 0.62, 0.05, C.white, 0, 0.59, 0, { seg: 22, s: [1.4, 1, 0.74] }).cyl(0.6, 0.68, 0.26, '#efe6d6', 0, 0.35, 0, { seg: 22, s: [1.4, 1, 0.74] })
-    k.tor(0.64, 0.02, C.yellow, 0, 0.38, 0, { rx: HALF, seg: 24, s: [1.42, 0.76, 1] })
-    k.cyl(0.07, 0.09, 0.4, C.woodD, 0, 0, 0, { seg: 8 }).cyl(0.24, 0.3, 0.06, C.woodD, 0, 0, 0, { seg: 12 })
-    k.cyl(0.05, 0.035, 0.1, C.mint, 0, 0.64, 0, { seg: 8 })
-    for (let i = 0; i < 4; i++) k.sph(0.045, i % 2 ? C.pink : C.red, Math.cos(i * 1.6) * 0.045, 0.79, Math.sin(i * 1.6) * 0.045, { seg: 6, seg2: 5 })
-    return k
-  }
-  if (id === 'banDa') {
-    k.box(w, 0.09, 0.84, '#a9b2b8', 0, 0.55, 0, { r: 0.03 }).box(w - 0.1, 0.02, 0.74, '#cfd6d8', 0, 0.63, 0, { r: 0.008 })
-    for (const [x, z, a] of [[-0.8, 0.1, 0.5], [0.1, -0.12, -0.3], [0.8, 0.14, 0.7]] as const) k.box(0.36, 0.004, 0.025, '#8c949b', x, 0.649, z, { r: 0, ry: a })
-    for (const x of [-0.85, 0.85]) k.box(0.3, 0.55, 0.6, '#8c949b', x, 0, 0, { r: 0.04 }).box(0.4, 0.08, 0.7, '#7a838a', x, 0, 0)
-    condiments(k, 0.65)
-    return k
-  }
-  const top = mix(c, '#f3d9ae', id === 'banDai' ? 0.12 : 0.5)
+  const top = mix(c, '#f3d9ae', 0.4)
   k.box(w, 0.07, 0.84, top, 0, 0.57, 0)
   const n = Math.round(w / 0.24)
   for (let i = 1; i < n; i++) k.box(0.012, 0.004, 0.8, mix(top, C.bark, 0.3), -w / 2 + (w / n) * i, 0.639, 0, { r: 0 })
   k.box(w - 0.12, 0.07, 0.72, c, 0, 0.5, 0, { r: 0.01 })
   legs(k, w - 0.04, 0.8, 0.52, c)
-  if (id === 'banVuong') k.box(0.3, 0.006, 0.86, '#d9432f', 0, 0.639, 0, { r: 0 }).box(0.24, 0.008, 0.86, '#f6e3bc', 0, 0.639, 0, { r: 0 })
-  if (id === 'banDai') k.box(w - 0.3, 0.05, 0.06, C.woodD, 0, 0.16, 0, { r: 0.01 })
-  condiments(k, 0.64, id === 'banGo' ? -0.02 : 0)
+  if (len > 1) k.box(w - 0.3, 0.05, 0.06, C.woodD, 0, 0.16, 0, { r: 0.01 })
+  condiments(k, 0.64, len > 1 ? 0 : -0.02)
+  return k
+}
+/** Kiểu ghế đi kèm từng cấp bàn */
+const CHAIR_LOOK: Record<string, string> = { gheGo: '#B9834F', gheNhua: '#D9432F', gheMay: '#D8B06A', gheNem: '#4C8C4A', gheBoc: '#7E3B8C' }
+export const chairOf = (tableId: string) => ['gheGo', 'gheMay', 'gheNem', 'gheBoc'][(ITEM[tableId]?.tier ?? 1) - 1]!
+/** Cả bộ bàn kèm ghế, dùng cho ảnh trong cửa hàng */
+export function setKit(id: string): Kit {
+  const k = table(id)
+  const len = ITEM[id]!.seats! / 2
+  const m = new THREE.Matrix4()
+  for (const side of [-1, 1])
+    for (let i = 0; i < len; i++) {
+      m.makeRotationY(side < 0 ? 0 : Math.PI).setPosition(i + 0.5 - len / 2, 0, side * 0.9)
+      for (const g of chair(chairOf(id)).parts) k.parts.push(g.applyMatrix4(m))
+    }
   return k
 }
 /** Ghế quay mặt về +z, mặt ngồi cao chừng 0,42 */
 export function chair(id: string): Kit {
   const k = new Kit()
-  const c = ITEM[id]?.look ?? '#B9834F'
+  const c = CHAIR_LOOK[id] ?? '#B9834F'
   if (id === 'gheNhua') {
     k.box(0.38, 0.05, 0.38, c, 0, 0.38, 0, { r: 0.022 })
     for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) k.box(0.06, 0.39, 0.06, c, x * 0.155, 0, z * 0.155, { r: 0.02, rx: -z * 0.07, rz: x * 0.07 })
@@ -343,7 +382,6 @@ export function itemModel(id: string, kind: ShopKind = 'chauA'): Model {
   if (id === 'quay') return { body: () => counter(kind) }
   const g = ITEM[id]?.group
   if (g === 'ban') return { body: () => table(id) }
-  if (g === 'ghe') return { body: () => chair(id) }
   if (g === 'bep') return { body: () => stove(id), glow: stoveFire }
   if (g === 'san') return { body: () => floorDecor(id), glow: id === 'denDung' ? lampShade : undefined }
   if (ITEM[id]?.gift) return { body: () => keepsake(ITEM[id]!.look) }

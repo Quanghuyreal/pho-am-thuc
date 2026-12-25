@@ -69,6 +69,8 @@ export const S = {
   dishOwned: 'all' as 'all' | 'co' | 'chua' | 'mua',
   dishQuery: '',
   store: 'ban' as ShopGroup | 'sao',
+  /** cấp bộ bàn ghế đang xem trong cửa hàng */
+  setTier: 1,
   /** loại quán đang chọn để xây trên lô đất */
   kind: null as ShopKind | null,
   /** nhân viên đang chọn skill */

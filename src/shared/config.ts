@@ -407,6 +407,39 @@ export const CONFIG = {
       { size: 14, cost: 2000, tables: 14, stoves: 7 },
       { size: 16, cost: 4200, tables: 20, stoves: 9 },
     ],
+    /** Bộ bàn kèm ghế, 4 cấp: gỗ, mây, nệm, nhung. `price` là giá bộ gỗ theo số chỗ, `perSeat` là phần đắt thêm mỗi chỗ so với bộ gỗ */
+    sets: {
+      price: { 2: 73, 4: 156, 6: 274 } as Record<number, number>,
+      perSeat: [0, 31, 96, 246],
+      /** khách ngồi êm thì kiên nhẫn hơn */
+      comfort: [0, 0.04, 0.08, 0.13],
+      level: [1, 4, 9, 15],
+      /** bộ 6 chỗ cần nhà hàng cấp này */
+      bigLevel: 3,
+    },
+    /**
+     * Độ thoáng của phòng, 0 (chật) tới 1 (rất thoáng), 0,5 là vừa phải. Lấy số nhỏ hơn trong hai số: số bàn so với mức `rooms.tables` của phòng,
+     * và phần trống thật quanh từng bàn. Nhờ vậy kéo tay cũng được tính đúng, và dồn bàn vào một góc thì không được coi là thoáng.
+     */
+    space: {
+      /** ba kiểu tự xếp: số bàn so với mức chuẩn của phòng */
+      ratio: [1.2, 1, 0.8],
+      /** phần ô trống quanh bàn ứng với độ thoáng 0; 0,5; 1 */
+      gap: [0.2, 0.36, 0.55],
+      /** ở mức hết cỡ: khách bớt hài lòng khi chật, hài lòng thêm khi thoáng, nhân với độ để ý của từng loại khách */
+      satTight: 0.04,
+      satAiry: 0.04,
+      /**
+       * Ngồi chật thì gia đình và khách sành ăn gọi bớt món, ngồi thoáng thì gọi thêm; khách vội không để ý. Quán đông lúc nào cũng kín bàn,
+       * nên thêm bớt 20% số bàn là thêm bớt gần 20% khách: hai cột này phải đủ lớn thì mới có khu hợp xếp dày, có khu hợp thoáng đẹp.
+       * Đổi số thì chạy lại `node scripts/layouts.ts`.
+       */
+      billTight: { binhDan: 0, giaDinh: 0.11, sanhAn: 0.24, khachVoi: 0 } as Record<CustomerType, number>,
+      billAiry: { binhDan: 0.01, giaDinh: 0.12, sanhAn: 0.42, khachVoi: 0 } as Record<CustomerType, number>,
+      care: { binhDan: 0.6, giaDinh: 1, sanhAn: 1.6, khachVoi: 0.3 } as Record<CustomerType, number>,
+    },
+    /** Trang trí, độ thoáng và chương trình tiếp thị cộng lại không làm khách hài lòng thêm quá mức này */
+    moodCap: 0.12,
     floorDecorMax: [6, 8, 10, 12, 14],
     wallDecorMax: [6, 8, 10, 12, 14],
     upkeepBase: 8,
@@ -427,7 +460,7 @@ export const CONFIG = {
   },
 
   buildings: {
-    branch: { name: 'Nhà hàng mới', short: 'Nhà hàng', cost: 1000, upkeep: 0, desc: 'Mở thêm một nhà hàng, có sẵn 2 bàn, 4 ghế, 1 bếp.' },
+    branch: { name: 'Nhà hàng mới', short: 'Nhà hàng', cost: 1000, upkeep: 0, desc: 'Mở thêm một nhà hàng, có sẵn 2 bộ bàn ghế, 1 bếp.' },
     snack: { name: 'Quán món phụ', short: 'Quán phụ', cost: 380, upkeep: 0, desc: 'Chè, trà sữa, cà phê, bánh ngọt hoặc kem. Vốn thấp, cần ít người.' },
     kitchen: { name: 'Bếp phụ', short: 'Bếp phụ', cost: 600, upkeep: 8, desc: 'Quán gần nhất đặt thêm được 2 bếp và nấu nhanh hơn 8%.' },
     garden: { name: 'Sân vườn', short: 'Sân vườn', cost: 480, upkeep: 5, desc: 'Khách hài lòng hơn, danh tiếng tăng.' },
