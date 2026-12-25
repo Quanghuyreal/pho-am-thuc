@@ -2,6 +2,7 @@ import { DISH } from '../data/dishes.ts'
 import type { GameState } from '../types.ts'
 import { STATE_VERSION } from './engine.ts'
 import { noXp } from './investor.ts'
+import { aidLimit } from './support.ts'
 
 export const serialize = (state: GameState): string => JSON.stringify(state)
 
@@ -32,6 +33,7 @@ export function deserialize(text: string): GameState {
   if (s.version !== STATE_VERSION) throw new Error('Ván này được lưu từ bản game quá cũ nên không mở được. Tệp lưu vẫn được giữ nguyên.')
   // ván lưu trước khi có luật Bà con ủng hộ
   s.support ??= null
+  if (s.support) s.support.limit ??= aidLimit(s, s.players[s.support.player]!)
   for (const b of s.branches) b.menu = b.menu.filter((d) => DISH[d])
   return s
 }

@@ -90,6 +90,9 @@ export const CONFIG = {
     demand: 0.15,
     /** Trong lúc được giúp, mọi khoản vay ngân hàng chỉ chịu lãi tối đa mức này mỗi tháng; hết được giúp thì về lãi đã ký, không tính bù */
     loanRate: 0,
+    /** Vay ưu đãi không cần thế chấp, tổng nợ tối đa = số lớn hơn giữa phần tài sản này và giá gốc bấy nhiêu nhà hàng; hết đợt thì phần còn nợ tính lãi như khoản có thế chấp */
+    aidShare: 0.15,
+    aidShops: 1,
   },
 
   /** Nhà đầu tư nhỏ */

@@ -61,6 +61,23 @@ function picker(v: ClientView, list: LotView[], lots: number[]) {
 }
 const names = (v: ClientView, lots: number[]) => lots.map((id) => esc(what(v.lots[id]!)) + ' ở ' + lotName(v.lots[id]!)).join('; ')
 
+/** Khoản ưu đãi trong đợt Bà con ủng hộ: hạn mức riêng, không thế chấp */
+function aidBox(v: ClientView) {
+  const h = v.me.support
+  if (!h) return ''
+  const rows = (more: string) => `<div class="kv"><span>Hạn mức còn lại</span><span>${xu(h.left)} trên ${xu(h.limit)}</span>${more}<span>Thế chấp</span><span>không cần</span></div>`
+  if (h.left < B.minLoan) return `<div class="box col"><h3>Vay ưu đãi Bà con ủng hộ</h3>${rows('')}<div class="soft">Bạn đã vay hết phần ưu đãi. Trả bớt thì vay lại được trong đợt này.</div></div>`
+  const amount = loanAt(h.left, loanNotch(h.left, S.bank.aid))
+  const old = v.me.loans.find((l) => l.aid)
+  const rate = Math.min(old?.rate ?? 1, rateOf(v, h.debt + amount, true))
+  return `<div class="box col"><h3>Vay ưu đãi Bà con ủng hộ</h3>
+    <label class="col"><span class="row sp"><span>Số tiền vay</span><b class="big num">${xu(amount)}</b></span>
+      <input type="range" name="uudai" min="0" max="${loanNotches(h.left)}" step="1" value="${loanNotch(h.left, amount)}" ${h.left <= B.minLoan ? 'disabled' : ''} data-do="aidamount" aria-label="Số tiền vay ưu đãi" aria-valuetext="${xu(amount)}"/></label>
+    ${rows(`<span>Lãi suất</span><span><b>${pct(Math.min(h.rate, rate))}</b> trong đợt ủng hộ</span>`)}
+    <div class="small soft">Hết đợt, phần còn nợ tính lãi ${pct(rate)} mỗi tháng, tức ${xu(Math.round((h.debt + amount) * rate))}${old ? ' cho cả khoản ưu đãi' : ''}. Bạn trả dần lúc nào cũng được.</div>
+    ${confirmBtn(`uudai${amount}`, { type: 'borrowAid', amount }, `Vay ưu đãi ${xu(amount)}`, 'Tôi hiểu, vay', false, 'gold')}</div>`
+}
+
 function borrowBox(v: ClientView) {
   const { list, lots, limit, amount } = bankState(v)
   const secured = lots.length > 0
@@ -113,7 +130,7 @@ function loanCard(v: ClientView, l: Loan) {
   const part = Math.min(l.principal, Math.max(10, Math.round(l.principal / 4 / 10) * 10))
   const pay = (n: number, t: string) => `<button class="good grow" ${cash >= n ? '' : 'disabled'} ${act({ type: 'repay', loan: l.id, amount: n })}>${t} ${xu(n)}</button>`
   const links = l.lots.map((id) => `<button class="ghost link" data-do="gotolot" data-id="${id}">${esc(what(v.lots[id]!))}, ${lotName(v.lots[id]!)}</button>`).join('')
-  return `<div class="box col"><div class="row sp"><b class="big num">${xu(l.principal)}</b>${chip(risk)}</div>
+  return `<div class="box col"><div class="row sp"><span><b class="big num">${xu(l.principal)}</b>${l.aid ? ' <span class="small soft">vay ưu đãi</span>' : ''}</span>${chip(risk)}</div>
     <div class="kv"><span>Lãi suất</span><span>${rateLine(v, l.rate)}</span><span>Tiền lãi mỗi tháng</span><span>${monthLine(v, l.principal, l.rate)}</span><span>Vay từ</span><span>ngày ${l.day}</span></div>
     ${l.warned ? `<div class="warn small">Nợ đã vượt ${pct(B.marginCall)} giá trị thế chấp. Trước ngày ${l.warned + B.marginDays} hãy trả bớt hoặc đổi tài sản, nếu không ngân hàng sẽ bán.</div>` : ''}
     <div class="small"><span class="soft">Thế chấp:</span> ${l.lots.length > 2 ? `<details><summary>${l.lots.length} tài sản</summary>${links}</details>` : links || 'không cần'}</div>
@@ -134,6 +151,7 @@ export function bankPanel(v: ClientView): string {
     ${o ? `<div class="warn col"><b>Thiếu ${xu(o.amount)} tiền lãi hoặc nợ đòi gấp.</b><div>Hết ngày ${o.by} chưa trả đủ thì ngân hàng bán tài sản của bạn, bắt đầu từ món nhỏ nhất đủ bù.</div><button class="main" ${v.me.cash > 0 ? '' : 'disabled'} ${act({ type: 'payInterest' })}>Trả ngay ${xu(Math.min(o.amount, Math.max(0, Math.floor(v.me.cash))))}</button></div>` : ''}
     ${v.me.loans.length && help && !I.amount ? `<div class="tip"><b>Cuối ngày ${I.day} không phải trả tiền lãi.</b></div>` : v.me.loans.length ? `<div class="${soon && cash < I.amount ? 'warn' : 'tip'}"><b>${left <= 0 ? 'Tối nay' : `Còn ${left} ngày`} trừ ${help && I.amount ? 'nhiều nhất ' : ''}${xu(I.amount)} tiền lãi</b> (cuối ngày ${I.day}). ${cash < I.amount ? `Hiện bạn còn thiếu ${xu(I.amount - Math.max(0, cash))}.` : `Bạn đang có ${xu(cash)}, đủ trả.`}</div>` : ''}
     ${v.me.loans.length ? `<div class="row sp"><h3>Đang nợ ${xu(v.me.debt)}</h3>${v.me.loans.length > 1 ? `<span class="small soft">${v.me.loans.length} khoản</span>` : ''}</div>${v.me.loans.map((l) => loanCard(v, l)).join('')}` : '<div class="tip">Bạn không nợ ngân hàng. Vay giúp mua đất sớm hơn, đổi lại mỗi tháng phải trả lãi và có thể mất tài sản thế chấp.</div>'}
+    ${mode === 'vay' ? aidBox(v) : ''}
     ${mode !== 'doi' && v.me.loans.length > 1 ? tabs('bankmode', mode, [['vay', 'Vay thêm'], ['gop', 'Gộp khoản']]) : ''}
     ${mode === 'doi' ? swapBox(v, swap!) : mode === 'gop' ? mergeBox(v) : borrowBox(v)}
     <div class="box col"><h3>Biểu lãi suất</h3><table class="t2"><tr><th>Một khoản từ</th><th>Lãi mỗi tháng</th></tr>${v.me.bank.tiers.map((t) => `<tr><td>${t.from ? xu(t.from) : 'dưới mức đầu'}</td><td>${pct(t.rate)}</td></tr>`).join('')}<tr><td>Không thế chấp, tối đa ${xu(B.unsecuredMax)}</td><td>${pct(B.unsecuredRate)}</td></tr></table>

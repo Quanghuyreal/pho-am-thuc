@@ -901,6 +901,11 @@ ui.addEventListener('input', (e) => {
     S.confirm = ''
     render()
   }
+  else if (d.do === 'aidamount') {
+    S.bank.aid = loanAt(S.view!.me.support?.left ?? 0, Number(el.value))
+    S.confirm = ''
+    render()
+  }
   else if (d.do === 'dishq') {
     S.dishQuery = el.value
     S.more = 12

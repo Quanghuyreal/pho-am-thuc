@@ -1,7 +1,7 @@
 /**
  * Mô phỏng ván toàn máy ở tốc độ cao, chạy song song trên nhiều nhân.
  *   node scripts/simulate.ts [số ván] [de|vua|kho] [h=1,3,10] [n=2,4,6] [m=0,6] [--verbose]
- * tl=15,0 thử mức "Bà con ủng hộ" khác (khách +15%, lãi vay tối đa 0% mỗi tháng), tl=0 là tắt; cùng số ván thì cùng seed nên so được từng cặp.
+ * tl=15,0,15,1 thử mức "Bà con ủng hộ" khác (khách +15%, lãi vay tối đa 0% mỗi tháng, vay ưu đãi tới 15% tài sản và ít nhất bằng 1 nhà hàng), tl=0 là tắt; cùng số ván thì cùng seed nên so được từng cặp.
  * out=tệp ghi kết quả từng ván ra JSON để so sánh.
  * n = số đối thủ chính, m = số nhà đầu tư nhỏ. Chỗ ngồi, tính cách và hướng món được xáo ngẫu nhiên.
  */
@@ -15,6 +15,7 @@ import { ranking, reputationOf } from '../src/shared/rules/finance.ts'
 import { CUISINES, CUISINE_NAMES, isSnack } from '../src/shared/data/dishes.ts'
 import { probe } from '../src/shared/rules/ai.ts'
 import { branchesOf, landPrice } from '../src/shared/rules/land.ts'
+import { aidDebt } from '../src/shared/rules/support.ts'
 import { FEATURES, unlocked } from '../src/shared/rules/unlock.ts'
 import type { AiLevel, Cuisine, Personality, Zone } from '../src/shared/types.ts'
 
@@ -33,6 +34,9 @@ export interface Result extends Job {
   helpShare: number
   helped: number
   winHelped: boolean
+  /** tổng nợ vay ưu đãi cao nhất trong ván so với hạn mức lúc đó, và tính bằng xu */
+  aidUse: number
+  aidPeak: number
   /** số lần mua lại quán của nhà đầu tư nhỏ: cả ván và riêng người thắng */
   buyouts: number
   winBuyouts: number
@@ -72,7 +76,7 @@ export function runGame(job: Job): Result {
   // `no=`: riêng một người vay theo mức này (0 = không bao giờ vay, 2 = vay hết hạn mức), ba người kia chơi bình thường
   probe.debt = job.debt ?? null
   probe.player = job.seed % job.people.length
-  if (job.support) Object.assign(CONFIG.support, { on: job.support.length > 1, demand: job.support[0]! / 100, loanRate: (job.support[1] ?? 0) / 100 })
+  if (job.support) Object.assign(CONFIG.support, { on: job.support.length > 1, demand: job.support[0]! / 100, loanRate: (job.support[1] ?? 0) / 100, aidShare: (job.support[2] ?? 0) / 100, aidShops: job.support[3] ?? 0 })
   const t0 = performance.now()
   const state = createGame({ hours: job.hours, seed: job.seed, small: job.small, players: job.people.map((p, i) => ({ name: `Máy ${i + 1}`, isAI: true, aiLevel: job.level, personality: p, cuisine: job.cuisines[i] })) })
   const mains = state.players.slice(0, state.mains)
@@ -80,6 +84,8 @@ export function runGame(job: Job): Result {
   let lastSeat: number | null = null
   let gapHalf = 0
   let helpDays = 0
+  let aidUse = 0
+  let aidPeak = 0
   const helped = new Set<number>()
   const gapOf = () => {
     const r = ranking(state).filter((x) => !state.players[x.player]!.bankrupt)
@@ -142,7 +148,13 @@ export function runGame(job: Job): Result {
     for (const t of state.takeovers) if (!seen.has(t.id)) seen.add(t.id), takeovers++
     for (const a of state.auctions) if (!seen.has(a.id)) (seen.add(a.id), a.source === 'bank' ? bankSales++ : auctions++)
     if (newDay) {
-      if (state.support) helpDays++, helped.add(state.support.player)
+      if (state.support) {
+        const debt = aidDebt(state.players[state.support.player]!)
+        helpDays++
+        helped.add(state.support.player)
+        aidPeak = Math.max(aidPeak, debt)
+        if (state.support.limit) aidUse = Math.max(aidUse, debt / state.support.limit)
+      }
       const now = performance.now()
       slowDay = Math.max(slowDay, now - dayT)
       dayT = now
@@ -180,7 +192,7 @@ export function runGame(job: Job): Result {
   const order = ranking(state)
   return {
     ...job, winner, winSeat: state.winner, winSpot: state.winner === null ? null : spots[state.winner]!, buyouts: bought.reduce((a, x) => a + x, 0), winBuyouts: state.winner === null ? 0 : bought[state.winner]!, smallLeft, slowDay,
-    gapHalf, gapEnd: gapOf(), helpShare: helpDays / state.day, helped: helped.size, winHelped: state.winner !== null && helped.has(state.winner),
+    gapHalf, gapEnd: gapOf(), helpShare: helpDays / state.day, helped: helped.size, aidUse, aidPeak, winHelped: state.winner !== null && helped.has(state.winner),
     lastHalf: lastSeat === null ? null : state.winner === lastSeat ? 'thang' : order[order.length - 1]!.player !== lastSeat ? 'thoat' : 'cuoi',
     allOpen: opened.reduce((a, x) => a + (x || state.totalDays), 0) / opened.length, rank: mains.reduce((a, p) => a + p.rank, 0) / mains.length,
     winCuisine, growth, reason: state.endReason, day: state.day, days: state.totalDays, halfLeader, halfRatio, decidedEarly, curve, takeovers, auctions, bankSales, zones, trips, spend, snackShare: snack / Math.max(1, allProfit), winZone: state.winner === null ? null : (Object.entries(mine[state.winner]!).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null), ms: performance.now() - t0,

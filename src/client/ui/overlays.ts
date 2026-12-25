@@ -12,7 +12,7 @@ import type { Feature } from '../../shared/types.ts'
 import { S, type PanelId } from '../state.ts'
 import { esc } from './html.ts'
 import { ICON } from './icons.ts'
-import { free, act, badge, kindLow, kindName, lotName } from './bits.ts'
+import { free, act, badge, kindLow, kindName, lockText, lotName } from './bits.ts'
 import { lockWarning, touches } from './map.ts'
 import { rankTable } from './report.ts'
 import { QUALITY_NAMES } from '../three/stage.ts'
@@ -172,8 +172,8 @@ function supportModal(v: ClientView) {
   const C = CONFIG.support
   return `<div class="veil"><div class="modal"><div class="row sp"><h2>Bà con ủng hộ</h2><button class="ghost" data-do="modal" data-k="" aria-label="Đóng">✕</button></div>
     <div>Phố mình thương quán bạn, rủ nhau ghé ăn và ngân hàng cũng góp một tay.</div>
-    <div class="box col"><div class="b">Bạn đang được</div><div>Mọi quán của bạn thu hút khách hơn ${pct(C.demand)}.</div><div>${C.loanRate ? `Mọi khoản vay ngân hàng, cũ và mới, chỉ tính lãi tối đa ${pct(C.loanRate)} mỗi tháng.` : 'Mọi khoản vay ngân hàng, cũ và mới, không tính lãi.'}</div>${v.me.locks.moRong ? '' : '<button data-do="nav" data-k="nganhang">Mở Ngân hàng</button>'}</div>
-    <div class="box col"><div class="b">Khi nào hết</div><div>${v.totalDays && v.me.support!.until > v.totalDays ? 'Bà con sẽ ủng hộ tới hết ván.' : `Đầu ngày ${v.me.support!.until} bà con xem lại. Khi bạn đã vượt lên, hoặc tài sản đạt ${pct(C.offFrom)} mức trung bình của các đối thủ chính khác, thì đợt này khép lại.`} Hết đợt, khoản vay về lãi thường, không tính bù những ngày đã được bớt.</div></div>
+    <div class="box col"><div class="b">Bạn đang được</div><div>Mọi quán của bạn thu hút khách hơn ${pct(C.demand)}.</div><div>${C.loanRate ? `Mọi khoản vay ngân hàng, cũ và mới, chỉ tính lãi tối đa ${pct(C.loanRate)} mỗi tháng.` : 'Mọi khoản vay ngân hàng, cũ và mới, không tính lãi.'}</div><div>${v.me.locks.moRong ? `Vay ưu đãi tới ${xu(v.me.support!.limit)}, không cần thế chấp, khi Ngân hàng mở. ${lockText(v, 'moRong')}.</div>` : `Vay ưu đãi tới ${xu(v.me.support!.limit)}, không cần thế chấp${v.me.support!.debt ? `, còn vay thêm được ${xu(v.me.support!.left)}` : ''}.</div><button data-do="nav" data-k="nganhang">Mở Ngân hàng</button>`}</div>
+    <div class="box col"><div class="b">Khi nào hết</div><div>${v.totalDays && v.me.support!.until > v.totalDays ? 'Bà con sẽ ủng hộ tới hết ván.' : `Đầu ngày ${v.me.support!.until} bà con xem lại. Khi bạn đã vượt lên, hoặc tài sản đạt ${pct(C.offFrom)} mức trung bình của các đối thủ chính khác, thì đợt này khép lại.`} Hết đợt, khoản vay còn nợ về lãi thường, không tính bù những ngày đã được bớt và không phải trả gốc ngay.</div></div>
     <div class="small soft">Chỉ mình bạn thấy điều này.</div><button class="good" data-do="modal" data-k="">Cảm ơn bà con</button></div></div>`
 }
 
@@ -215,7 +215,7 @@ function guideModal() {
     ${li('Khách đi nhiều quán.', `Khách ăn xong còn đói và còn tiền thì đi tiếp, nhiều nhất ${CONFIG.trip.maxStops} quán. Mở quán món phụ gần quán chính để giữ khách trong chuỗi của mình.`)}
     ${li('Ngân hàng.', `Thế chấp đất để vay, vay nhiều thì lãi thấp. Lãi trừ mỗi ${CONFIG.bank.monthDays} ngày. Thiếu tiền lãi quá ${CONFIG.bank.graceDays} ngày thì ngân hàng bán đấu giá đất của bạn.`)}
     ${li('Xem quán và bản đồ.', 'Cuộn hoặc chụm hai ngón để phóng to. Kéo để xoay; đã phóng to thì kéo để dời khung nhìn, còn xoay bằng chuột phải hoặc hai nút xoay ở góc màn hình.')}
-    ${CONFIG.support.on ? li('Bà con ủng hộ.', `Ở ván dài hơn ${CONFIG.support.overDays / CONFIG.time.daysPerHour} giờ, đối thủ chính đứng cuối và bị bỏ xa được phố giúp nhẹ: quán thu hút khách hơn ${pct(CONFIG.support.demand)}, khoản vay ngân hàng ${CONFIG.support.loanRate ? `lãi tối đa ${pct(CONFIG.support.loanRate)} mỗi tháng` : 'không tính lãi'}, cho tới khi đuổi kịp. Người và máy theo cùng một luật; ai đang được giúp thì chỉ người đó biết.`) : ''}
+    ${CONFIG.support.on ? li('Bà con ủng hộ.', `Ở ván dài hơn ${CONFIG.support.overDays / CONFIG.time.daysPerHour} giờ, đối thủ chính đứng cuối và bị bỏ xa được phố giúp nhẹ: quán thu hút khách hơn ${pct(CONFIG.support.demand)}, khoản vay ngân hàng ${CONFIG.support.loanRate ? `lãi tối đa ${pct(CONFIG.support.loanRate)} mỗi tháng` : 'không tính lãi'} và có thêm phần vay ưu đãi không cần thế chấp, cho tới khi đuổi kịp. Người và máy theo cùng một luật; ai đang được giúp thì chỉ người đó biết.`) : ''}
     ${li('Thắng thua.', `Hết giờ, ai có tổng tài sản cao nhất thì thắng. Chiếm ${S.view ? `${S.view.lotsToWin} lô` : `${pct(landShare(4))} số lô (ít hơn khi có 5, 6 đối thủ)`} là thắng ngay. Số dư âm ${CONFIG.bankruptcy.days} ngày liên tiếp là phá sản.`)}
     <button class="good" data-do="modal" data-k="">Đã hiểu</button></div></div>`
 }

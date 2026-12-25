@@ -83,7 +83,7 @@ export const S = {
   wageEdit: {} as Record<number, number>,
   maxBid: '',
   /** bảng Ngân hàng: đang vay mới, gộp khoản hay đổi tài sản */
-  bank: { mode: 'vay' as 'vay' | 'gop' | 'doi', amount: 500, lots: [] as number[], merge: [] as number[], loan: null as number | null },
+  bank: { mode: 'vay' as 'vay' | 'gop' | 'doi', amount: 500, aid: Infinity, lots: [] as number[], merge: [] as number[], loan: null as number | null },
   /** lớp dữ liệu đang phủ lên bản đồ */
   layer: null as LayerId | null,
   /** mức đồ họa đang chạy thật */

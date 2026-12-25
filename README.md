@@ -81,8 +81,9 @@ Ván ngắn thì các mốc thấp hơn: ở ván 1 giờ là 2, 3, 3, 4, 5, 6. 
 Trợ lực nhẹ cho người bị bỏ xa, chỉ có ở ván dài hơn 3 giờ và không có ở ván Vô tận.
 
 - **Ai được:** đối thủ chính đứng cuối và có tài sản dưới 70% trung bình các đối thủ chính còn lại. Mỗi lúc tối đa một người, người và máy theo cùng luật.
-- **Được gì:** mọi quán thu hút khách hơn 15%, mọi khoản vay ngân hàng cũ và mới không tính lãi. Giá mở quán và hạn mức vay giữ nguyên.
-- **Khi nào:** xét lần đầu lúc đi được 15% ván, rồi cứ 5% ván xét lại một lần. Kết thúc khi không còn đứng cuối hoặc tài sản đạt 80%. Sau đó khoản vay về lãi thường, không tính bù.
+- **Được gì:** mọi quán thu hút khách hơn 15%, mọi khoản vay ngân hàng cũ và mới không tính lãi. Giá mở quán giữ nguyên.
+- **Vay ưu đãi:** thêm một khoản vay riêng không cần thế chấp, tổng nợ tối đa bằng 15% tài sản và ít nhất bằng giá gốc một nhà hàng. Hạn mức tính lại mỗi lần xét. Hạn mức vay thường không đổi.
+- **Khi nào:** xét lần đầu lúc đi được 15% ván, rồi cứ 5% ván xét lại một lần. Kết thúc khi không còn đứng cuối hoặc tài sản đạt 80%. Sau đó khoản vay về lãi thường, không tính bù; phần vay ưu đãi còn nợ tính lãi theo biểu có thế chấp và không bị đòi gốc ngay.
 - **Ai biết:** chỉ người được giúp thấy thông báo và nhãn ở góc trên bên trái, bấm vào để xem giải thích.
 
 ### Các phần khác
@@ -216,6 +217,8 @@ Bản mô tả để ngỏ các điểm sau, và đây là cách game đang làm
 - Độ dài ván tính theo lúc tạo, nên ván 3 giờ gia hạn thêm vẫn không có luật này.
 - Tiền lãi báo trước là mức cao nhất có thể: những ngày sau lần xét lại kế tiếp được tính theo lãi thường.
 - Lãi đã cộng từ trước khi được giúp vẫn phải trả.
+- Vay ưu đãi nhiều lần thì cộng chung vào một khoản. Vay thêm không làm lãi của phần cũ tăng.
+- Hạn mức giảm ở lần xét sau thì không đòi lại phần đã vay. Gộp với khoản khác thì thành khoản thường, phải đủ tài sản thế chấp.
 
 ## Dành cho người phát triển
 
@@ -224,7 +227,7 @@ Bản mô tả để ngỏ các điểm sau, và đây là cách game đang làm
 | `npm run dev` | Chạy máy chủ và giao diện, tự tải lại khi sửa mã, ở <http://localhost:5173> |
 | `npm test` | Toàn bộ kiểm thử |
 | `npm run typecheck` | Kiểm tra kiểu |
-| `npm run simulate -- 144` | Mô phỏng 144 ván toàn máy. Thêm `kho`, `h=1,3` (giờ), `n=2,4,6` (đối thủ chính), `m=0,6` (nhà đầu tư nhỏ) để lọc; `tl=15,0` để thử mức Bà con ủng hộ khác (khách +15%, lãi 0%), `tl=0` là tắt |
+| `npm run simulate -- 144` | Mô phỏng 144 ván toàn máy. Thêm `kho`, `h=1,3` (giờ), `n=2,4,6` (đối thủ chính), `m=0,6` (nhà đầu tư nhỏ) để lọc; `tl=15,0,15,1` để thử mức Bà con ủng hộ khác (khách +15%, lãi 0%, vay ưu đãi 15% tài sản, tối thiểu 1 nhà hàng), `tl=0` là tắt |
 | `node scripts/perf.ts` | Đo tốc độ máy chủ khi thành phố có 100 quán |
 | `npm run build` | Đóng gói giao diện vào `dist` |
 

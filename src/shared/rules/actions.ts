@@ -8,7 +8,7 @@ import { placeBid, setMaxBid } from './auction.ts'
 import { offerBuyout } from './buyout.ts'
 import { notify } from './events.ts'
 import { gainXp } from './investor.ts'
-import { borrow, mergeLoans, payInterest, pledgeLock, repay, setCollateral } from './bank.ts'
+import { borrow, borrowAid, mergeLoans, payInterest, pledgeLock, repay, setCollateral } from './bank.ts'
 import { available, reputationOf } from './finance.ts'
 import { branchAt, branchesOf, buildCost, extrasOf, hasSchool, isAdjacent, isShop, isSpecial, landPrice, lotsOf, staffCap, staffOf } from './land.ts'
 import { arrange, groupOf, isStove, isTable, layoutProblem, LAYOUTS, placeFree, refitTables, roomSize } from './layout.ts'
@@ -322,7 +322,7 @@ export function applyAction(state: GameState, player: number, a: Action): Action
 /** Lệnh nào thuộc phần nào của game; phần chưa mở thì chưa làm được */
 const NEEDS: Partial<Record<Action['type'], Feature>> = {
   buyItem: 'cuaHang', sellItem: 'cuaHang', buyStyle: 'cuaHang', setStyle: 'cuaHang', expandRoom: 'cuaHang', saveLayout: 'cuaHang', autoLayout: 'cuaHang',
-  buyLot: 'banDo', sellLot: 'banDo', build: 'banDo', demolish: 'banDo', starUp: 'nangSao', enhance: 'nangSao', borrow: 'moRong', mergeLoans: 'moRong',
+  buyLot: 'banDo', sellLot: 'banDo', build: 'banDo', demolish: 'banDo', starUp: 'nangSao', enhance: 'nangSao', borrow: 'moRong', borrowAid: 'moRong', mergeLoans: 'moRong',
 }
 function run(state: GameState, player: number, a: Action): ActionResult {
   const p = state.players[player]
@@ -758,6 +758,8 @@ function run(state: GameState, player: number, a: Action): ActionResult {
     }
     case 'borrow':
       return borrow(state, p, a.amount, a.lots ?? [])
+    case 'borrowAid':
+      return borrowAid(state, p, a.amount)
     case 'repay':
       return repay(state, p, a.loan, a.amount)
     case 'mergeLoans':

@@ -265,6 +265,8 @@ export interface Loan {
   day: number
   /** ngày bị cảnh báo nợ vượt giá trị thế chấp; 0 = không */
   warned: number
+  /** khoản vay ưu đãi của đợt Bà con ủng hộ */
+  aid?: true
 }
 
 export type Plan =
@@ -467,7 +469,7 @@ export interface GameState {
   notices: Notice[]
   milestones: Milestone[]
   /** đối thủ chính đang được "Bà con ủng hộ" và ngày bắt đầu; bí mật với người khác */
-  support: { player: number; since: number } | null
+  support: { player: number; since: number; /** tổng nợ vay ưu đãi tối đa, tính lại mỗi lần xét */ limit: number } | null
 }
 
 export type Action =
@@ -514,6 +516,8 @@ export type Action =
   | { type: 'defend'; takeover: number; keep: boolean }
   /** lots rỗng = vay không thế chấp */
   | { type: 'borrow'; amount: number; lots: number[] }
+  /** vay ưu đãi khi đang được bà con ủng hộ, không thế chấp */
+  | { type: 'borrowAid'; amount: number }
   | { type: 'repay'; loan: number; amount: number }
   | { type: 'mergeLoans'; loans: number[]; lots: number[] }
   | { type: 'setCollateral'; loan: number; lots: number[] }

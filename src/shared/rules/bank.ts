@@ -5,7 +5,7 @@ import { notify } from './events.ts'
 import { available } from './finance.ts'
 import { branchesOf, buildingValue, landPrice, lotsOf, lotValue } from './land.ts'
 import { costMul, roundCost, type Timed } from './pace.ts'
-import { loanHelp, type LoanHelp } from './support.ts'
+import { aidDebt, aidLeft, loanHelp, type LoanHelp } from './support.ts'
 
 /**
  * Ngân hàng: mỗi khoản vay có lãi suất cố định và các lô thế chấp riêng. Lãi cộng dồn từng ngày, trừ một lần cuối tháng.
@@ -50,7 +50,7 @@ export const lotLimit = (state: GameState, l: Lot) => Math.floor(lendable(landPr
 export const loanLimit = (state: GameState, lots: number[]) => lots.reduce((s, id) => s + lotLimit(state, state.lots[id]!), 0)
 export const loanValue = (state: GameState, lots: number[]) => lots.reduce((s, id) => s + lotValue(state, state.lots[id]!), 0)
 export const loanOn = (p: Pick<Player, 'loans'>, lot: number) => p.loans.find((l) => l.lots.includes(lot))
-export const unsecuredLeft = (p: Pick<Player, 'loans'>) => Math.max(0, B.unsecuredMax - p.loans.reduce((s, l) => s + (l.lots.length ? 0 : l.principal), 0))
+export const unsecuredLeft = (p: Pick<Player, 'loans'>) => Math.max(0, B.unsecuredMax - p.loans.reduce((s, l) => s + (l.lots.length || l.aid ? 0 : l.principal), 0))
 
 /** Các lô này có đem thế chấp được không; `keep` = khoản vay đang giữ sẵn lô thì vẫn tính */
 function lotsProblem(state: GameState, p: Player, lots: unknown, keep: Loan[] = []): string | null {
@@ -90,6 +90,22 @@ export function borrow(state: GameState, p: Player, amount: number, lots: number
   p.loans.push({ id: state.nextId++, principal: amount, rate, lots: [...lots], day: state.day, warned: 0 })
   p.cash += amount
   return ok(`Đã vay ${xu(amount)}, ${rateText(state, p, rate)}.`)
+}
+
+/** Vay ưu đãi của đợt Bà con ủng hộ: không thế chấp, có hạn mức riêng, cộng chung vào một khoản. Hết đợt thì tính lãi theo biểu có thế chấp. */
+export function borrowAid(state: GameState, p: Player, amount: number): ActionResult {
+  if (state.support?.player !== p.id) return no('Hiện không có khoản vay ưu đãi nào cho bạn.')
+  if (!Number.isInteger(amount) || amount <= 0) return no('Số tiền không hợp lệ.')
+  if (amount < B.minLoan) return no(`Mỗi khoản vay ít nhất ${xu(B.minLoan)}.`)
+  const left = aidLeft(state, p)
+  if (amount > left) return no(left >= B.minLoan ? `Chỉ vay ưu đãi thêm được ${xu(left)}.` : 'Đã vay hết phần ưu đãi.')
+  const rate = loanRate(state, aidDebt(p) + amount)
+  const old = p.loans.find((l) => l.aid)
+  // vay thêm không bao giờ làm phần cũ phải chịu lãi cao hơn
+  if (old) (old.principal += amount), (old.rate = Math.min(old.rate, rate))
+  else p.loans.push({ id: state.nextId++, principal: amount, rate, lots: [], day: state.day, warned: 0, aid: true })
+  p.cash += amount
+  return ok(`Đã vay ưu đãi ${xu(amount)}, ${rateText(state, p, old?.rate ?? rate)}.`)
 }
 
 export function repay(state: GameState, p: Player, id: number, amount: number): ActionResult {

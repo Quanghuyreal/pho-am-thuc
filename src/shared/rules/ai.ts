@@ -490,7 +490,9 @@ function invest(c: Ctx, saving = 0) {
     dishIdeas(c, list)
     landIdeas(c, list, dm)
     // tốc độ sinh lời trừ phần vốn không lấy lại được chia cho số ngày còn lại
-    const spareNow = cash(v) - reserve
+    // đang được bà con ủng hộ thì khoản vay ưu đãi còn lại cũng là vốn làm ăn
+    const aid = left > 9 ? aidRoom(c) : 0
+    const spareNow = cash(v) - reserve + aid
     const income = Math.max(60, v.me.reports.slice(-3).reduce((a, x) => a + x.profit, 0) / Math.max(1, Math.min(3, v.me.reports.length)))
     // việc phải để dành nhiều ngày mới làm được thì kém hấp dẫn hơn việc làm được ngay
     const wait = (i: Idea) => 1 + CONFIG.ai.waitCost * Math.max(0, ((i.pay ?? i.cost) - spareNow) / income)
@@ -503,10 +505,13 @@ function invest(c: Ctx, saving = 0) {
     const done = new Set<string>()
     let have = cash(v) - reserve
     let stop = false
+    // khoản ưu đãi dành cho mở quán trước, không còn chỗ mở mới dùng cho việc khác
+    const shop = scored.some((x) => x.i.key === 'dat')
     for (const { i, roi } of scored) {
       if (budget <= 0 || stop) break
       if (done.has(i.key)) continue
       const pay = i.pay ?? i.cost
+      if (have < pay && aid && roi > 0.01 && (i.key === 'dat' || !shop)) have += useAid(c, pay - have)
       if (have < pay && c.smart && left > 9) {
         // vay để đầu tư khi lợi suất cao hơn hẳn lãi vay
         const need = Math.ceil((pay - have) / 50) * 50
@@ -547,7 +552,20 @@ function creditRoom(c: Ctx, share = 1) {
   const income = v.me.reports.slice(-3).reduce((a, x) => a + x.profit + x.stats.interest, 0) / Math.max(1, Math.min(3, v.me.reports.length))
   // lãi mỗi tháng không vượt một nửa số lời làm ra trong tháng
   const carry = c.bias.debt > 1.5 ? Infinity : (Math.max(40, income) * CONFIG.bank.monthDays * 0.5) / 0.13
-  return Math.min(all * Math.min(1, 0.85 * c.bias.debt * share), carry) - v.me.debt
+  return Math.min(all * Math.min(1, 0.85 * c.bias.debt * share), carry) - v.me.debt + (v.me.support?.debt ?? 0)
+}
+/** Còn vay ưu đãi được bao nhiêu trong đợt Bà con ủng hộ */
+const aidRoom = (c: Ctx) => {
+  const { support, locks, overdue } = c.v.me
+  return support && !locks.moRong && !overdue && support.left >= CONFIG.bank.minLoan ? support.left : 0
+}
+/** Vay ưu đãi vừa đủ phần còn thiếu, thiếu hơn thì vay hết phần còn lại; trả về số vay được */
+function useAid(c: Ctx, need: number): number {
+  const room = aidRoom(c)
+  const amount = Math.min(room, Math.max(CONFIG.bank.minLoan, Math.ceil(need / 50) * 50))
+  if (!amount || !c.act({ type: 'borrowAid', amount }).ok) return 0
+  c.refresh()
+  return amount
 }
 /** Vay ít nhất `need`; trả về số vay được */
 function raise(c: Ctx, need: number, roi: number, share = 1): number {
@@ -588,7 +606,8 @@ function debts(c: Ctx) {
   if (v.me.overdue && v.me.cash > 0) c.act({ type: 'payInterest' })
   const list = v.me.loans
   const sum = list.reduce((s, l) => s + l.principal, 0)
-  if (c.smart && list.length > 1 && sum > 0) {
+  // đang được miễn lãi thì gộp chỉ tốn phí
+  if (c.smart && list.length > 1 && sum > 0 && !v.me.support) {
     const now = list.reduce((s, l) => s + l.principal * l.rate, 0) / sum
     // phí gộp 2% phải thu lại được trong ba tháng
     if ((now - loanRate(v, sum)) * Math.min(3, daysLeft(v) / CONFIG.bank.monthDays) > CONFIG.bank.mergeFee * 1.3 && cash(v) > sum * CONFIG.bank.mergeFee + v.me.wages) {
@@ -711,6 +730,7 @@ function survive(c: Ctx) {
   const v = c.v
   if (v.me.cash >= 0 && !v.me.overdue) return
   const need = Math.ceil((-v.me.cash + v.me.wages) / 100) * 100
+  if (useAid(c, need) >= need) return
   const lots = freeLots(v)
   const room = lots.reduce((s, l) => s + l.lend, 0)
   const amount = Math.min(room, need)

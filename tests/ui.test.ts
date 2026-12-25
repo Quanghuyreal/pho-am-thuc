@@ -82,7 +82,7 @@ describe('giao diện vẽ từ dữ liệu thật', () => {
         good(PANELS.baocao(v), `${at} báo cáo`)
         for (const mode of ['vay', 'gop', 'doi'] as const)
           for (const lots of [[], v.lots.filter((l) => l.owner === you).map((l) => l.id)]) {
-            S.bank = { mode, amount: 500, lots, merge: v.me.loans.map((l) => l.id), loan: v.me.loans[0]?.id ?? null }
+            S.bank = { mode, aid: Infinity, amount: 500, lots, merge: v.me.loans.map((l) => l.id), loan: v.me.loans[0]?.id ?? null }
             good(PANELS.nganhang(v), `${at} ngân hàng ${mode}`)
           }
         for (const t of ['cap', 'khach', 'thanhtuu'] as const) {
