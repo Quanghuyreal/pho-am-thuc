@@ -271,7 +271,7 @@ Bản mô tả để ngỏ các điểm sau, và đây là cách game đang làm
 - Mưa chỉ có khi sự kiện mưa bão diễn ra. Khách và người đi đường cầm ô, mặt đường ướt.
 
 **Khu vực và khách**
-- Thành phố đối xứng bốn phía. Mật độ và thu nhập của lô đổi dần theo dự án quy hoạch, giá đất nhích theo mỗi ngày chứ không nhảy một lần.
+- Thành phố đối xứng bốn phía, góc nào cũng có đủ khu hành chính và khu nhà giàu. Ván lưu cũ giữ nguyên bản đồ cũ. Mật độ và thu nhập của lô đổi dần theo dự án quy hoạch, giá đất nhích theo mỗi ngày chứ không nhảy một lần.
 - Dự án giải tỏa chỉ làm khu đó vắng khách một thời gian, không lấy đất hay quán của ai.
 - Độ đói, tiền mang theo và số quán đã ghé đi cùng từng nhóm khách. Lượng khách ra đường tự chỉnh để tổng chi tiêu cả thành phố gần bằng lúc mỗi người chỉ ăn một quán.
 - Quán mở sau được thừa hưởng 40% số cấp của quán giỏi nhất, để mở quán ở khu mới không phải làm lại từ đầu.
@@ -384,6 +384,18 @@ Máy chơi chỉ nhìn thấy đúng dữ liệu gửi cho người chơi (`view
 | Bản đồ 122 quán, phóng gần | 58,5 | 28,7 | 194 | 624 nghìn |
 
 Thấp nhất trong các lần đo là 56,2, ở quán 16x16 vắng khách ngay sau khi vào ván.
+
+Quán nhiều tầng đo ngày 25-12-2026, cùng máy, bằng Edge chạy ngầm khung 1896x988, ván ngày 30, đúng lúc mưa bão.
+
+| Cảnh | Khung hình/giây | 1% khung chậm nhất | Lệnh vẽ | Tam giác |
+|---|---|---|---|---|
+| Quán 16x16, 2 tầng, 44 bàn, đang xem tầng 1 | 55,0 | 29,6 | 217 | 614 nghìn |
+| Quán 14x14, 3 tầng, 42 bàn, đang xem tầng 1 | 55,0 | 15,0 | 208 | 533 nghìn |
+| Quán 12x12, 4 tầng, 38 bàn, đang xem tầng 1 | 60,0 | 58,8 | 115 | 204 nghìn |
+| Các tầng trên của ba quán đó | 59,4 đến 60 | 30,1 đến 58,8 | 60 đến 142 | 114 đến 299 nghìn |
+| Bản đồ, phóng gần | 59,4 | 30,1 | 172 | 393 nghìn |
+
+Mỗi lúc chỉ vẽ một tầng, nên xây thêm tầng không làm máy nặng hơn.
 
 Máy chủ (`node scripts/perf.ts`): với 12 nhà đầu tư và 109 quán, tính trọn một ngày mất 2,75 giây, trong khi một ngày ở x4 dài 45 giây. Nhịp chậm nhất là 326 ms, lúc một máy đang tính đầu tư. Mỗi nhịp chỉ cho một đối thủ máy suy nghĩ để không bị khựng.
 
@@ -505,6 +517,15 @@ Bỏ điều kiện mở rộng hết phòng không làm sao đến sớm hơn, 
 
 Ván 3 giờ, 4 đối thủ máy Khó: 96 ván trước, 48 ván sau khi có tiếp thị. Gom đất / chăm chút / săn nhân viên / thâu tóm thắng 27 / 17 / 35 / 21% → 15 / 27 / 33 / 25%. Người dẫn đầu lúc nửa ván vẫn thắng 77% → 67%, thoát hạng chót 36% → 27%. Ngày được công nhận không đổi (27).
 
+**Vị trí khởi đầu sau khi có tầng.** Đo ngày 25-12-2026: ván 3 giờ, bốn máy cùng tính cách và cùng hướng món, nên chỉ vị trí là khác nhau. Số trong bảng là tài sản cuối ván so với trung bình (sai số chuẩn khoảng 2,5%) và tỉ lệ thắng.
+
+| Bản đồ | (5, 1) | (10, 14) | (10, 1) | (5, 14) |
+|---|---|---|---|---|
+| Trước: khu nhà giàu và khu hành chính mỗi khu hai góc (120 ván) | −7%, thắng 18% | −5%, 18% | **+9%, 40%** | +3%, 23% |
+| Nay: góc nào cũng có đủ hai khu (100 ván) | −1%, 19% | −2%, 26% | 0%, 22% | +3%, 33% |
+
+Từ khi có tầng và đồ trang trí, khu nhà giàu lời hơn khu hành chính, nên ai khởi đầu gần đó được lợi từ khoảng ngày 30. Đã thử ba bộ vị trí khác trên bản đồ cũ, bộ nào cũng còn lệch từ 7 đến 14%. Các bảng ở trên đo trên bản đồ cũ.
+
 **Quản lý tuyển người.** Đo ngày 25-12-2026 bằng `node scripts/managers.ts`: bớt người ở quán của máy, mỗi nghề chỉ còn một, rồi cho cùng quán đó chạy 10 ngày với từng cách tuyển. Số trong bảng là lời mỗi ngày ở 5 ngày cuối, chưa trừ lương quản lý.
 
 | Cách tuyển | Ngày 6, 12, 20 (96 quán) | Ngày 32, 46 (48 quán) |
@@ -530,7 +551,6 @@ Tự tuyển chỉ ngang cách cũ khi quản lý giỏi. Phần lời thêm đ�
 **Những điểm còn lệch**, để ngỏ vì sửa thì phải đổi luật lớn:
 
 - Ván 3 giờ có 6 đối thủ: vị trí (4, 14) thắng 22 trên 80 ván, vượt mức mong muốn 1,5 lần. Ván 1 giờ không thấy lệch như vậy.
-- Ván 3 giờ có 4 đối thủ, sau khi có tầng: vị trí (10, 1) thắng 41 trên 96 ván, gấp 1,7 lần. Vị trí (5, 14) đối xứng hoàn toàn với nó chỉ thắng 20 ván, nên một phần là may rủi. Trước khi có tầng, bốn vị trí thắng 21 đến 27%.
 - Quảng bá chưa có ích trong nhịp kinh tế hiện tại, vì khách trong phố nhiều hơn số bàn.
 - Ván 10 giờ: người chót lúc nửa ván hầu như không thắng ngược được, và gần như phải mua lại quán nhỏ mới thắng.
 - Ván 2 đối thủ dài 10 giờ (32 ván, máy Khó): người dẫn đầu lúc nửa ván luôn thắng, 20 ván kết thúc sớm vì đủ đất. Tính theo mỗi lần góp mặt, "Hay thâu tóm" thắng 64%, "Thích gom đất" 58%, "Săn nhân viên giỏi" 50%, "Chăm chút nhà hàng" 29%.

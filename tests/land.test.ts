@@ -17,6 +17,9 @@ const zoneLot = (s: GameState, z: Zone) => s.lots.find((l) => l.zone === z && l.
 describe('mua đất và xây dựng', () => {
   it('bản đồ 16x16 có 6 khu, đối xứng qua tâm', () => {
     const lots = makeLots()
+    // bốn góc phố giống hệt nhau: soi gương ngang hay dọc đều ra cùng khu
+    const n = CONFIG.land.size - 1
+    for (const l of lots) for (const [x, y] of [[n - l.x, l.y], [l.x, n - l.y]]) expect(lots[lotId(x!, y!)]!.zone).toBe(l.zone)
     expect(lots.length).toBe(256)
     expect(new Set(lots.map((l) => l.zone)).size).toBe(6)
     for (const l of lots) expect(lots[lotId(15 - l.x, 15 - l.y)]!.zone).toBe(l.zone)

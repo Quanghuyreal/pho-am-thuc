@@ -6,12 +6,12 @@ import { costMul, landGrowth, roundCost } from './pace.ts'
 
 const N = CONFIG.land.size
 
-/** Trung tâm ở giữa; các khu hành chính, nhà giàu, sinh viên và công nhân đối xứng qua tâm bản đồ */
+/** Trung tâm ở giữa. Mọi khu đối xứng qua cả hai đại lộ, để bốn góc phố giống hệt nhau và không ai được chỗ khởi đầu tốt hơn */
 export function zoneAt(x: number, y: number): Zone {
   const inside = (x0: number, y0: number, x1: number, y1: number) => x >= x0 && x <= x1 && y >= y0 && y <= y1
   if (inside(6, 6, 9, 9)) return 'trungTam'
-  if (inside(3, 4, 4, 6) || inside(11, 9, 12, 11)) return 'hanhChinh'
-  if (inside(11, 4, 12, 6) || inside(3, 9, 4, 11)) return 'nhaGiau'
+  if (inside(3, 4, 3, 6) || inside(12, 4, 12, 6) || inside(3, 9, 3, 11) || inside(12, 9, 12, 11)) return 'hanhChinh'
+  if (inside(4, 4, 4, 6) || inside(11, 4, 11, 6) || inside(4, 9, 4, 11) || inside(11, 9, 11, 11)) return 'nhaGiau'
   if (inside(2, 2, 13, 3) || inside(2, 12, 13, 13) || inside(2, 7, 5, 8) || inside(10, 7, 13, 8)) return 'sinhVien'
   return Math.min(x, y, N - 1 - x, N - 1 - y) <= 1 ? 'ngoaiO' : 'khuPho'
 }
