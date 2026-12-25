@@ -68,7 +68,11 @@ export interface Candidate {
   look: number
 }
 
+export interface ManagerTip { day: number; staff: number; candidate: number; wage: number; text: string }
+
 export interface HireOffer {
+  /** nhận được người này thì cho nhân viên kia nghỉ */
+  replace?: number
   candidateId: number
   playerId: number
   branchId: number
@@ -230,6 +234,10 @@ export interface Branch {
   menu: string[]
   priceMul: number
   delegated: boolean
+  /** sổ của quản lý được giao việc, dòng mới nhất trước */
+  managerLog: { day: number; key: string; text: string }[]
+  /** gợi ý đổi người, chủ quán tự quyết */
+  managerTip: ManagerTip | null
   /** đồ làm đẹp đang dùng: đồng phục, biển hiệu, mặt tiền; rỗng = kiểu mặc định */
   uniform: string
   sign: string
@@ -505,7 +513,7 @@ export interface GameState {
 }
 
 export type Action =
-  | { type: 'hire'; candidate: number; branch: number; wage: number }
+  | { type: 'hire'; candidate: number; branch: number; wage: number; replace?: number }
   | { type: 'cancelHire'; candidate: number }
   | { type: 'fire'; staff: number }
   | { type: 'setWage'; staff: number; wage: number }

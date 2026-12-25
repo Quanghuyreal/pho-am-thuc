@@ -440,7 +440,7 @@ export const CONFIG = {
     /** Bộ bàn kèm ghế, 4 cấp: gỗ, mây, nệm, nhung. `price` là giá bộ gỗ theo số chỗ, `perSeat` là phần đắt thêm mỗi chỗ so với bộ gỗ */
     sets: {
       price: { 2: 73, 4: 156, 6: 274 } as Record<number, number>,
-      perSeat: [0, 31, 96, 246],
+      perSeat: [0, 14, 28, 41],
       /** khách ngồi êm thì kiên nhẫn hơn */
       comfort: [0, 0.04, 0.08, 0.13],
       level: [1, 4, 9, 15],
@@ -475,7 +475,7 @@ export const CONFIG = {
      * Mua đủ bằng xu được; đồ kim cương chỉ ngang một món xu hạng vừa. Cùng một món thì món sau chỉ còn `again` lần món trước.
      * `set` là điểm của mỗi bộ bàn ghế theo cấp; cả quán thì bàn ghế góp nhiều nhất `setShare` mức cần, phần còn lại phải nhờ trang trí.
      */
-    beauty: { bill: 0.08, sat: 0.03, cap: [14, 30, 66, 90, 140], again: 0.6, gem: 4, gift: 2, style: 2, set: [0, 2, 4.5, 8], setShare: 0.5 },
+    beauty: { bill: 0.08, sat: 0.03, cap: [14, 30, 66, 90, 140], again: 0.6, gem: 4, gift: 2, style: 2, set: [0, 1, 2, 3], setShare: 0.6 },
     floorDecorMax: [6, 8, 10, 12, 14],
     wallDecorMax: [6, 8, 10, 12, 14],
     upkeepBase: 8,
@@ -625,6 +625,42 @@ export const CONFIG = {
     /** Phần lô phải có để thắng ngay, theo số đối thủ chính */
     landShare: { 1: 0.5, 2: 0.5, 3: 0.5, 4: 0.5, 5: 0.4, 6: 0.35 } as Record<number, number>,
     reputationBonus: 200,
+  },
+
+  /** Quản lý được giao việc tuyển người */
+  hiring: {
+    /** Mỗi tác dụng của skill đáng bao nhiêu lần phần tốc độ tăng thêm của một người */
+    worth: {
+      cook: 1, cookNuoc: 1, cookNuong: 1, cookBot: 1, cookBig: 0.35, cost: 0.6, quality: 1.2, take: 0.45, serve: 0.45, clean: 1, cleanBig: 0.5, pay: 0.7, payBig: 0.45,
+      sub: 0.2, learn: 0.1, tireless: 0.05, patience: 0.6, sat: 2, satFamily: 0.7, satGourmet: 0.7, satRush: 0.7, tip: 1, bill: 1.5, rep: 0.4, demand: 1,
+      shopXp: 0.4, upkeep: 0.15, lead: 3, mood: 0.005, allCost: 1.2, teach: 0.2, extraXp: 0.1,
+    } as Record<string, number>,
+    /** Coi trọng giá rẻ đến đâu theo mức lương chung: 1 là tính đúng tiền lương */
+    wageCare: { thap: 1.25, chuan: 1, cao: 0.8 } as Record<'thap' | 'chuan' | 'cao', number>,
+    /** Bận từ mức này là quá tải; bận vừa vừa thì phải có khách bỏ về vì khâu đó mới tuyển thêm */
+    busy: 0.78,
+    fair: 0.6,
+    lostShare: 0.03,
+    /** Thêm người mà cả nhóm còn bận dưới mức này thì không tuyển */
+    idle: 0.35,
+    /** Tăng năng suất thì giữ lại được bấy nhiêu phần khách đang bỏ về vì khâu đó; khâu quá tải thì khách tăng theo bấy nhiêu phần, nhiều nhất `maxShare` */
+    save: 0.6,
+    overShare: 0.5,
+    maxShare: 2,
+    /** Một bàn tiếp được chừng này nhóm mỗi ngày; quán đã gần mức đó thì thêm người cũng không thêm khách */
+    turns: 9,
+    /** Theo bậc quản lý: chấm người sai lệch tối đa bấy nhiêu */
+    noise: [0.35, 0.25, 0.15, 0.08, 0.04, 0.02, 0],
+    /** Nhìn lại mấy ngày gần nhất */
+    lookback: 2,
+    /** Luôn để dành từng này ngày lương của cả chuỗi */
+    fundDays: 3,
+    perDay: 4,
+    repeatDays: 3,
+    log: 6,
+    /** Gợi ý thay khi làm được việc hơn từng này lần, và lời thêm mỗi ngày ít nhất bấy nhiêu phần lương */
+    replaceUse: 1.15,
+    replaceGain: 0.5,
   },
 
   policy: {

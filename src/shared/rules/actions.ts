@@ -42,7 +42,7 @@ export function makeBranch(state: GameState, owner: number, lot: number, name: s
     id, owner, lot, name, kind, level: startLevel(mine.map((x) => x.level)), xp: 0, reputation: mine.length ? start + Math.max(0, reputationOf(state, p) - start) * CONFIG.reputation.inherit : start,
     yesterdayGroups: CONFIG.reputation.minGroupsPerDay, lastFull: null, recent: [], recognized: false, stars: 0, criticDay: 0, criticWait: 0, room: 0,
     items: arrange([item('tuLanh'), item('quay'), item('bepDon'), item('banGo'), item('banGo')], H.rooms[0]!.size), autoLayout: BALANCED, upper: [],
-    floor: 'sanXiMang', wall: 'tuongVoi', welcome: 'Kính chào quý khách!', menu, priceMul: 1, delegated: false, uniform: '', sign: '', facade: '', customers: [], tables: [], stats: emptyStats(),
+    floor: 'sanXiMang', wall: 'tuongVoi', welcome: 'Kính chào quý khách!', menu, priceMul: 1, delegated: false, managerLog: [], managerTip: null, uniform: '', sign: '', facade: '', customers: [], tables: [], stats: emptyStats(),
   }
   b.menu = bestMenu(p, b)
   refitTables(b)
@@ -410,15 +410,23 @@ function run(state: GameState, player: number, a: Action): ActionResult {
       const fair = fairWageOf(c)
       if (!isInt(a.wage) || a.wage < c.ask) return no(`${c.name} muốn ít nhất ${xu(c.ask)} mỗi ngày.`)
       if (a.wage > fair * CONFIG.staff.maxWageFactor) return no('Mức lương này quá cao.')
-      const pending = state.offers.filter((o) => o.playerId === p.id && o.branchId === at && o.candidateId !== c.id).length
+      const others = state.offers.filter((o) => o.playerId === p.id && o.branchId === at && o.candidateId !== c.id)
+      const out = a.replace === undefined ? null : myStaff(a.replace)
+      if (a.replace !== undefined) {
+        if (!out || out.role !== c.role || out.branchId !== at) return no('Chỉ đổi được người cùng nghề đang làm ở quán này.')
+        if (others.some((o) => o.replace === out.id)) return no(`Bạn đang mời người khác thay ${out.name} rồi.`)
+      }
+      // lời mời để thay người không chiếm thêm chỗ
+      const pending = others.filter((o) => o.replace === undefined).length - (out ? 1 : 0)
       if (!hasRoom(state, p, c.role, at, pending)) return no(chain ? NO_MARKETER(state, p) : 'Quán đã đủ người. Mở rộng phòng ăn hoặc xây thêm tầng để có thêm chỗ.')
       const old = state.offers.find((o) => o.candidateId === c.id && o.playerId === p.id)
       if (old) {
         old.wage = a.wage
         old.branchId = at
-      } else state.offers.push({ candidateId: c.id, playerId: p.id, branchId: at, wage: a.wage, at: state.clock })
+        old.replace = out?.id
+      } else state.offers.push({ candidateId: c.id, playerId: p.id, branchId: at, wage: a.wage, at: state.clock, ...(out ? { replace: out.id } : {}) })
       state.offerEnds[c.id] ??= CONFIG.staff.hireWindow
-      return ok(`Đã gửi lời mời cho ${c.name}.`)
+      return ok(out ? `Đã gửi lời mời cho ${c.name}. Nhận được người thì ${out.name} mới nghỉ.` : `Đã gửi lời mời cho ${c.name}.`)
     }
     case 'cancelHire':
       state.offers = state.offers.filter((o) => !(o.candidateId === a.candidate && o.playerId === p.id))
@@ -595,7 +603,10 @@ function run(state: GameState, player: number, a: Action): ActionResult {
         if (a.autoMenu) b.menu = bestMenu(p, b)
         if (a.delegated !== undefined) {
           if (a.delegated && !staffOf(state, b.id).some((s) => s.role === 'manager')) skipped++
-          else b.delegated = !!a.delegated
+          else {
+            b.delegated = !!a.delegated
+            if (!a.delegated) b.managerTip = null
+          }
         }
       }
       dropCache(state)
@@ -617,7 +628,8 @@ function run(state: GameState, player: number, a: Action): ActionResult {
       if (!b) return no('Không tìm thấy chi nhánh.')
       if (a.on && !p.staff.some((s) => s.role === 'manager' && s.branchId === b.id)) return no('Cần có quản lý ở chi nhánh này.')
       b.delegated = !!a.on
-      return ok(b.delegated ? 'Quản lý sẽ tự tuyển người còn thiếu và chỉnh lương theo chính sách.' : undefined)
+      if (!a.on) b.managerTip = null
+      return ok(b.delegated ? 'Từ tối nay quản lý tự tìm chỗ nghẽn, tuyển người và chỉnh lương. Lý do ghi trong Sổ của quản lý.' : undefined)
     }
     case 'renameBranch': {
       const b = myBranch(a.branch)

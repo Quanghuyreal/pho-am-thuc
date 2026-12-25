@@ -8,12 +8,20 @@ import { starCost } from '../../shared/rules/progress.ts'
 import type { Role, WagePolicy } from '../../shared/types.ts'
 import type { ClientView, MyBranch } from '../../shared/view.ts'
 import { S, type ShopFilter } from '../state.ts'
-import { act, lockBox, badge, branchTabs, can, current, free, head, kindName, lotName, medals, money, plansBox, profitOf, rank, rep, stepper, styleNames, tabs, troubles } from './bits.ts'
+import { act, lockBox, badge, branchTabs, can, confirmBtn, current, free, head, kindName, lotName, medals, money, plansBox, profitOf, rank, rep, stepper, styleNames, tabs, troubles } from './bits.ts'
 import { bar, esc } from './html.ts'
 import { promoBox } from './promo.ts'
 
 const R = CONFIG.shop.rooms
 const check = (ok: boolean, t: string) => `<div class="req ${ok ? 'ok' : ''}"><i>${ok ? '✓' : '✕'}</i><span>${t}</span></div>`
+
+/** Sổ của quản lý: vì sao tuyển ai, đang vướng gì, và gợi ý đổi người để chủ quán tự quyết */
+function managerBox(b: MyBranch): string {
+  const t = b.managerTip
+  const offered = t && S.view!.market.find((c) => c.id === t.candidate)?.myOffer
+  return `${t ? `<div class="tip col"><div>${esc(t.text)}</div>${offered ? '<div class="small">Đã gửi lời mời, chờ trả lời.</div>' : confirmBtn(`doi${t.staff}`, { type: 'hire', candidate: t.candidate, branch: b.id, wage: t.wage, replace: t.staff }, 'Đổi người', 'Đổi thật?', false)}</div>` : ''}
+    <div class="b">Sổ của quản lý</div>${b.managerLog.length ? `<div class="mlog">${b.managerLog.map((x) => `<span>Ngày ${x.day}</span><span>${esc(x.text)}</span>`).join('')}</div>` : '<div class="small soft">Mỗi tối quản lý xem lại một lượt. Có việc cần ghi thì hiện ở đây.</div>'}`
+}
 
 /** Danh hiệu: được công nhận rồi tới Sao Bếp Vàng, nói rõ còn thiếu gì */
 export function titleBox(v: ClientView, b: MyBranch): string {
@@ -125,6 +133,7 @@ export function restaurantPanel(v: ClientView): string {
       <div><div class="b">Mức lương chung</div><div class="tabs" style="margin-top:6px">${(['thap', 'chuan', 'cao'] as WagePolicy[]).map((w) => `<button class="${v.me.wagePolicy === w ? 'on' : ''}" ${act({ type: 'setWagePolicy', policy: w })}>${{ thap: 'Thấp', chuan: 'Chuẩn', cao: 'Cao' }[w]}</button>`).join('')}</div></div>
       <button ${act({ type: 'fairWages' })}>Áp dụng mức lương chung cho mọi người</button>
       <label class="check"><input type="checkbox" name="quanly" data-do="delegate" data-id="${b.id}" ${b.delegated ? 'checked' : ''}/> Giao cho quản lý tự tuyển người và chỉnh lương</label>
+      ${b.delegated ? managerBox(b) : ''}
     </div>
     <div class="box col"><h3>Bảng chào khách</h3>${S.welcoming ? `<div class="row"><input id="welcome" maxlength="40" value="${esc(live?.welcome ?? '')}" aria-label="Lời chào"/><button class="good" data-do="welcome" data-id="${b.id}">Lưu</button></div>` : `<div class="quote">${esc(live?.welcome ?? '')}</div><button data-do="editwelcome">Đổi lời chào</button>`}</div>
   </div>`

@@ -128,6 +128,8 @@ export interface MyBranch {
   menuSlots: number
   priceMul: number
   delegated: boolean
+  managerLog: Branch['managerLog']
+  managerTip: Branch['managerTip']
   tables: number
   tableMax: number
   seats: number
@@ -218,6 +220,11 @@ export function branchView(state: GameState, id: number): BranchView | null {
   return { id, owner, lot, name, kind, level, recognized, stars, room, items, upper, floor, wall, welcome, uniform, sign, facade, menu, tables, customers, reputation: Math.round(b.reputation * 10) / 10, zone: state.lots[lot]!.zone, staff: [...staffOf(state, id), ...promoCrew(state, state.players[owner]!, id)].map(publicStaff) }
 }
 
+/** Gợi ý đổi người chỉ còn giá trị khi cả hai vẫn ở đó */
+const tipOf = (state: GameState, b: Branch) => {
+  const t = b.managerTip
+  return t && b.delegated && state.market.some((c) => c.id === t.candidate) && staffOf(state, b.id).some((s) => s.id === t.staff) ? t : null
+}
 const cent = (v: number) => Math.round(v * 100) / 100
 function myBranch(state: GameState, b: Branch): MyBranch {
   const e = extrasOf(state, b)
@@ -225,7 +232,7 @@ function myBranch(state: GameState, b: Branch): MyBranch {
   return {
     id: b.id, lot: b.lot, name: b.name, kind: b.kind, level: b.level, xp: Math.round(b.xp), xpNeed: Math.round(shopXpNeeded(b.level)), reputation: b.reputation, lastFull: b.lastFull ?? null, recent: b.recent, yesterdayGroups: b.yesterdayGroups,
     recognized: b.recognized, recognizeMissing: recognizeMissing(b), criticDay: b.criticDay, criticWait: b.criticWait, stars: b.stars, starMissing: starMissing(b), room: b.room, roomMax: roomMax(state.lots[b.lot]!), storeys: storeysOf(b), storeyMax: storeyMax(state.lots[b.lot]!), expandCost: expandCost(state, b),
-    menu: b.menu, menuSlots: menuSlots(b), priceMul: b.priceMul, delegated: b.delegated, tables: b.tables.length, tableMax: tableMax(b), seats: b.tables.reduce((a, t) => a + t.seats, 0), halls: Array.from({ length: storeysOf(b) }, (_, f) => ({ style: styleAt(b, f), tables: tablesAt(b.items, f), ...openness(b.items, b.room, f) })), ...wholeSpace(b), floor: b.floor, wall: b.wall, decor, upper: b.upper, beauty: beautyOf(b, decor),
+    menu: b.menu, menuSlots: menuSlots(b), priceMul: b.priceMul, delegated: b.delegated, managerLog: b.managerLog, managerTip: tipOf(state, b), tables: b.tables.length, tableMax: tableMax(b), seats: b.tables.reduce((a, t) => a + t.seats, 0), halls: Array.from({ length: storeysOf(b) }, (_, f) => ({ style: styleAt(b, f), tables: tablesAt(b.items, f), ...openness(b.items, b.room, f) })), ...wholeSpace(b), floor: b.floor, wall: b.wall, decor, upper: b.upper, beauty: beautyOf(b, decor),
     bigTable: b.tables.some((t) => t.seats >= CONFIG.customers.familySeats), stoves: stoveSpeeds(b), stoveMax: stoveMax(state, b), staffCap: staffCap(b),
     extras: { kitchen: e.kitchen, garden: e.garden, parking: e.parking, takeaway: e.takeaway.length }, stats: b.stats,
   }

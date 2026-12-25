@@ -7,12 +7,13 @@ import { announceSession, openAuction, openSession, planSession, seizeAssets, ti
 import { rollProjects, updateCity } from './city.ts'
 import { criticMood, notify, planEvent, rollEvents } from './events.ts'
 import { available, ranking, reputationOf, settleDay } from './finance.ts'
-import { branchAt, isAdjacent, landPrice, lotId, lotsOf, makeLots, staffCap, staffOf } from './land.ts'
+import { branchAt, isAdjacent, landPrice, lotId, lotsOf, makeLots, staffOf } from './land.ts'
 import { giveLot } from './ownership.ts'
 import { tickBuyouts } from './buyout.ts'
 import { SMALL_INVESTORS } from '../data/small.ts'
 import { refreshGoals, tickGoals } from './goals.ts'
 import { noXp } from './investor.ts'
+import { delegatedWork } from './hiring.ts'
 import { leaveCity, retire } from './leave.ts'
 import { warnWages } from './unlock.ts'
 import { hoursToDays, isFinalStage, normalizeHours } from './pace.ts'
@@ -20,11 +21,11 @@ import { checkAchievements, judge } from './progress.ts'
 import { cleanPromos, closePromos, hasRoom } from './marketing.ts'
 import { branchFx, closeBranches, dropCache, emptyStats, resetTrips, tickBranches } from './restaurant.ts'
 import { rnd, rndInt } from './rng.ts'
-import { dailyMood, fairWageOf, hireStaff, poachFee, randomName, randomSkills, rankName, refreshMarket, staffSpeed } from './staff.ts'
+import { dailyMood, fairWageOf, hireStaff, poachFee, randomName, randomSkills, rankName, refreshMarket } from './staff.ts'
 import { checkSupport } from './support.ts'
 import { tickTakeovers } from './takeover.ts'
 
-export const STATE_VERSION = 7
+export const STATE_VERSION = 8
 const T = CONFIG.time
 
 export interface PlayerSetup {
@@ -163,8 +164,16 @@ export function closeHire(state: GameState, candidate: number) {
   let won = -1
   for (const o of offers) {
     const p = state.players[o.playerId]!
-    if (p.bankrupt || !hasRoom(state, p, c.role, o.branchId)) continue
+    // người định thay đã nghỉ hoặc chuyển quán rồi thì coi như tuyển thêm
+    const out = p.staff.find((s) => s.id === o.replace && s.role === c.role && s.branchId === o.branchId)
+    if (p.bankrupt || !hasRoom(state, p, c.role, o.branchId, out ? -1 : 0)) continue
     if (won < 0) {
+      if (out) {
+        releaseTask(state, out)
+        p.staff.splice(p.staff.indexOf(out), 1)
+        cleanPromos(state)
+        notify(state, p.id, `${out.name} đã nghỉ việc, nhường chỗ cho ${c.name}.`)
+      }
       hireStaff(state, p, c, o.branchId, o.wage)
       dropCache(state)
       state.market = state.market.filter((x) => x !== c)
@@ -223,48 +232,6 @@ function tickLand(state: GameState, dt: number) {
       p.cash -= price
       giveLot(state, l, p.id)
       notify(state, null, `${p.name} mua lô đất (${l.x + 1}, ${l.y + 1}) với giá ${xu(price)}.`, 'tin', [p.id])
-    }
-  }
-}
-
-/** Số người cần cho một quán theo lượng khách hôm qua và tay nghề hiện có */
-export function staffNeed(state: GameState, b: GameState['branches'][number]): Record<Role, number> {
-  const seats = b.tables.reduce((a, t) => a + t.seats, 0)
-  const q = Math.max(8, Math.min(b.tables.length * 6, b.yesterdayGroups * 1.1))
-  const mine = staffOf(state, b.id)
-  const avg = (r: Role) => {
-    const l = mine.filter((x) => x.role === r)
-    return l.length ? l.reduce((a, x) => a + staffSpeed(x), 0) / l.length : 1.1
-  }
-  const n = (sec: number, r: Role) => Math.ceil((q * sec) / (avg(r) * 120 * 0.78) - 0.15)
-  const stoves = b.items.filter((i) => i.on && i.t.startsWith('bep')).length
-  const total = q > 34 && seats > 24
-  return { chef: Math.max(1, Math.min(stoves, n(9, 'chef'))), waiter: Math.max(1, n(5.6, 'waiter')), cleaner: q > 9 ? Math.max(1, n(4.9, 'cleaner')) : 0, cashier: q > 17 ? Math.max(1, n(2.6, 'cashier')) : 0, manager: total ? 1 : 0, marketer: 0 }
-}
-
-/** Quản lý được giao việc tự tuyển người còn thiếu và chỉnh lương theo chính sách chung */
-export function delegatedWork(state: GameState) {
-  for (const b of state.branches) {
-    if (!b.delegated) continue
-    const p = state.players[b.owner]!
-    const staff = staffOf(state, b.id)
-    if (!staff.some((s) => s.role === 'manager')) {
-      b.delegated = false
-      notify(state, p.id, `${b.name} không còn quản lý, bạn phải tự lo tuyển người.`, 'xau')
-      continue
-    }
-    const mul = CONFIG.policy.wage[p.wagePolicy]
-    for (const s of staff) s.wage = Math.round(fairWageOf(s) * mul)
-    let pending = 0
-    for (const [role, n] of Object.entries(staffNeed(state, b)) as [Role, number][]) {
-      if (role === 'manager' || staff.filter((s) => s.role === role).length >= n || staff.length + pending >= staffCap(b)) continue
-      const c = state.market
-        .filter((x) => x.role === role && !state.offers.some((o) => o.candidateId === x.id && o.playerId === p.id) && p.cash > x.ask * 5)
-        .sort((x, y) => (staffSpeed(y) - staffSpeed(x)) * (p.wagePolicy === 'thap' ? -1 : 1))[0]
-      if (!c) continue
-      pending++
-      state.offers.push({ candidateId: c.id, playerId: p.id, branchId: b.id, wage: Math.max(c.ask, Math.round(fairWageOf(c) * mul)), at: state.clock })
-      state.offerEnds[c.id] ??= CONFIG.staff.hireWindow
     }
   }
 }

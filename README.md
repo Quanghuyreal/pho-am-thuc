@@ -153,6 +153,18 @@ Mỗi người lo một chương trình một lúc. Bạn chọn quán và ngày
 
 Tay nghề càng cao thì tác dụng càng mạnh. Trước khi chọn ngày chấm, game cho xem số nhóm và độ hài lòng mấy ngày gần nhất, khả năng đạt và còn thiếu gì. Quán đã gần kín bàn thì game báo trước là quảng bá không giúp được mấy.
 
+### Giao việc cho quản lý
+
+Quán có quản lý thì tích **Giao cho quản lý tự tuyển người** ở bảng Nhà hàng. Mỗi tối quản lý làm các việc sau.
+
+- **Tìm chỗ nghẽn:** xem khách bỏ về vì chờ món, chờ ghi món, bàn chưa dọn hay chờ tính tiền, và nghề nào đang quá tải. Hết bàn hoặc thiếu bếp thì báo cho bạn chứ không tuyển thêm người.
+- **Chọn người:** so khách giữ lại được với tiền lương, có tính skill hợp thực đơn. Không lợi hơn tiền lương thì không tuyển.
+- **Giữ quỹ:** luôn để dành đủ 3 ngày lương của cả chuỗi.
+- **Gợi ý đổi người** khi chợ có người hơn hẳn. Bạn bấm **Đổi người** mới đổi, và người cũ chỉ nghỉ khi người mới đã nhận lời. Không bao giờ gợi ý thay người bạn đã bỏ tiền nâng cấp hoặc đào tạo.
+- **Ghi sổ:** mỗi lần tuyển hoặc không tuyển được đều có một dòng lý do ở **Sổ của quản lý**.
+
+Quản lý bậc càng cao thì chấm người càng chuẩn.
+
 ### Bà con ủng hộ
 
 Trợ lực nhẹ cho người bị bỏ xa, chỉ có ở ván dài hơn 3 giờ và không có ở ván Vô tận.
@@ -223,7 +235,7 @@ Bản mô tả để ngỏ các điểm sau, và đây là cách game đang làm
 - Tự bày tay thì được đặt tới số bàn của kiểu Xếp dày. Đổi sang kiểu ít bàn hơn thì bàn dư cất vào kho, không mất.
 - Tự xếp đặt bếp và tủ lạnh thành cụm sát tường trong, quầy gần cửa, chừa lối thẳng từ cửa tới bếp. Bàn cùng cỡ đứng cạnh nhau, bàn lớn ở phía trong. Cây đặt ở góc và hai bên cửa, đồ treo tường cách đều.
 - Quãng đường nhân viên đi không phụ thuộc cách bày. Chỉ lưu được khi có bếp, bàn, quầy, tủ lạnh và mọi thứ đều có lối đi.
-- Đồ trang trí mua bằng xu tính vào vốn của quán và đắt dần theo độ dài ván như bàn ghế. Bàn ghế góp nhiều nhất một nửa số điểm đẹp, phần còn lại phải nhờ trang trí.
+- Đồ trang trí mua bằng xu tính vào vốn của quán và đắt dần theo độ dài ván như bàn ghế. Mỗi bộ bàn ghế cấp 1, 2, 3, 4 cho 0, 1, 2, 3 điểm đẹp, cả quán góp nhiều nhất 60%, phần còn lại phải nhờ trang trí.
 - Đủ điểm đẹp ở mọi cỡ phòng mà không cần kim cương. Món trang trí bằng kim cương chỉ đẹp ngang một món xu hạng vừa, mua vì thích.
 - Trang trí và độ thoáng cộng lại làm khách hài lòng thêm nhiều nhất 0,12 (thang 0 đến 1).
 - Bán lại đồ được 50% xu. Đồ mua bằng kim cương thì bỏ đi không được hoàn.
@@ -303,6 +315,12 @@ Bản mô tả để ngỏ các điểm sau, và đây là cách game đang làm
 - Khả năng đạt là ước tính theo 5 ngày gần nhất, ngày càng gần càng được coi trọng.
 - Mở ván lưu từ bản trước: quán đã được công nhận và lịch hẹn đã đặt giữ nguyên, lịch đó không cần người tiếp thị.
 
+**Quản lý tuyển người**
+- Quản lý xem hai ngày gần nhất. Gỡ được khâu nghẽn thì khách đông lên, nên quản lý tính luôn khâu nào sẽ quá tải tiếp theo.
+- Thiếu hẳn đầu bếp hoặc nghề quán đang cần thì tuyển ngay, chỉ cần đủ một ngày lương.
+- Lời mời để đổi người không chiếm thêm chỗ của quán. Có người khác trả cao hơn thì người cũ vẫn ở lại.
+- Máy từ mức Vừa cũng giao việc cho quản lý và nghe gợi ý đổi người khi đủ tiền, nhưng vẫn tự tuyển thêm. Đã thử giao hẳn: máy giữ ít tiền mặt nên hay vướng quỹ lương 3 ngày, tài sản cuối ván giảm 6%.
+
 **Thời gian và online**
 - Ván dài thì mọi khoản đầu tư đắt hơn và lên cấp chậm hơn, để cuối ván vẫn còn việc để làm. Riêng giá Sao Bếp Vàng giữ nguyên, nên 10 sao chỉ hợp với ván từ 10 giờ.
 - Trong phòng chờ, mỗi người tự chọn hướng ẩm thực. Máy chọn hướng chưa ai dùng.
@@ -331,8 +349,9 @@ Bản mô tả để ngỏ các điểm sau, và đây là cách game đang làm
 | `npm run simulate -- 144` | Mô phỏng 144 ván toàn máy. Thêm `kho`, `h=1,3` (giờ), `n=2,4,6` (đối thủ chính), `m=0,6` (nhà đầu tư nhỏ) để lọc; `tl=15,0,15,1` để thử mức Bà con ủng hộ khác (khách +15%, lãi 0%, vay ưu đãi 15% tài sản, tối thiểu 1 nhà hàng), `tl=0` là tắt |
 | `node scripts/layouts.ts 12 4 4 20` | Đo lãi của ba kiểu xếp ở sáu khu: 12 ván nền, đo 4 ngày, phòng cỡ 4 (0 đến 4), từ ngày 20. Thêm `ban` để đo bốn cấp bàn ghế, `dep` để đo trang trí |
 | `node scripts/storeys.ts 10 20 40` | Lãi và số ngày hoàn vốn của từng tầng theo ba cỡ lô ở quán đông khách, 10 ván, đo từ ngày 20 và ngày 40 |
-| `node scripts/decor.ts 10` | Số ngày hoàn vốn đồ trang trí ở các quán đông khách, 10 ván toàn máy |
+| `node scripts/decor.ts 10` | Số ngày hoàn vốn đồ trang trí và từng cấp bàn ghế ở các quán đông khách, 10 ván toàn máy |
 | `node scripts/marketing.ts 6` | Đo từng chương trình tiếp thị ở các quán của máy, 6 ván, và so khả năng đạt mà game báo với kết quả thật |
+| `node scripts/managers.ts 8` | So lãi của quán thiếu người khi quản lý tuyển theo cách cũ, cách mới, và khi chủ quán nghe gợi ý đổi người |
 | `node scripts/perf.ts` | Đo tốc độ máy chủ khi thành phố có 100 quán |
 | `npm run build` | Đóng gói giao diện vào `dist` |
 | `npm run build:web` | Đóng gói bản web chơi với máy vào `web/dist` |
@@ -433,7 +452,15 @@ Có thể cố tình để tụt hạng cho được giúp không? Đã thử ch
 | Trung tâm | +1% ± 3 | +2% ± 4 | −1% ± 3 | 0% ± 3 | −7% ± 3 | −9% ± 1 |
 | Nhà giàu | −3% ± 3 | **+7% ± 4** | −2% ± 2 | **+11% ± 4** | −4% ± 4 | +2% ± 3 |
 
-Không kiểu nào thắng ở mọi khu. Ở khu hành chính, Xếp dày chỉ nhỉnh hơn nhẹ. Bốn cấp bàn ghế chưa làm lãi khác nhau rõ (lệch −5% đến +4%, trong khoảng sai số), nên nâng bàn ghế lúc này chủ yếu cho đẹp và khách kiên nhẫn hơn.
+Không kiểu nào thắng ở mọi khu. Ở khu hành chính, Xếp dày chỉ nhỉnh hơn nhẹ.
+
+**Nâng cấp bàn ghế.** Đo ngày 25-12-2026 bằng `node scripts/decor.ts 8` ở các quán đông khách, nâng cả loạt một cấp. Trước đây cấp 2 đã gần hết mức điểm đẹp nên cấp 3 mất khoảng 77 ngày mới hoàn vốn và cấp 4 không lời thêm. Đã chia lại điểm và giá.
+
+| Nâng | Vốn cả quán | Lời thêm mỗi ngày | Hoàn vốn (một phần tư, giữa, ba phần tư số quán) |
+|---|---|---|---|
+| Gỗ lên mây | 422 | 34 | 10,2 / 12,8 / 15,2 ngày |
+| Mây lên nệm | 458 | 34 | 11,0 / 13,2 / 15,8 ngày |
+| Nệm lên nhung | 480 | 34 | 11,8 / 13,8 / 17,1 ngày |
 
 **Xây tầng.** Đo ngày 25-12-2026 bằng `node scripts/storeys.ts 10 20 40`: 22 quán đông khách của máy, mỗi quán thử lần lượt từng cỡ lô và số tầng, đã mua đủ bàn và đủ người. Vốn tính cả bàn ghế.
 
@@ -477,6 +504,28 @@ Bỏ điều kiện mở rộng hết phòng không làm sao đến sớm hơn, 
 - **Quảng bá:** gần như không thêm khách, vì trong mô phỏng hầu hết quán đã kín bàn cả ngày. Thử hạ danh tiếng xuống còn 0,8 đến 1,8, quán vẫn kín.
 
 Ván 3 giờ, 4 đối thủ máy Khó: 96 ván trước, 48 ván sau khi có tiếp thị. Gom đất / chăm chút / săn nhân viên / thâu tóm thắng 27 / 17 / 35 / 21% → 15 / 27 / 33 / 25%. Người dẫn đầu lúc nửa ván vẫn thắng 77% → 67%, thoát hạng chót 36% → 27%. Ngày được công nhận không đổi (27).
+
+**Quản lý tuyển người.** Đo ngày 25-12-2026 bằng `node scripts/managers.ts`: bớt người ở quán của máy, mỗi nghề chỉ còn một, rồi cho cùng quán đó chạy 10 ngày với từng cách tuyển. Số trong bảng là lời mỗi ngày ở 5 ngày cuối, chưa trừ lương quản lý.
+
+| Cách tuyển | Ngày 6, 12, 20 (96 quán) | Ngày 32, 46 (48 quán) |
+|---|---|---|
+| Không tuyển ai | 270 | 443 |
+| Cách cũ: đủ số người theo khách hôm qua | 482 | 1.690 |
+| Quản lý bậc C | 468 | 1.544 |
+| Quản lý bậc B | 474 | 1.604 |
+| Quản lý bậc S | 480 | 1.682 |
+| Quản lý bậc S, chủ quán nghe gợi ý đổi người | **551** | **1.824** |
+
+Tự tuyển chỉ ngang cách cũ khi quản lý giỏi. Phần lời thêm đến từ gợi ý đổi người.
+
+**Với toàn bộ luật hiện tại.** Máy Khó, 4 đối thủ.
+
+| | 3 giờ (48 ván) | 5 giờ (40 ván) |
+|---|---|---|
+| Gom đất / Chăm chút / Săn nhân viên / Thâu tóm thắng | 15 / 31 / 33 / 21% | 33 / 15 / 35 / 18% |
+| Người dẫn đầu lúc nửa ván vẫn thắng | 65% | 82% |
+| Người chót lúc nửa ván thoát hạng chót | 27% | 33% |
+| Phá sản | 0 | 0 |
 
 **Những điểm còn lệch**, để ngỏ vì sửa thì phải đổi luật lớn:
 

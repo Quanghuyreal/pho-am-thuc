@@ -239,6 +239,8 @@ select { min-width: 0; text-overflow: ellipsis; }
 .starboard { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; justify-items: center; background: #6b3a1c; border: 3px solid var(--c-ink); border-radius: var(--r-m); padding: 10px; }
 .starboard i { filter: grayscale(1) brightness(.55); font-size: 0; }
 .starboard i.on { filter: none; }
+.mlog { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: 13px; line-height: 1.4; }
+.mlog > :nth-child(odd) { color: var(--c-ink-soft); white-space: nowrap; }
 .quote { background: #2f4a3a; color: #fff6e5; border: 3px solid #8a5a2b; border-radius: 8px; padding: 10px 12px; text-align: center; font: 700 17px/1.3 var(--f-title); overflow-wrap: anywhere; }
 .req { display: flex; gap: 8px; align-items: flex-start; }
 .req i { font-style: normal; font-weight: 700; color: var(--c-loss); width: 18px; flex: none; }

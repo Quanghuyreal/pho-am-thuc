@@ -75,6 +75,10 @@ function hire(c: Ctx) {
     const have: Record<Role, number> = { chef: 0, waiter: 0, cleaner: 0, cashier: 0, manager: 0, marketer: 0 }
     for (const s of mine) have[s.role]++
     let total = mine.length
+    // có quản lý thì giao việc và nghe gợi ý đổi người khi đủ tiền; máy giữ ít tiền mặt nên vẫn tự tuyển thêm, không chờ quỹ lương của quản lý
+    if (c.smart && have.manager && !b.delegated) c.act({ type: 'delegate', branch: b.id, on: true })
+    const tip = b.managerTip
+    if (tip && cash(v) > tip.wage * 6 + v.me.wages) c.act({ type: 'hire', candidate: tip.candidate, branch: b.id, wage: tip.wage, replace: tip.staff })
     for (const role of ['chef', 'waiter', 'cleaner', 'cashier', 'manager', 'chef', 'waiter', 'cleaner', 'chef', 'waiter', 'cashier', 'chef'] as Role[]) {
       if (have[role] >= want[role] || pendingRole.has(`${b.id}${role}`)) continue
       if (total >= b.staffCap) {
