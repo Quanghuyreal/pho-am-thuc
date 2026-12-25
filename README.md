@@ -27,7 +27,9 @@ Lần đầu, lệnh này tự cài thư viện và đóng gói giao diện, sau
 
 ## Bản web, mở bằng đường link
 
-Chơi với máy ngay trong trình duyệt, không cần cài Node.js hay mở máy chủ, không cần đăng nhập. Bản này đăng bằng GitHub Pages, đường link nằm ở mục **About** của kho. Bản web chưa có phần chơi với bạn vì phần đó cần máy chủ.
+**<https://quanghuyreal.github.io/pho-am-thuc/>**
+
+Chơi với máy ngay trong trình duyệt, không cần cài Node.js hay mở máy chủ, không cần đăng nhập. Bản này đăng bằng GitHub Pages. Bản web chưa có phần chơi với bạn vì phần đó cần máy chủ.
 
 - **Ván lưu ở đâu:** trong chính trình duyệt đang dùng (IndexedDB), không gửi đi đâu. Mỗi trình duyệt, mỗi máy có danh sách ván riêng, và riêng với bản chạy bằng `npm start`.
 - **Lưu lúc nào:** mỗi ngày trong game, mỗi 10 giây khi ván đang chạy, chừng 1 giây sau mỗi lần mua bán, và khi thoát ván hoặc chuyển sang thẻ khác.
