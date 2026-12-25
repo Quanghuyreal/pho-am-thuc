@@ -13,6 +13,7 @@ export function retire(state: GameState, p: Player) {
   p.accrued = 0
   p.overdue = null
   p.goal = null
+  if (state.support?.player === p.id) state.support = null
   state.offers = state.offers.filter((o) => o.playerId !== p.id)
   state.poaches = state.poaches.filter((o) => o.playerId !== p.id)
   for (const r of state.landRequests) r.players = r.players.filter((x) => x !== p.id)

@@ -609,12 +609,15 @@ const DO: Record<string, (d: D, el: HTMLElement) => unknown> = {
   },
   nav: (d) => {
     const p = d.k as PanelId
+    // bấm từ một bảng nổi thì đóng nó lại và luôn mở đúng phần được chỉ tới
+    const jump = !!S.modal
+    S.modal = null
     if (p === 'quan' && S.focus !== S.branch) {
       lookAt(S.branch)
       return openPanel('quan')
     }
     if (p !== 'bando' && S.focus !== S.branch) lookAt(S.branch)
-    openPanel(S.panel === p ? null : p)
+    openPanel(S.panel === p && !jump ? null : p)
   },
   close: () => openPanel(null),
   home: () => lookAt(S.branch),

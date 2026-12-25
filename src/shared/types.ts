@@ -466,6 +466,8 @@ export interface GameState {
   trips: { first: number; more: number; count: [number, number, number]; scale: number }
   notices: Notice[]
   milestones: Milestone[]
+  /** đối thủ chính đang được "Bà con ủng hộ" và ngày bắt đầu; bí mật với người khác */
+  support: { player: number; since: number } | null
 }
 
 export type Action =

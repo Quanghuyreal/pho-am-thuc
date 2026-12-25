@@ -11,6 +11,7 @@ import { demandGrowth, isFinalStage } from './rules/pace.ts'
 import { menuSlots, recognizeMissing, shopXpNeeded, starMissing } from './rules/progress.ts'
 import { priceLevel } from './rules/restaurant.ts'
 import { enhanceRate, fairWageOf, poachFee, skillSlots, trainCost } from './rules/staff.ts'
+import { loanHelp } from './rules/support.ts'
 import { cooldownLeft, defendFee, takeoverPrice, targetLeft } from './rules/takeover.ts'
 import { askPrice, buyoutWait, smallMood } from './rules/buyout.ts'
 import { goalView } from './rules/goals.ts'
@@ -168,7 +169,7 @@ export interface ClientView {
   projects: Project[]
   players: PlayerPublic[]
   lots: LotView[]
-  me: Omit<Player, 'staff'> & { reputation: number; staff: MyStaff[]; committed: number; debt: number; sheet: ReturnType<typeof assetSheet>; bank: { interest: { day: number; amount: number }; monthEnd: number; tiers: { from: number; rate: number }[]; unsecuredLeft: number }; tax: number; upkeep: number; wages: number; school: boolean; takeoverWait: number; buyoutWait: number; wageStart: number; /** cấp cần có của những phần chưa mở */ locks: Partial<Record<Feature, number>>; goalNow: ReturnType<typeof goalView>; branchLock: string | null; zoneLock: Partial<Record<Zone, string>> }
+  me: Omit<Player, 'staff'> & { reputation: number; staff: MyStaff[]; committed: number; debt: number; sheet: ReturnType<typeof assetSheet>; bank: { interest: { day: number; amount: number }; monthEnd: number; tiers: { from: number; rate: number }[]; unsecuredLeft: number }; tax: number; upkeep: number; wages: number; school: boolean; takeoverWait: number; buyoutWait: number; wageStart: number; /** cấp cần có của những phần chưa mở */ locks: Partial<Record<Feature, number>>; goalNow: ReturnType<typeof goalView>; branchLock: string | null; /** đang được bà con ủng hộ: mức lãi tối đa và ngày xét lại; chỉ chính chủ biết */ support: { since: number; until: number; rate: number } | null; zoneLock: Partial<Record<Zone, string>> }
   branches: MyBranch[]
   market: (Candidate & { fair: number; rivals: number; myOffer: number | null; endsIn: number | null })[]
   poachable: (PublicStaff & { owner: number; need: number; fee: number; myOffer: number | null })[]
@@ -247,7 +248,7 @@ export function viewFor(state: GameState, you: number): ClientView {
     me: {
       ...rest, reputation: reputationOf(state, p),
       staff: staff.map((s) => ({ ...s, fair: fairWageOf(s), trainCost: trainCost(state, s, school), rate: enhanceRate(s.rarity, s.fails), nextRate: enhanceRate(s.rarity, s.fails + 1), slots: skillSlots(s.rarity) })),
-      committed: committed(state, you), debt: debtOf(p), sheet: assetSheet(state, p), bank: { interest: interestNext(state, p), monthEnd: monthEnd(state.day), tiers: loanTiers(state), unsecuredLeft: unsecuredLeft(p) }, tax: landTax(state, p), upkeep: upkeep(state, p), wages: wageBill(p), school, takeoverWait: cooldownLeft(state, p), buyoutWait: buyoutWait(state, p), wageStart: p.wageStart, locks: Object.fromEntries(FEATURES.filter((f) => !unlocked(state, p, f)).map((f) => [f, unlockLevel(state, f)])), goalNow: goalView(state, p), branchLock: branchLock(state, p), zoneLock: zoneLocks,
+      committed: committed(state, you), debt: debtOf(p), sheet: assetSheet(state, p), bank: { interest: interestNext(state, p, loanHelp(state, you)), monthEnd: monthEnd(state.day), tiers: loanTiers(state), unsecuredLeft: unsecuredLeft(p) }, tax: landTax(state, p), upkeep: upkeep(state, p), wages: wageBill(p), school, takeoverWait: cooldownLeft(state, p), buyoutWait: buyoutWait(state, p), wageStart: p.wageStart, locks: Object.fromEntries(FEATURES.filter((f) => !unlocked(state, p, f)).map((f) => [f, unlockLevel(state, f)])), goalNow: goalView(state, p), branchLock: branchLock(state, p), support: state.support?.player === you ? { since: state.support.since, ...loanHelp(state, you)! } : null, zoneLock: zoneLocks,
     },
     branches: branchesOf(state, you).map((b) => myBranch(state, b)),
     market: state.market.map((c) => {

@@ -30,6 +30,8 @@ export function deserialize(text: string): GameState {
   if (s.version === 3) upgrade3(s)
   if (s.version > STATE_VERSION) throw new Error('Ván này được lưu từ bản game mới hơn, hãy cập nhật game rồi mở lại.')
   if (s.version !== STATE_VERSION) throw new Error('Ván này được lưu từ bản game quá cũ nên không mở được. Tệp lưu vẫn được giữ nguyên.')
+  // ván lưu trước khi có luật Bà con ủng hộ
+  s.support ??= null
   for (const b of s.branches) b.menu = b.menu.filter((d) => DISH[d])
   return s
 }

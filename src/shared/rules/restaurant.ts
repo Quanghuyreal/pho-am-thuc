@@ -229,7 +229,7 @@ function computeDemand(state: GameState, list: BranchCache[], bonus: Float64Arra
       if (Math.abs(q.x - l.x) + Math.abs(q.y - l.y) <= D.nearDistance) near += o.tier === c.tier ? 1 : D.otherTierNear
     }
     return (c.pull =
-      ((fame(b.reputation, b.level, b.stars, b.menu.length) * (1 + CONFIG.buildingEffect.parkingAttract * Math.min(c.extras.parking, CONFIG.buildingEffect.maxStack)) * (1 + c.fx.demand)) /
+      ((fame(b.reputation, b.level, b.stars, b.menu.length) * (1 + CONFIG.buildingEffect.parkingAttract * Math.min(c.extras.parking, CONFIG.buildingEffect.maxStack)) * (1 + c.fx.demand) * (state.support?.player === b.owner ? 1 + CONFIG.support.demand : 1)) /
         (1 + D.sameKindNear * near)) * avail)
   })
   for (const c of list) {

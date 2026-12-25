@@ -74,6 +74,24 @@ export const CONFIG = {
     wageFreeDays: 3,
   },
 
+  /** "Bà con ủng hộ": trợ lực nhẹ cho đối thủ chính đứng chót và bị bỏ xa ở ván dài. Mỗi lúc tối đa một người. */
+  support: {
+    /** Công tắc của cả luật */
+    on: true,
+    /** Chỉ dùng cho ván dài hơn bấy nhiêu ngày; ván Vô tận không dùng */
+    overDays: 60,
+    /** Xét lần đầu và xét lại sau mỗi bấy nhiêu phần độ dài ván */
+    from: 0.15,
+    every: 0.05,
+    /** Bật khi tài sản dưới mức này so với trung bình các đối thủ chính còn lại, tắt khi đạt mức kia hoặc hết chót */
+    onBelow: 0.7,
+    offFrom: 0.8,
+    /** Sức hút khách của mọi quán tăng thêm */
+    demand: 0.15,
+    /** Trong lúc được giúp, mọi khoản vay ngân hàng chỉ chịu lãi tối đa mức này mỗi tháng; hết được giúp thì về lãi đã ký, không tính bù */
+    loanRate: 0,
+  },
+
   /** Nhà đầu tư nhỏ */
   small: {
     maxShops: 3,

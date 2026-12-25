@@ -20,6 +20,7 @@ import { checkAchievements, judge } from './progress.ts'
 import { branchFx, closeBranches, dropCache, emptyStats, resetTrips, tickBranches } from './restaurant.ts'
 import { rnd, rndInt } from './rng.ts'
 import { dailyMood, fairWageOf, hireStaff, poachFee, randomName, randomSkills, rankName, refreshMarket, staffSpeed } from './staff.ts'
+import { checkSupport } from './support.ts'
 import { tickTakeovers } from './takeover.ts'
 
 export const STATE_VERSION = 4
@@ -50,7 +51,7 @@ export function createGame(setup: { hours: number; players: PlayerSetup[]; small
     version: STATE_VERSION, seed, rng: seed | 0, nextId: 1, totalDays, paceDays: totalDays || CONFIG.pace.endlessDays,
     day: 1, phase: 'open', phaseTime: 0, clock: 0, status: 'playing', winner: null, endReason: null,
     players: [], branches: [], lots: makeLots(seed), market: [], offers: [], offerEnds: {}, poaches: [], landRequests: [], auctions: [], auctionQueue: [], schedule: { day: CONFIG.auction.everyDays, lots: [] }, takeovers: [], buyouts: [], openAll: !!setup.openAll, mains: players.length, smalls,
-    event: null, nextEvent: { type: 'leHoi', startDay: 0, endDay: 0 }, notices: [], milestones: [],
+    event: null, nextEvent: { type: 'leHoi', startDay: 0, endDay: 0 }, notices: [], milestones: [], support: null,
     projects: [], nextProject: 0, walkers: [], trips: { first: 0, more: 0, count: [0, 0, 0], scale: 1 },
   }
   updateCity(state, true)
@@ -361,6 +362,7 @@ function nextDay(state: GameState) {
     if (!p.bankrupt && p.wageStart === state.day + 1 && p.best < CONFIG.start.wageFreeLevel) warnWages(state, p)
   }
   refreshGoals(state)
+  checkSupport(state)
 }
 
 /** Kết thúc ở mốc thời gian đã chọn: người nhiều tài sản nhất thắng */

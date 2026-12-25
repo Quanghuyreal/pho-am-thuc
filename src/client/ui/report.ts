@@ -96,7 +96,7 @@ export function reportPanel(v: ClientView): string {
     ${v.branches.length > 1 ? shopsToday(v) : ''}
     ${profitChart(v)}${assetChart(v)}
     ${plansBox(v)}
-    <div class="box row sp"><span>${v.me.debt ? `Đang nợ ngân hàng <b>${xu(v.me.debt)}</b>, ngày ${v.me.bank.interest.day} trừ ${xu(v.me.bank.interest.amount)} tiền lãi.` : 'Không nợ ngân hàng.'}</span>${v.me.locks.moRong ? `<button class="lockd" style="white-space:nowrap" data-do="locked" data-f="moRong" aria-label="Ngân hàng, mở ở cấp ${v.me.locks.moRong}">${ICON.khoa} Ngân hàng, cấp ${v.me.locks.moRong}</button>` : '<button data-do="nav" data-k="nganhang">Ngân hàng</button>'}</div>
+    <div class="box row sp"><span>${v.me.debt ? `Đang nợ ngân hàng <b>${xu(v.me.debt)}</b>, ${v.me.support && !v.me.bank.interest.amount ? 'tháng này được miễn lãi.' : `ngày ${v.me.bank.interest.day} trừ ${v.me.support ? 'nhiều nhất ' : ''}${xu(v.me.bank.interest.amount)} tiền lãi.`}` : 'Không nợ ngân hàng.'}</span>${v.me.locks.moRong ? `<button class="lockd" style="white-space:nowrap" data-do="locked" data-f="moRong" aria-label="Ngân hàng, mở ở cấp ${v.me.locks.moRong}">${ICON.khoa} Ngân hàng, cấp ${v.me.locks.moRong}</button>` : '<button data-do="nav" data-k="nganhang">Ngân hàng</button>'}</div>
     ${assetBox(v)}
   </div>`
 }

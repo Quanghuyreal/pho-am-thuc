@@ -88,7 +88,7 @@ export const S = {
   layer: null as LayerId | null,
   /** mức đồ họa đang chạy thật */
   quality: 'vua' as Quality,
-  modal: null as null | 'caidat' | 'huongdan' | 'thoat' | 'tin',
+  modal: null as null | 'caidat' | 'huongdan' | 'thoat' | 'tin' | 'ungho',
   /** phần vừa mở, chờ giới thiệu bằng thẻ */
   unlocks: [] as Feature[],
   /** tin của người khác, gom lại thay vì hiện từng tin */

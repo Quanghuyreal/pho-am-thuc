@@ -76,6 +76,15 @@ Ván ngắn thì các mốc thấp hơn: ở ván 1 giờ là 2, 3, 3, 4, 5, 6. 
 - **Nhà đầu tư nhỏ:** 0 đến 8 người, mặc định 6, luôn do máy chơi. Cùng số vốn và cùng luật, nhưng tối đa 3 quán, không thâu tóm và không vào khu đặc biệt. Tổng cả hai loại không quá 12.
 - Có đất kề bên thì hỏi mua lại được quán của họ, giữ nguyên cấp, đồ đạc và nhân viên. Quán đang lãi đòi 130 đến 180% giá trị, quán khó khăn đòi 90%. Nhiều người cùng muốn thì đấu giá. Mỗi người mua lại tối đa một quán trong 5 ngày.
 
+### Bà con ủng hộ
+
+Trợ lực nhẹ cho người bị bỏ xa, chỉ có ở ván dài hơn 3 giờ và không có ở ván Vô tận.
+
+- **Ai được:** đối thủ chính đứng cuối và có tài sản dưới 70% trung bình các đối thủ chính còn lại. Mỗi lúc tối đa một người, người và máy theo cùng luật.
+- **Được gì:** mọi quán thu hút khách hơn 15%, mọi khoản vay ngân hàng cũ và mới không tính lãi. Giá mở quán và hạn mức vay giữ nguyên.
+- **Khi nào:** xét lần đầu lúc đi được 15% ván, rồi cứ 5% ván xét lại một lần. Kết thúc khi không còn đứng cuối hoặc tài sản đạt 80%. Sau đó khoản vay về lãi thường, không tính bù.
+- **Ai biết:** chỉ người được giúp thấy thông báo và nhãn ở góc trên bên trái, bấm vào để xem giải thích.
+
 ### Các phần khác
 
 | Việc | Cách làm |
@@ -203,6 +212,11 @@ Bản mô tả để ngỏ các điểm sau, và đây là cách game đang làm
 - Ván gia hạn giữ nhịp độ cũ. Chế độ Vô tận dùng nhịp của ván 100 ngày.
 - Phòng không còn ai kết nối thì ván dừng lại chờ.
 
+**Bà con ủng hộ**
+- Độ dài ván tính theo lúc tạo, nên ván 3 giờ gia hạn thêm vẫn không có luật này.
+- Tiền lãi báo trước là mức cao nhất có thể: những ngày sau lần xét lại kế tiếp được tính theo lãi thường.
+- Lãi đã cộng từ trước khi được giúp vẫn phải trả.
+
 ## Dành cho người phát triển
 
 | Lệnh | Việc |
@@ -210,7 +224,7 @@ Bản mô tả để ngỏ các điểm sau, và đây là cách game đang làm
 | `npm run dev` | Chạy máy chủ và giao diện, tự tải lại khi sửa mã, ở <http://localhost:5173> |
 | `npm test` | Toàn bộ kiểm thử |
 | `npm run typecheck` | Kiểm tra kiểu |
-| `npm run simulate -- 144` | Mô phỏng 144 ván toàn máy. Thêm `kho`, `h=1,3` (giờ), `n=2,4,6` (đối thủ chính), `m=0,6` (nhà đầu tư nhỏ) để lọc |
+| `npm run simulate -- 144` | Mô phỏng 144 ván toàn máy. Thêm `kho`, `h=1,3` (giờ), `n=2,4,6` (đối thủ chính), `m=0,6` (nhà đầu tư nhỏ) để lọc; `tl=15,0` để thử mức Bà con ủng hộ khác (khách +15%, lãi 0%), `tl=0` là tắt |
 | `node scripts/perf.ts` | Đo tốc độ máy chủ khi thành phố có 100 quán |
 | `npm run build` | Đóng gói giao diện vào `dist` |
 
@@ -244,6 +258,8 @@ Thấp nhất trong các lần đo là 56,2, ở quán 16x16 vắng khách ngay 
 Máy chủ (`node scripts/perf.ts`): với 12 nhà đầu tư và 109 quán, tính trọn một ngày mất 2,75 giây, trong khi một ngày ở x4 dài 45 giây. Nhịp chậm nhất là 326 ms, lúc một máy đang tính đầu tư. Mỗi nhịp chỉ cho một đối thủ máy suy nghĩ để không bị khựng.
 
 ### Kết quả cân bằng
+
+Các số dưới đây đo trước khi có luật Bà con ủng hộ; luật này chỉ ảnh hưởng tới ván dài hơn 3 giờ.
 
 Mô phỏng 1.186 ván toàn máy, đủ bốn tính cách, đổi chỗ ngồi giữa các ván. Không ván nào lỗi hay treo.
 

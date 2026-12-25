@@ -527,7 +527,8 @@ function invest(c: Ctx, saving = 0) {
   }
   const v = c.refresh()
   const over = cash(v) - (v.me.wages + v.me.upkeep + v.me.tax) * 1.6
-  if (v.me.debt > 0 && over > 60) payBack(c, Math.floor(over * 0.6))
+  // đang được miễn lãi thì để tiền làm ăn, chưa cần trả sớm
+  if (v.me.debt > 0 && over > 60 && !v.me.support) payBack(c, Math.floor(over * 0.6))
 }
 
 // ---------- ngân hàng ----------
@@ -566,7 +567,7 @@ function raise(c: Ctx, need: number, roi: number, share = 1): number {
   const secured = sum >= amount
   if (!secured && amount > v.me.bank.unsecuredLeft) return 0
   // lãi tháng chia cho mỗi ngày phải thấp hơn hẳn lợi suất của khoản đầu tư
-  if ((loanRate(v, amount, secured) / CONFIG.bank.monthDays) * 1.4 > roi && c.bias.debt < 1.5) return 0
+  if ((Math.min(loanRate(v, amount, secured), v.me.support?.rate ?? Infinity) / CONFIG.bank.monthDays) * 1.4 > roi && c.bias.debt < 1.5) return 0
   if (!c.act({ type: 'borrow', amount, lots: secured ? lots : [] }).ok) return 0
   c.refresh()
   return amount

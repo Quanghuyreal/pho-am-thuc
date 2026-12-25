@@ -5,6 +5,7 @@ import { notify } from './events.ts'
 import { available } from './finance.ts'
 import { branchesOf, buildingValue, landPrice, lotsOf, lotValue } from './land.ts'
 import { costMul, roundCost, type Timed } from './pace.ts'
+import { loanHelp, type LoanHelp } from './support.ts'
 
 /**
  * Ngân hàng: mỗi khoản vay có lãi suất cố định và các lô thế chấp riêng. Lãi cộng dồn từng ngày, trừ một lần cuối tháng.
@@ -23,13 +24,17 @@ export function loanRate(s: Timed, amount: number, secured = true): number {
   for (const t of loanTiers(s)) if (amount >= t.from) r = t.rate
   return r
 }
-/** Lãi cộng thêm mỗi ngày của mọi khoản vay */
-export const dailyInterest = (p: Pick<Player, 'loans'>) => p.loans.reduce((s, l) => s + (l.principal * l.rate) / B.monthDays, 0)
-/** Số tiền lãi sẽ bị trừ cuối tháng này nếu không vay hay trả gì thêm */
-export function interestNext(s: Pick<GameState, 'day' | 'phase'>, p: Pick<Player, 'loans' | 'accrued'>): { day: number; amount: number } {
+/** Lãi cộng thêm mỗi ngày của mọi khoản vay; `cap` = lãi tháng cao nhất khi đang được bà con ủng hộ */
+export const dailyInterest = (p: Pick<Player, 'loans'>, cap = Infinity) => p.loans.reduce((s, l) => s + (l.principal * Math.min(l.rate, cap)) / B.monthDays, 0)
+/**
+ * Số tiền lãi sẽ bị trừ cuối tháng này nếu không vay hay trả gì thêm.
+ * Đang được ủng hộ thì chỉ chắc chắn tới ngày xét lại, nên từ ngày đó tính theo lãi đã ký: con số này là mức cao nhất có thể.
+ */
+export function interestNext(s: Pick<GameState, 'day' | 'phase'>, p: Pick<Player, 'loans' | 'accrued'>, help: LoanHelp | null = null): { day: number; amount: number } {
   const first = s.phase === 'open' ? s.day : s.day + 1
   const day = monthEnd(first)
-  return { day, amount: Math.round(p.accrued + dailyInterest(p) * (day - first + 1)) }
+  const cheap = help ? Math.max(0, Math.min(day + 1, help.until) - first) : 0
+  return { day, amount: Math.round(p.accrued + (cheap ? dailyInterest(p, help!.rate) * cheap : 0) + dailyInterest(p) * (day - first + 1 - cheap)) }
 }
 
 export type Risk = 'xanh' | 'vang' | 'do'
@@ -60,6 +65,12 @@ function lotsProblem(state: GameState, p: Player, lots: unknown, keep: Loan[] = 
   return null
 }
 
+/** Câu nói về lãi của khoản vừa ký, kể cả lúc đang được bớt lãi */
+const rateText = (state: GameState, p: Player, rate: number) => {
+  const help = loanHelp(state, p.id)
+  const normal = `lãi ${Math.round(rate * 100)}% mỗi tháng`
+  return help && help.rate < rate ? `đang được bà con ủng hộ nên lãi ${Math.round(help.rate * 100)}%, sau đợt này ${normal}` : normal
+}
 export function borrow(state: GameState, p: Player, amount: number, lots: number[]): ActionResult {
   if (!Number.isInteger(amount) || amount <= 0) return no('Số tiền không hợp lệ.')
   if (amount < B.minLoan) return no(`Mỗi khoản vay ít nhất ${xu(B.minLoan)}.`)
@@ -78,7 +89,7 @@ export function borrow(state: GameState, p: Player, amount: number, lots: number
   const rate = loanRate(state, amount, lots.length > 0)
   p.loans.push({ id: state.nextId++, principal: amount, rate, lots: [...lots], day: state.day, warned: 0 })
   p.cash += amount
-  return ok(`Đã vay ${xu(amount)}, lãi ${Math.round(rate * 100)}% mỗi tháng.`)
+  return ok(`Đã vay ${xu(amount)}, ${rateText(state, p, rate)}.`)
 }
 
 export function repay(state: GameState, p: Player, id: number, amount: number): ActionResult {
@@ -118,7 +129,7 @@ export function mergeLoans(state: GameState, p: Player, ids: number[], lots: num
   p.loans = p.loans.filter((l) => !list.includes(l))
   const rate = loanRate(state, sum)
   p.loans.push({ id: state.nextId++, principal: sum, rate, lots: [...lots], day: state.day, warned: 0 })
-  return ok(`Đã gộp thành khoản ${xu(sum)}, lãi ${Math.round(rate * 100)}% mỗi tháng, phí ${xu(fee)}.`)
+  return ok(`Đã gộp thành khoản ${xu(sum)}, phí ${xu(fee)}, ${rateText(state, p, rate)}.`)
 }
 
 /** Đổi tài sản thế chấp: tài sản mới phải đủ hạn mức cho phần nợ còn lại */
@@ -171,7 +182,8 @@ export function payInterest(state: GameState, p: Player): ActionResult {
 
 /** Cuối giờ mở cửa: cộng lãi trong ngày, cuối tháng thì trừ tiền. Trả về số tiền ngân hàng lấy hôm nay. */
 export function settleBank(state: GameState, p: Player): number {
-  p.accrued += dailyInterest(p)
+  const help = loanHelp(state, p.id)
+  p.accrued += dailyInterest(p, help?.rate)
   let paid = collect(p)
   if (state.day % B.monthDays === 0 && p.accrued > 0) {
     const due = Math.round(p.accrued)
@@ -184,7 +196,10 @@ export function settleBank(state: GameState, p: Player): number {
     }
   }
   const next = monthEnd(state.day + 1)
-  if (p.loans.length && next - state.day === B.noticeDays) notify(state, p.id, `${B.noticeDays} ngày nữa ngân hàng trừ ${xu(interestNext({ day: state.day, phase: 'closed' }, p).amount)} tiền lãi.`)
+  if (p.loans.length && next - state.day === B.noticeDays) {
+    const due = interestNext({ day: state.day, phase: 'closed' }, p, help).amount
+    if (due > 0) notify(state, p.id, `${B.noticeDays} ngày nữa ngân hàng trừ ${help ? 'nhiều nhất ' : ''}${xu(due)} tiền lãi.`)
+  }
   // nợ vượt giá trị thế chấp quá nhiều
   for (const l of p.loans) {
     if (!l.lots.length) continue
