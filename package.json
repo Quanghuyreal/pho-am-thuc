@@ -12,6 +12,7 @@
     "dev": "node scripts/dev.mjs",
     "build": "vite build",
     "build:web": "vite build -c web/vite.config.ts",
+    "deploy:web": "node scripts/dang-web.mjs",
     "server": "node src/server/index.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",

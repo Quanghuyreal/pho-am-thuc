@@ -27,16 +27,14 @@ Lần đầu, lệnh này tự cài thư viện và đóng gói giao diện, sau
 
 ## Bản web, mở bằng đường link
 
-<https://claude.ai/artifact/8bZ59JTQp2FKSyrs7yKw5f>
-
-Chơi với máy ngay trong trình duyệt, không cần cài Node.js hay mở máy chủ. Trang này để riêng tư: chỉ chủ trang mở được, sau khi đăng nhập claude.ai. Muốn người khác chơi thì chủ trang tự bật chia sẻ. Bản web chưa có phần chơi với bạn vì phần đó cần máy chủ.
+Chơi với máy ngay trong trình duyệt, không cần cài Node.js hay mở máy chủ, không cần đăng nhập. Bản này đăng bằng GitHub Pages, đường link nằm ở mục **About** của kho. Bản web chưa có phần chơi với bạn vì phần đó cần máy chủ.
 
 - **Ván lưu ở đâu:** trong chính trình duyệt đang dùng (IndexedDB), không gửi đi đâu. Mỗi trình duyệt, mỗi máy có danh sách ván riêng, và riêng với bản chạy bằng `npm start`.
 - **Lưu lúc nào:** mỗi ngày trong game, mỗi 10 giây khi ván đang chạy, chừng 1 giây sau mỗi lần mua bán, và khi thoát ván hoặc chuyển sang thẻ khác.
-- **Khi nào có thể mất:** xóa dữ liệu duyệt web, dùng cửa sổ ẩn danh, đổi trình duyệt hoặc đổi máy, máy gần hết ổ đĩa. Safari và mọi trình duyệt trên iPhone, iPad có thể tự xóa dữ liệu của trang nhúng khi đóng trình duyệt hoặc sau vài ngày; phần này chưa thử được trên máy thật. Ván dài nên chơi bằng Chrome hoặc Edge trên máy tính.
+- **Khi nào có thể mất:** xóa dữ liệu duyệt web, dùng cửa sổ ẩn danh, đổi trình duyệt hoặc đổi máy, máy gần hết ổ đĩa. Safari xóa dữ liệu của trang sau 7 ngày dùng máy mà không mở lại game; phần này chưa thử được trên máy thật. Ván dài nên chơi bằng Chrome hoặc Edge trên máy tính.
 - Trình duyệt chặn lưu thì vẫn chơi được, game hiện dòng báo ở đầu màn hình.
 - Một ván chỉ mở được ở một thẻ, để hai thẻ không ghi đè nhau.
-- **Cập nhật link khi game có bản mới:** chạy `npm run build:web`, rồi nhờ Claude cập nhật trang trên bằng các tệp trong `web/dist`. Đường link và các ván đã lưu giữ nguyên. Người đang chơi được đưa về lại đúng ván đang mở.
+- **Cập nhật link khi game có bản mới:** chạy `npm run deploy:web`. Lệnh này dựng bản web rồi đăng lên nhánh `gh-pages`, chừng một, hai phút sau link có bản mới. Các ván đã lưu giữ nguyên. Ai đang mở trang thì tải lại để nhận bản mới.
 
 ## Chơi với bạn bè
 
@@ -252,6 +250,7 @@ Bản mô tả để ngỏ các điểm sau, và đây là cách game đang làm
 | `node scripts/perf.ts` | Đo tốc độ máy chủ khi thành phố có 100 quán |
 | `npm run build` | Đóng gói giao diện vào `dist` |
 | `npm run build:web` | Đóng gói bản web chơi với máy vào `web/dist` |
+| `npm run deploy:web` | Dựng bản web rồi đăng lên GitHub Pages |
 
 | Thư mục | Nội dung |
 |---|---|
