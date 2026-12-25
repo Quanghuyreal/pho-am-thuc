@@ -2,31 +2,9 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFile
 import { join } from 'node:path'
 import { deserialize } from '../shared/rules/save.ts'
 import type { SavedGame } from '../shared/protocol.ts'
-import type { AiLevel, Cuisine, GameState, Personality } from '../shared/types.ts'
+import { CODE, type RoomFile, type RoomStore } from './roomfile.ts'
 
-export interface Seat {
-  token: string | null
-  name: string
-  shop: string
-  isAI: boolean
-  level: AiLevel
-  personality: Personality
-  cuisine: Cuisine
-}
-export interface RoomFile {
-  code: string
-  solo: boolean
-  hours: number
-  small?: number
-  openAll?: boolean
-  seats: Seat[]
-  updated: number
-  state: GameState
-}
-
-export const CODE = /^[A-HJ-NP-Z2-9]{6}$/
-
-export class Store {
+export class Store implements RoomStore {
   dir: string
   index = new Map<string, SavedGame & { tokens: string[] }>()
   constructor(dir: string) {

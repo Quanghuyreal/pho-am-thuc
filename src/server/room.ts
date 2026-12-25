@@ -1,4 +1,3 @@
-import type { Socket } from 'socket.io'
 import { CONFIG } from '../shared/config.ts'
 import type { BotSetup, Live, LobbyView, Reply, RoomInfo, VoteKind } from '../shared/protocol.ts'
 import { CUISINES } from '../shared/data/dishes.ts'
@@ -9,7 +8,7 @@ import { reputationOf } from '../shared/rules/finance.ts'
 import { normalizeHours } from '../shared/rules/pace.ts'
 import type { Action, AiLevel, Cuisine, GameState, Personality } from '../shared/types.ts'
 import { branchView, viewFor } from '../shared/view.ts'
-import type { RoomFile, Seat, Store } from './store.ts'
+import type { RoomFile, RoomStore, Seat } from './roomfile.ts'
 
 const PERSONAS = Object.keys(CONFIG.ai.personalities) as Personality[]
 const BOT_NAMES = ['Ông Bảy Râu', 'Bà Năm Chợ', 'Chú Tư Xe Lam', 'Cô Út Mắm', 'Cậu Hai Lúa', 'Dì Sáu Bún']
@@ -17,7 +16,7 @@ const VOTE_SECONDS = 30
 const clean = (s: unknown, max: number, fallback: string) => String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, max) || fallback
 
 export interface Conn {
-  socket: Socket
+  socket: { emit(ev: string, data: unknown): unknown }
   token: string
   room: Room | null
   seat: number
@@ -44,16 +43,16 @@ export class Room {
   idleSince = Date.now()
   private acc = 0
   private lastView = 0
-  private store: Store
+  private store: RoomStore
 
-  constructor(store: Store, code: string, solo: boolean, hours: number) {
+  constructor(store: RoomStore, code: string, solo: boolean, hours: number) {
     this.store = store
     this.code = code
     this.solo = solo
     this.hours = hours
   }
 
-  static restore(store: Store, f: RoomFile): Room {
+  static restore(store: RoomStore, f: RoomFile): Room {
     const r = new Room(store, f.code, f.solo, f.hours)
     r.seats = f.seats
     r.small = f.small ?? 0

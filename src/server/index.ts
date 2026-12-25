@@ -9,7 +9,8 @@ import { CONFIG } from '../shared/config.ts'
 import type { BotSetup, Reply } from '../shared/protocol.ts'
 import { normalizeHours } from '../shared/rules/pace.ts'
 import { Room, type Conn } from './room.ts'
-import { CODE, Store } from './store.ts'
+import { CODE, LETTERS } from './roomfile.ts'
+import { Store } from './store.ts'
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const DIST = join(ROOT, 'dist')
@@ -43,7 +44,6 @@ const http = createServer((req, res) => {
 
 const io = new Server(http, { maxHttpBufferSize: 1e5, perMessageDeflate: { threshold: 4096 } })
 
-const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 function newCode(): string {
   for (;;) {
     const c = Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join('')

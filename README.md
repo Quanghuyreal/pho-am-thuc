@@ -25,6 +25,19 @@ Lần đầu, lệnh này tự cài thư viện và đóng gói giao diện, sau
 - Máy yếu: vào **Cài đặt → Đồ họa** chọn **Thấp**. Để **Tự động** thì game tự hạ mức khi thấy giật.
 - Tắt bằng `Ctrl + C`. Ván chơi lưu trong thư mục `data/saves`.
 
+## Bản web, mở bằng đường link
+
+<https://claude.ai/artifact/8bZ59JTQp2FKSyrs7yKw5f>
+
+Chơi với máy ngay trong trình duyệt, không cần cài Node.js hay mở máy chủ. Trang này để riêng tư: chỉ chủ trang mở được, sau khi đăng nhập claude.ai. Muốn người khác chơi thì chủ trang tự bật chia sẻ. Bản web chưa có phần chơi với bạn vì phần đó cần máy chủ.
+
+- **Ván lưu ở đâu:** trong chính trình duyệt đang dùng (IndexedDB), không gửi đi đâu. Mỗi trình duyệt, mỗi máy có danh sách ván riêng, và riêng với bản chạy bằng `npm start`.
+- **Lưu lúc nào:** mỗi ngày trong game, mỗi 10 giây khi ván đang chạy, chừng 1 giây sau mỗi lần mua bán, và khi thoát ván hoặc chuyển sang thẻ khác.
+- **Khi nào có thể mất:** xóa dữ liệu duyệt web, dùng cửa sổ ẩn danh, đổi trình duyệt hoặc đổi máy, máy gần hết ổ đĩa. Safari và mọi trình duyệt trên iPhone, iPad có thể tự xóa dữ liệu của trang nhúng khi đóng trình duyệt hoặc sau vài ngày; phần này chưa thử được trên máy thật. Ván dài nên chơi bằng Chrome hoặc Edge trên máy tính.
+- Trình duyệt chặn lưu thì vẫn chơi được, game hiện dòng báo ở đầu màn hình.
+- Một ván chỉ mở được ở một thẻ, để hai thẻ không ghi đè nhau.
+- **Cập nhật link khi game có bản mới:** chạy `npm run build:web`, rồi nhờ Claude cập nhật trang trên bằng các tệp trong `web/dist`. Đường link và các ván đã lưu giữ nguyên. Người đang chơi được đưa về lại đúng ván đang mở.
+
 ## Chơi với bạn bè
 
 1. Một người chạy `npm start`. Cửa sổ lệnh in ra hai địa chỉ: một cho máy đó, một cho **bạn bè cùng mạng Wi-Fi**, dạng `http://192.168.x.x:3000`.
@@ -33,7 +46,15 @@ Lần đầu, lệnh này tự cài thư viện và đóng gói giao diện, sau
 
 Lần đầu, Windows có thể hỏi về tường lửa. Hãy cho phép Node.js trên **mạng riêng (Private)**, nếu không bạn bè sẽ không vào được.
 
-Chơi qua Internet: đưa thư mục này lên một máy chủ có Node.js, hoặc dùng mạng riêng ảo như Tailscale. Game chưa có tài khoản hay mật khẩu, ai có mã phòng khi ván chưa bắt đầu đều vào được.
+Chơi qua Internet thì chưa làm sẵn. Các lựa chọn (tra giá ngày 25-12-2026, nên xem lại trước khi đăng ký):
+
+| Cách | Chi phí | Điểm cần biết |
+|---|---|---|
+| Đường hầm tạm của Cloudflare (Quick Tunnel) từ máy của bạn | 0 đồng, không cần tài khoản | Máy bạn phải bật suốt ván. Địa chỉ đổi mỗi lần chạy, Cloudflare ghi rõ chỉ dành cho thử nghiệm |
+| Render, gói miễn phí | 0 đồng | Ngủ sau 15 phút không ai chơi, mở lại mất chừng 1 phút và **mất ván đã lưu** vì ổ đĩa bị xóa. Cần sửa chỗ lưu ván trước |
+| Máy chủ ảo thuê tháng, ví dụ Hetzner | Từ 5,99 euro mỗi tháng chưa thuế ở châu Âu; Singapore chưa tra được giá chắc chắn | Chạy liên tục, giữ được ván. Phải tự cài và trông coi |
+
+Game chưa có tài khoản hay mật khẩu, ai có mã phòng khi ván chưa bắt đầu đều vào được.
 
 Mất mạng giữa chừng: máy quản lý quán thay bạn. Mở lại trang, vào **Chơi tiếp** là nhận lại quán. Chỗ ngồi gắn với trình duyệt, nên hãy dùng đúng trình duyệt cũ.
 
@@ -230,6 +251,7 @@ Bản mô tả để ngỏ các điểm sau, và đây là cách game đang làm
 | `npm run simulate -- 144` | Mô phỏng 144 ván toàn máy. Thêm `kho`, `h=1,3` (giờ), `n=2,4,6` (đối thủ chính), `m=0,6` (nhà đầu tư nhỏ) để lọc; `tl=15,0,15,1` để thử mức Bà con ủng hộ khác (khách +15%, lãi 0%, vay ưu đãi 15% tài sản, tối thiểu 1 nhà hàng), `tl=0` là tắt |
 | `node scripts/perf.ts` | Đo tốc độ máy chủ khi thành phố có 100 quán |
 | `npm run build` | Đóng gói giao diện vào `dist` |
+| `npm run build:web` | Đóng gói bản web chơi với máy vào `web/dist` |
 
 | Thư mục | Nội dung |
 |---|---|
@@ -237,6 +259,7 @@ Bản mô tả để ngỏ các điểm sau, và đây là cách game đang làm
 | `src/shared/data/` | Món ăn (mỗi hướng một tệp), đồ trong cửa hàng, skill, thành tựu |
 | `src/shared/rules/` | Luật chơi, không dính tới giao diện |
 | `src/server/` | Máy chủ: phòng, bỏ phiếu, lưu ván. Giữ toàn bộ trạng thái và kiểm tra mọi lệnh |
+| `web/` | Bản web: chạy đúng `Room` và luật ở trên trong một Web Worker, thay phần mạng và phần lưu tệp. Vài câu chữ khác nhau được thay lúc đóng gói, trong `web/vite.config.ts` |
 | `src/client/theme.ts` | Màu, phông, khoảng cách dùng chung |
 | `src/client/three/` | Hình 3D bằng Three.js: quán ăn, thành phố, món ăn, nhân vật, hiệu ứng |
 | `src/client/ui/` | Các bảng HTML |
